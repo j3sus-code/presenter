@@ -1,0 +1,101 @@
+import type { ComponentType, ReactNode } from 'react';
+import { cn } from '@/lib/cn';
+import { useQuery } from '@/lib/query';
+import { api, act } from '@/lib/api';
+import { commands } from '@/lib/commands';
+import { DisplayControls } from '@/shell/OutputPopover';
+import { Mark } from '@/shell/Mark';
+import { MediaThumb } from '@/components/slides';
+import { Button } from '@/components/ui/button';
+import { CommitInput, Field, NumberInput, Select } from '@/components/ui/input';
+import { LoadError, Loading } from '@/components/ui/misc';
+import { Switch } from '@/components/ui/toggle';
+import { updateSettings, useData } from '@/stores/data';
+import { pickMedia } from '@/stores/dialogs';
+import { go, useNav } from '@/stores/nav';
+import { BibleOptionsEditor } from '../bible/BiblePage';
+import { LyricOptionsEditor } from '../songs/SongPreview';
+import { BackupSettings } from './BackupSettings';
+import { ShortcutSettings } from './ShortcutSettings';
+
+export const Block = ({ title, hint, children, action }: { title: string; hint?: string; children: ReactNode; action?: ReactNode }) => (
+  <section className="border-b border-line py-5 first:pt-0 last:border-b-0"><div className="flex items-start gap-3"><div className="mr-auto"><h3 className="text-md font-semibold">{title}</h3>{hint && <p className="mt-0.5 max-w-xl text-muted">{hint}</p>}</div>{action}</div><div className="mt-3 max-w-md">{children}</div></section>
+);
+
+function MediaSetting({ id, onChange, title, types, none }: { id: string | null; onChange: (id: string | null) => void; title: string; types: ('image' | 'video')[]; none: string }) {
+  const asset = useData((s) => s.media.find((m) => m.id === id));
+  return (
+    <div className="flex items-center gap-3">
+      {id ? <MediaThumb asset={asset} className="h-14 w-24 shrink-0 rounded-sm border border-line" /> : <span className="h-14 w-24 shrink-0 rounded-sm border border-dashed border-line" />}
+      <span className="min-w-0 flex-1 truncate text-muted">{id ? (asset?.name ?? 'File is missing') : none}</span>
+      <Button onClick={() => void pickMedia({ title, types }).then((m) => m && onChange(m.id))}>Choose…</Button>
+      {id && <Button variant="ghost" onClick={() => onChange(null)}>Remove</Button>}
+    </div>
+  );
+}
+
+function General() {
+  const s = useData((d) => d.settings);
+  const themes = useData((d) => d.themes);
+  const theme = (kind: keyof typeof s.defaultThemes, label: string) => <Field label={label}>{(id) => <Select id={id} value={s.defaultThemes[kind]} onChange={(v) => void updateSettings({ defaultThemes: { ...s.defaultThemes, [kind]: v } })} options={themes.map((t) => [t.id, t.name] as const)} />}</Field>;
+  return (
+    <>
+      <Block title="Church name"><CommitInput aria-label="Church name" value={s.churchName} maxLength={200} onCommit={(churchName) => void updateSettings({ churchName })} data-testid="setting-church" /></Block>
+      <Block title="Logo" hint="Shown by the Logo button in the live bar, and by Insert > Church logo."><MediaSetting id={s.logoMediaId} onChange={(logoMediaId) => void updateSettings({ logoMediaId })} title="Choose the church logo" types={['image']} none="No logo" /></Block>
+      <Block title="Default background" hint="Used for new slides you add, instead of the theme's own background."><MediaSetting id={s.defaultBackgroundMediaId} onChange={(defaultBackgroundMediaId) => void updateSettings({ defaultBackgroundMediaId })} title="Choose a default background" types={['image', 'video']} none="Theme background" /></Block>
+      <Block title="Default themes"><div className="grid grid-cols-2 gap-3">{theme('song', 'Songs')}{theme('bible', 'Bible passages')}{theme('general', 'Presentations')}{theme('announcement', 'Announcements')}</div></Block>
+    </>
+  );
+}
+const Output = () => <Block title="Audience display" hint="Chancel remembers this screen by name and size, and returns to it when it is reconnected."><DisplayControls /></Block>;
+function LiveSettings() {
+  const s = useData((d) => d.settings);
+  return (
+    <>
+      <Block title="Clicking slides"><Switch label="One click sends a slide while live" hint="When off, a click only selects. Double-click, Enter or Send slide shows it." checked={s.clickToLive} onChange={(clickToLive) => void updateSettings({ clickToLive })} testId="setting-click-live" /></Block>
+      <Block title="Double-press guard" hint="Ignores a second Next or Previous that comes too soon, for example from a bouncing clicker."><Field label="Ignore presses closer than (milliseconds)" className="w-64">{(id) => <NumberInput id={id} value={s.doubleTriggerGuardMs} min={0} max={1000} step={50} onChange={(doubleTriggerGuardMs) => void updateSettings({ doubleTriggerGuardMs })} />}</Field></Block>
+    </>
+  );
+}
+function Defaults() {
+  const s = useData((d) => d.settings);
+  const { data = [] } = useQuery('all', ['bible'], () => api.bible.translations());
+  return (
+    <>
+      <Block title="Song slides" hint="Used in services and as the starting point when you present a song."><LyricOptionsEditor options={s.lyrics} onChange={(p) => void updateSettings({ lyrics: { ...s.lyrics, ...p } })} /></Block>
+      <Block title="Bible slides"><Field label="Translation" className="mb-3">{(id) => <Select id={id} value={s.bible.translationId ?? data[0]?.id ?? ''} onChange={(translationId) => void updateSettings({ bible: { ...s.bible, translationId } })} options={data.map((t) => [t.id, t.name] as const)} />}</Field><BibleOptionsEditor options={s.bible} onChange={(p) => void updateSettings({ bible: { ...s.bible, ...p } })} /></Block>
+    </>
+  );
+}
+function About() {
+  const { data, error, reload } = useQuery('info', [], () => api.app.info());
+  const bibles = useQuery('all', ['bible'], () => api.bible.translations());
+  if (error) return <LoadError message={error} onRetry={reload} />;
+  if (!data) return <Loading />;
+  const row = (k: string, v: ReactNode) => <div className="flex gap-4 border-b border-line py-2 last:border-b-0"><dt className="w-36 shrink-0 text-muted">{k}</dt><dd className="min-w-0 flex-1 select-text break-words">{v}</dd></div>;
+  return (
+    <>
+      <div className="mb-5 flex items-center gap-4"><Mark size={44} /><div><p className="text-xl font-semibold">Chancel</p><p className="text-muted">Version {data.version}</p></div></div>
+      <dl className="max-w-2xl">{row('Data folder', data.dataDir)}{row('Media conversion', data.ffmpegAvailable ? 'Available. Files that cannot play directly are converted on import.' : 'Not available. MP4, WebM, common pictures and audio still import; other formats cannot be converted.')}{row('Internet', 'Not needed. Everything is stored on this computer.')}</dl>
+      <h3 className="mb-1 mt-6 text-md font-semibold">Bible translations</h3>
+      <dl className="max-w-2xl">{(bibles.data ?? []).map((t) => <div key={t.id} className="border-b border-line py-2 last:border-b-0"><dt>{t.name} ({t.code})</dt><dd className="text-muted">{t.copyright || 'No copyright statement was included with this translation.'}</dd></div>)}</dl>
+      <div className="mt-5 flex gap-2"><Button onClick={() => void act(api.app.openUserGuide())}>User guide</Button><Button onClick={commands.shortcuts.run}>Keyboard shortcuts</Button></div>
+    </>
+  );
+}
+
+const sections: Record<string, [string, ComponentType]> = {
+  general: ['Church and themes', General], output: ['Audience display', Output], live: ['Live behaviour', LiveSettings], defaults: ['Song and Bible slides', Defaults], shortcuts: ['Keyboard shortcuts', ShortcutSettings], backup: ['Backup and restore', BackupSettings], about: ['About Chancel', About],
+};
+export function SettingsPage() {
+  const id = useNav((s) => s.ids.settings) ?? 'general';
+  const [title, Current] = sections[id] ?? sections.general!;
+  return (
+    <div className="flex min-h-0 flex-1">
+      <nav aria-label="Settings" className="w-52 shrink-0 border-r border-line p-3"><h1 className="mb-2 px-2 text-lg font-semibold">Settings</h1>
+        <ul className="flex flex-col gap-0.5">{Object.entries(sections).map(([k, [label]]) => <li key={k}><button type="button" aria-current={k === id ? 'page' : undefined} data-testid={`settings-${k}`} onClick={() => void go('settings', k)} className={cn('h-8 w-full truncate rounded-sm px-2 text-left text-muted hover:bg-hover hover:text-ink', k === id && 'bg-raised text-ink')}>{label}</button></li>)}</ul>
+      </nav>
+      <div className="min-w-0 flex-1 overflow-y-auto px-8 py-5"><h2 className="mb-4 text-lg font-semibold">{title}</h2><Current /></div>
+    </div>
+  );
+}

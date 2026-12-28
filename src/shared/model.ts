@@ -4,6 +4,9 @@
  */
 import { z } from 'zod';
 
+// Zod otherwise probes for eval, which the content security policy blocks and logs.
+z.config({ jitless: true });
+
 export const uid = (): string => globalThis.crypto.randomUUID();
 
 const id = z.string().min(1).max(64);

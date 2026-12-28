@@ -1,7 +1,7 @@
 import type { BibleBook } from './model';
 
 const ALIASES: Record<string, string> = { psalm: 'psalms', ps: 'psalms', psa: 'psalms', song: 'songofsolomon', songofsongs: 'songofsolomon', sos: 'songofsolomon', jn: 'john', jhn: 'john', mt: 'matthew', mk: 'mark', mrk: 'mark', lk: 'luke', rm: 'romans', phil: 'philippians', phlm: 'philemon', phm: 'philemon', jas: 'james', jud: 'jude', dt: 'deuteronomy', ex: 'exodus', gn: 'genesis', lv: 'leviticus', nm: 'numbers', pr: 'proverbs', is: 'isaiah', ez: 'ezekiel', dn: 'daniel', rv: 'revelation', jdg: 'judges', php: 'philippians' };
-const norm = (s: string) => s.toLowerCase().normalize('NFC').replace(/[\s.]/g, '').replace(/^(iii|third)(?=\p{L})/u, '3').replace(/^(ii|second)(?=\p{L})/u, '2').replace(/^(first)(?=\p{L})/u, '1');
+const norm = (s: string) => s.toLowerCase().normalize('NFC').replace(/^\s*i\s+(?=\p{L})/u, '1').replace(/[\s.]/g, '').replace(/^(iii|third)(?=\p{L})/u, '3').replace(/^(ii|second)(?=\p{L})/u, '2').replace(/^(first)(?=\p{L})/u, '1');
 
 export interface ParsedReference { book: BibleBook; chapter: number; /** null = whole chapter */ verses: number[] | null }
 

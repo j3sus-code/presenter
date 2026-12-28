@@ -136,6 +136,15 @@ export function bibleSlides(p: ResolvedPassage, theme: Theme, o: BibleOptions): 
   return slides;
 }
 
+/** Worship themes centre both the title and the words, which collide when one slide has both. Then the title goes on top and the text below it. */
+export function separateTitle(slide: Slide, theme: Theme): Slide {
+  const title = slide.elements.find((e) => e.type === 'text' && e.role === 'title');
+  const body = slide.elements.find((e) => e.type === 'text' && (e.role === 'body' || e.role === 'announcement'));
+  if (!title || !body || title.y >= body.y + body.height || body.y >= title.y + title.height) return slide;
+  const at = (y: number, h: number) => ({ y: Math.round(theme.height * y), height: Math.round(theme.height * h) });
+  return { ...slide, elements: slide.elements.map((e) => (e === title ? { ...e, ...at(0.08, 0.2) } : e === body ? { ...e, ...at(0.3, 0.54) } : e)) };
+}
+
 export function announcementSlide(a: Announcement, theme: Theme): Slide {
   const slide = newSlide(theme, a.title);
   const title = newTextElement(a.title, theme.title, 'title');
@@ -150,19 +159,19 @@ export function announcementSlide(a: Announcement, theme: Theme): Slide {
   slide.elements.push(title);
   if (a.body.trim()) slide.elements.push(body);
   slide.autoAdvanceSec = a.displaySec;
-  return slide;
+  return separateTitle(slide, theme);
 }
 
 export function titleSlide(theme: Theme, title: string, subtitle = ''): Slide {
   const slide = newSlide(theme, title);
   slide.elements.push(newTextElement(title, theme.title, 'title'), newTextElement(subtitle, theme.body, 'body'));
-  return slide;
+  return separateTitle(slide, theme);
 }
 
 /** Restyles a slide by element role; position and style follow the theme, words and pictures are untouched. */
 export function applyThemeToSlide(slide: Slide, theme: Theme): Slide {
   const part = { title: theme.title, body: theme.body, lyrics: theme.body, scripture: theme.body, announcement: theme.body, reference: theme.caption, label: theme.caption } as const;
-  return {
+  return separateTitle({
     ...slide,
     background: structuredClone(theme.background),
     transition: { ...theme.transition },
@@ -170,7 +179,7 @@ export function applyThemeToSlide(slide: Slide, theme: Theme): Slide {
       const p = el.type === 'text' && el.role in part ? part[el.role as keyof typeof part] : null;
       return el.type === 'text' && p ? { ...el, ...p.box, style: structuredClone(p.style) } : el;
     }),
-  };
+  }, theme);
 }
 
 const SECTION_RE = /^\s*\[?\s*(verse|v|pre[- ]?chorus|chorus|refrain|bridge|outro|ending|tag|intro|interlude|vamp)\s*(\d*)\s*\]?\s*:?\s*$/i;

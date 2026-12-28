@@ -1,0 +1,46 @@
+appId: app.chancel.desktop
+productName: Chancel
+copyright: Chancel contributors
+directories:
+  output: release
+  buildResources: resources
+files:
+  - out/**
+  - package.json
+  - '!**/*.map'
+  - '!**/node_modules/*/{test,tests,docs,example,examples,benchmark}/**'
+asar: true
+# Executables cannot run from inside the archive.
+asarUnpack:
+  - node_modules/ffmpeg-static/**
+extraResources:
+  - from: resources/bibles
+    to: bibles
+  - from: resources/guide
+    to: guide
+  - from: resources/icon.png
+    to: icon.png
+electronLanguages: [en-US]
+npmRebuild: false
+artifactName: ${productName}-${version}-${os}-${arch}.${ext}
+win:
+  icon: resources/icon.png
+  target:
+    - target: nsis
+      arch: [x64]
+nsis:
+  oneClick: false
+  perMachine: false
+  allowElevation: false
+  allowToChangeInstallationDirectory: true
+  # Songs, media and backups stay when the app is removed.
+  deleteAppDataOnUninstall: false
+mac:
+  icon: resources/icon.png
+  category: public.app-category.productivity
+  target: [dmg]
+linux:
+  icon: resources/icon.png
+  category: AudioVideo
+  target: [AppImage, deb]
+  maintainer: Chancel contributors
