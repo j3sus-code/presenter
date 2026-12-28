@@ -5,7 +5,6 @@ import { applyThemeToSlide, separateTitle } from '@shared/generate';
 import { newSlide, newTextElement, uid, type Presentation, type Slide, type SlideElement, type Theme } from '@shared/model';
 import { act, api } from '@/lib/api';
 import type { Area } from '@/lib/query';
-import { plural } from '@/lib/format';
 import { themeFor, useData } from './data';
 import { confirm } from './dialogs';
 import { presentationDoc, serviceDoc } from './documents';
@@ -15,6 +14,13 @@ import { go } from './nav';
 type Rebuild = () => Promise<Playlist>;
 export interface Run { playlist: Playlist; rebuild: Rebuild | null }
 type Clipboard = { kind: 'slides'; slides: Slide[] } | { kind: 'elements'; elements: SlideElement[] } | null;
+
+/** index is the last slide that was on air (shown), or else the selected one. */
+export interface Place { id: string; name: string; index: number; slideId: string; count: number; shown: boolean }
+const PLACE_KEY = 'service-place';
+function storedPlace(): Place | null {
+  try { return JSON.parse(sessionStorage.getItem(PLACE_KEY) ?? 'null') as Place | null; } catch { return null; }
+}
 
 interface Workspace {
   /** 'doc' shows the open presentation (editable); 'run' shows generated slides (service, song, passage…). */
@@ -30,12 +36,14 @@ interface Workspace {
   thumb: number;
   inspector: boolean;
   clipboard: Clipboard;
+  /** The service being run and how far it got, so an unplanned song or verse never loses the place. */
+  place: Place | null;
   /** A newer version of what is on air, waiting for the operator to send it. */
   pending: Playlist | null;
 }
 export const useWorkspace = create<Workspace>(() => ({
   loaded: 'none', run: null, cursor: 0, selection: [], mode: 'grid', elements: [], editingText: null,
-  thumb: Number(localStorage.getItem('thumb')) || 220, inspector: true, clipboard: null, pending: null,
+  thumb: Number(localStorage.getItem('thumb')) || 220, inspector: true, clipboard: null, pending: null, place: storedPlace(),
 }));
 const ws = useWorkspace.getState;
 const set = useWorkspace.setState;
@@ -94,11 +102,50 @@ export async function loadRun(rebuild: Rebuild, goLive = false): Promise<boolean
   const playlist = await act(rebuild());
   if (!playlist || !(await go('workspace'))) return false;
   set({ loaded: 'run', run: { playlist, rebuild }, ...reset, mode: 'grid' });
-  if (playlist.warnings.length) toast.warning(`${plural(playlist.warnings.length, 'item')} could not be loaded. See the list above the slides.`);
   if (goLive) await sendSelected();
   return true;
 }
-export const loadService = async (id: string): Promise<boolean> => (await serviceDoc.flush()) && loadRun(() => api.services.toPlaylist(id));
+/** Starting the service that is already being run continues it; otherwise it begins at the top. */
+export async function loadService(id: string): Promise<boolean> {
+  const { place } = ws();
+  if (useLive.getState().state?.live && place?.id === id && place.shown) return backToService();
+  if (!(await serviceDoc.flush())) return false;
+  if (!(await loadRun(() => api.services.toPlaylist(id)))) return false;
+  notePlace(currentPlaylist(), 0, false);
+  return true;
+}
+
+function notePlace(p: Playlist | null, index: number, shown: boolean): void {
+  if (p?.source.type !== 'service') return;
+  set({ place: { id: p.source.id, name: p.title, index, slideId: p.slides[index]?.id ?? '', count: p.slides.length, shown } });
+}
+/** The slide the service continues with: the one after the last shown, or the selected one if nothing was shown yet. */
+export const placeIndex = (p: Place): number => (p.shown ? Math.min(p.index + 1, p.count - 1) : p.index);
+/** The service to go back to, when something else is in the workspace. */
+export function useInterrupted(): Place | null {
+  const place = useWorkspace((s) => s.place);
+  const playlist = usePlaylist();
+  return place && !(playlist?.source.type === 'service' && playlist.source.id === place.id) ? place : null;
+}
+export const interrupted = (): Place | null => { const { place } = ws(); const s = currentPlaylist()?.source; return place && !(s?.type === 'service' && s.id === place.id) ? place : null; };
+
+/** Puts the interrupted service back with its next slide selected. Nothing is sent. */
+export async function backToService(): Promise<boolean> {
+  const { place } = ws();
+  if (!place) return false;
+  const rebuild = () => api.services.toPlaylist(place.id);
+  const live = useLive.getState().state;
+  const onAir = live?.live && live.playlist?.source.type === 'service' && live.playlist.source.id === place.id ? live.playlist : null;
+  const playlist = onAir ?? (await act(rebuild()));
+  if (!playlist) { set({ place: null }); return false; }
+  if (!(await go('workspace'))) return false;
+  const last = playlist.slides.length - 1;
+  const found = playlist.slides.findIndex((s) => s.id === place.slideId);
+  const at = found >= 0 ? found : Math.min(place.index, last);
+  const cursor = Math.min(at + (place.shown ? 1 : 0), last);
+  set({ loaded: 'run', run: { playlist, rebuild }, ...reset, mode: 'grid', cursor, place: { ...place, index: at, count: last + 1 } });
+  return true;
+}
 
 /** Brings what is on air back into the workspace, from wherever the operator is. */
 export async function showLive(): Promise<void> {
@@ -219,7 +266,6 @@ export async function updateLive(): Promise<void> {
   if (!next) return;
   sent = pending;
   set({ pending: null, ...(loaded === 'run' && run && sameSource(run.playlist, pending) ? { run: { ...run, playlist: pending } } : {}) });
-  toast.success('The live slides are up to date.');
 }
 
 export function startWorkspace(): void {
@@ -246,6 +292,14 @@ export function startWorkspace(): void {
     const n = s.doc?.slides.length ?? 0;
     if (ws().loaded === 'doc' && ws().cursor >= n) set({ cursor: Math.max(0, n - 1) });
   });
+  useLive.subscribe(({ state: s }, { state: p }) => { if (s !== p && s?.live && s.playlist?.source.type === 'service' && (s.index !== p?.index || s.playlist !== p?.playlist || !p?.live)) notePlace(s.playlist, s.index, true); });
+  useWorkspace.subscribe((s, p) => {
+    if (s.place !== p.place) sessionStorage.setItem(PLACE_KEY, JSON.stringify(s.place));
+    // Until something has been shown, the place is simply the selected slide.
+    if (s.cursor !== p.cursor && s.loaded === 'run' && s.run && s.place && !s.place.shown && s.run.playlist.source.id === s.place.id) notePlace(s.run.playlist, s.cursor, false);
+  });
+  const first = useLive.getState().state;
+  if (first?.live) notePlace(first.playlist, first.index, true);
   api.on('data.changed', ({ areas }) => {
     const live = useLive.getState().state;
     if (live?.live && live.playlist && areas.some((a) => relevant[live.playlist!.source.type].includes(a))) checkPending();
@@ -289,8 +343,8 @@ export function addSlide(layout: Layout = 'title-body'): void {
   const { settings, media } = useData.getState();
   const own = media.find((m) => m.id === settings.defaultBackgroundMediaId && m.type !== 'audio');
   if (own) slide.background = own.type === 'video' ? { type: 'video', mediaId: own.id, fit: 'cover', dim: 0.35, loop: true } : { type: 'image', mediaId: own.id, fit: 'cover', dim: 0.35 };
-  if (theme && (layout === 'title' || layout === 'title-body')) slide.elements.push(newTextElement('Title', theme.title, 'title'));
-  if (theme && (layout === 'body' || layout === 'title-body')) slide.elements.push(newTextElement('Text', theme.body, 'body'));
+  if (theme && (layout === 'title' || layout === 'title-body')) slide.elements.push(newTextElement('', theme.title, 'title'));
+  if (theme && (layout === 'body' || layout === 'title-body')) slide.elements.push(newTextElement('', theme.body, 'body'));
   insertSlides([theme ? separateTitle(slide, theme) : slide]);
 }
 const copyOf = <T extends Slide | SlideElement>(x: T): T => ({ ...structuredClone(x), id: uid() });
@@ -337,7 +391,7 @@ export function mediaElement(asset: { id: string; type: 'image' | 'video' | 'aud
   return asset.type === 'image' ? { type: 'image', ...base, radius: 0 } : { type: 'video', ...base, loop: false, muted: false };
 }
 export function currentSlide(): Slide | null { return currentPlaylist()?.slides[ws().cursor] ?? null; }
-export function addElement(make: (stage: { width: number; height: number }, theme: Theme | null) => SlideElement): void {
+export function addElement(make: (stage: { width: number; height: number }, theme: Theme | null) => SlideElement, type = false): void {
   const doc = presentationDoc.get();
   if (!doc || !editing()) return;
   if (!doc.slides.length) addSlide('blank');
@@ -345,13 +399,12 @@ export function addElement(make: (stage: { width: number; height: number }, them
   if (!slide) return;
   const el = make(doc, docTheme());
   editSlides([slide.id], (s) => ({ ...s, elements: [...s.elements, el] }));
-  set({ mode: 'edit', elements: [el.id], editingText: null });
+  set({ mode: 'edit', elements: [el.id], editingText: type ? el.id : null });
 }
 export const insertText = (): void => addElement((st, theme) => {
   const style = theme?.body.style;
-  const el = newTextElement('Text', { box: { x: st.width * 0.2, y: st.height * 0.4, width: st.width * 0.6, height: st.height * 0.2 }, style: style ?? themeFor('general')!.body.style }, 'body');
-  return el;
-});
+  return newTextElement('', { box: { x: st.width * 0.2, y: st.height * 0.4, width: st.width * 0.6, height: st.height * 0.2 }, style: style ?? themeFor('general')!.body.style }, 'body');
+}, true);
 export const insertShape = (shape: 'rect' | 'ellipse' | 'line'): void => addElement((st) => ({
   type: 'shape', id: uid(), shape, x: st.width * 0.35, y: st.height * 0.35, width: st.width * 0.3, height: shape === 'line' ? 40 : st.height * 0.3, rotation: 0, opacity: 1, role: 'content',
   fill: '#FFFFFF33', stroke: '#FFFFFF', strokeWidth: shape === 'line' ? 6 : 0, radius: 0,

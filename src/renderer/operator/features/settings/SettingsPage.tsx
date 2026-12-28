@@ -19,7 +19,7 @@ import { BackupSettings } from './BackupSettings';
 import { ShortcutSettings } from './ShortcutSettings';
 
 export const Block = ({ title, hint, children, action }: { title: string; hint?: string; children: ReactNode; action?: ReactNode }) => (
-  <section className="border-b border-line py-5 first:pt-0 last:border-b-0"><div className="flex items-start gap-3"><div className="mr-auto"><h3 className="text-md font-semibold">{title}</h3>{hint && <p className="mt-0.5 max-w-xl text-muted">{hint}</p>}</div>{action}</div><div className="mt-3 max-w-md">{children}</div></section>
+  <section className="grid max-w-4xl grid-cols-[minmax(0,260px)_minmax(0,1fr)] gap-x-10 border-b border-line py-4 first:pt-0 last:border-b-0"><div><h3 className="font-semibold leading-7">{title}</h3>{hint && <p className="text-xs text-muted">{hint}</p>}{action}</div><div className="max-w-lg">{children}</div></section>
 );
 
 function MediaSetting({ id, onChange, title, types, none }: { id: string | null; onChange: (id: string | null) => void; title: string; types: ('image' | 'video')[]; none: string }) {
@@ -47,7 +47,7 @@ function General() {
     </>
   );
 }
-const Output = () => <Block title="Audience display" hint="Chancel remembers this screen by name and size, and returns to it when it is reconnected."><DisplayControls /></Block>;
+const Output = () => <Block title="Screen to use" hint="Chancel remembers this screen by name and size, and returns to it when it is reconnected."><DisplayControls /></Block>;
 function LiveSettings() {
   const s = useData((d) => d.settings);
   return (
@@ -92,10 +92,10 @@ export function SettingsPage() {
   const [title, Current] = sections[id] ?? sections.general!;
   return (
     <div className="flex min-h-0 flex-1">
-      <nav aria-label="Settings" className="w-52 shrink-0 border-r border-line p-3"><h1 className="mb-2 px-2 text-lg font-semibold">Settings</h1>
-        <ul className="flex flex-col gap-0.5">{Object.entries(sections).map(([k, [label]]) => <li key={k}><button type="button" aria-current={k === id ? 'page' : undefined} data-testid={`settings-${k}`} onClick={() => void go('settings', k)} className={cn('h-8 w-full truncate rounded-sm px-2 text-left text-muted hover:bg-hover hover:text-ink', k === id && 'bg-raised text-ink')}>{label}</button></li>)}</ul>
+      <nav aria-label="Settings" className="w-52 shrink-0 border-r border-line"><h1 className="flex h-13 items-center border-b border-line px-5 text-lg font-semibold">Settings</h1>
+        <ul className="flex flex-col gap-0.5 p-3">{Object.entries(sections).map(([k, [label]]) => <li key={k}><button type="button" aria-current={k === id ? 'page' : undefined} data-testid={`settings-${k}`} onClick={() => void go('settings', k)} className={cn('h-8 w-full truncate rounded-sm px-2 text-left text-muted hover:bg-hover hover:text-ink', k === id && 'bg-raised text-ink')}>{label}</button></li>)}</ul>
       </nav>
-      <div className="min-w-0 flex-1 overflow-y-auto px-8 py-5"><h2 className="mb-4 text-lg font-semibold">{title}</h2><Current /></div>
+      <div className="flex min-w-0 flex-1 flex-col"><header className="flex h-13 shrink-0 items-center border-b border-line px-6"><h2 className="truncate text-lg font-semibold">{title}</h2></header><div className="min-h-0 flex-1 overflow-y-auto px-6 py-5"><Current /></div></div>
     </div>
   );
 }

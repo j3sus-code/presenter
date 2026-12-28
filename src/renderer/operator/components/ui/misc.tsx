@@ -33,8 +33,8 @@ export function Warning({ children, action, className }: { children: ReactNode; 
   );
 }
 
-export function PageHeader({ title, children }: { title: string; children?: ReactNode }) {
-  return <header className="flex min-h-13 shrink-0 flex-wrap items-center gap-2 border-b border-line px-5 py-2"><h1 className="mr-auto truncate text-lg font-semibold">{title}</h1>{children}</header>;
+export function PageHeader({ title, subtitle, children }: { title: string; subtitle?: string; children?: ReactNode }) {
+  return <header className="flex min-h-13 shrink-0 flex-wrap items-center gap-2 border-b border-line px-5 py-2"><div className="mr-auto flex min-w-0 items-baseline gap-3"><h1 className="truncate text-lg font-semibold">{title}</h1>{subtitle && <p className="truncate text-muted">{subtitle}</p>}</div>{children}</header>;
 }
 
 export function Heading({ children, action, icon: Icon, className }: { children: ReactNode; action?: ReactNode; icon?: LucideIcon; className?: string }) {

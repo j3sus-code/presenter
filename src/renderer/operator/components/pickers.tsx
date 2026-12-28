@@ -17,7 +17,7 @@ export function MediaPicker({ title, types, onDone }: { title: string; types: Me
   const shown = allowed.filter((m) => m.available && m.name.toLowerCase().includes(query.trim().toLowerCase()));
   return (
     <Dialog open onClose={() => onDone(null)} title={title} width={760} testId="media-picker" footer={<Button onClick={() => void importMedia()}>Import files…</Button>}>
-      <SearchInput label="Search media" value={query} onChange={setQuery} className="mb-3" />
+      <SearchInput autoFocus label="Search media" value={query} onChange={setQuery} className="mb-3" />
       <div className="h-[46vh] overflow-y-auto">
         {!shown.length ? <Empty title={allowed.length ? 'Nothing matches' : 'No suitable files yet'} body={allowed.length ? 'Try another word.' : 'Import files from this computer, then choose one.'} /> : (
           <ul className="grid grid-cols-[repeat(auto-fill,minmax(150px,1fr))] gap-3 p-0.5">

@@ -11,7 +11,7 @@ import { Segmented, Switch } from './ui/toggle';
 import { MediaThumb } from './slides';
 
 export function Section({ title, children, action }: { title: string; children: ReactNode; action?: ReactNode }) {
-  return <section className="flex flex-col gap-2.5 border-b border-line px-4 py-3 last:border-b-0"><div className="flex min-h-5 items-center"><h3 className="mr-auto font-semibold">{title}</h3>{action}</div>{children}</section>;
+  return <section className="flex flex-col gap-2.5 border-b border-line px-4 py-3 last:border-b-0"><div className="flex min-h-5 items-center"><h3 className="mr-auto min-w-0 truncate font-semibold">{title}</h3>{action}</div>{children}</section>;
 }
 
 export const alignOptions = [

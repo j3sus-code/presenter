@@ -3,6 +3,7 @@ import { useDeferredValue, useMemo, useState } from 'react';
 import { toast } from 'sonner';
 import { announcementSlide } from '@shared/generate';
 import { uid, type Announcement } from '@shared/model';
+import { ShrinkWatch } from '@/components/shrink';
 import { LazySlide, MediaThumb } from '@/components/slides';
 import { Button, IconButton } from '@/components/ui/button';
 import { Field, Input, NumberInput, Select, Textarea } from '@/components/ui/input';
@@ -48,10 +49,10 @@ function AddToService({ announcement, onClose }: { announcement: Announcement; o
 }
 
 function Editor({ source, isNew }: { source: Announcement; isNew: boolean }) {
-  const { draft: a, dirty, saving, save, patch, reset } = useDraft(source, (d) => d.title.trim() || 'the new announcement', async (d) => {
+  const { draft: a, dirty, saving, save, patch, reset } = useDraft(source, (d) => d.title.trim() || source.title || 'the new announcement', async (d) => {
     if (!d.title.trim()) { toast.error('Give the announcement a title before saving.'); return undefined; }
     if (d.startsAt && d.expiresAt && d.expiresAt <= d.startsAt) { toast.error('The end must be later than the start.'); return undefined; }
-    const saved = await act(api.announcements.save(d), `Saved "${d.title.trim()}".`);
+    const saved = await act(api.announcements.save(d));
     if (saved && isNew) useNav.setState((n) => (n.ids.announcements?.startsWith('new') ? { ids: { ...n.ids, announcements: saved.id } } : n));
     return saved;
   });
@@ -60,9 +61,11 @@ function Editor({ source, isNew }: { source: Announcement; isNew: boolean }) {
   const theme = findTheme(themes, a.themeId, settings.defaultThemes.announcement);
   const latest = useDeferredValue(a);
   const slide = useMemo(() => (theme ? announcementSlide(latest, theme) : null), [latest, theme]);
+  const badRange = !!a.startsAt && !!a.expiresAt && a.expiresAt <= a.startsAt;
+  const shown = useMemo(() => (slide ? [slide] : []), [slide]);
+  const ready = !!a.title.trim() && !badRange;
   const right = useResizable('announcement-preview', 380, 280, 620, 'left');
   const image = media.find((m) => m.id === a.imageMediaId);
-  const badRange = !!a.startsAt && !!a.expiresAt && a.expiresAt <= a.startsAt;
   const choose = async () => { const m = await pickMedia({ title: 'Choose a picture', types: ['image'] }); if (m) patch({ imageMediaId: m.id }); };
   const remove = async () => {
     if (!(await confirm({ title: `Delete "${source.title}"?`, body: 'It will no longer appear in services or the announcement loop.', confirm: 'Delete announcement', danger: true }))) return;
@@ -102,10 +105,10 @@ function Editor({ source, isNew }: { source: Announcement; isNew: boolean }) {
         </div>
       </div>
       {right.handle}
-      <aside aria-label="Announcement slide" className="flex shrink-0 flex-col gap-3 bg-panel p-3" style={{ width: right.width }}>
-        {theme && <LazySlide slide={slide} width={theme.width} height={theme.height} className="rounded-sm" />}
+      <aside aria-label="Announcement slide" className="flex shrink-0 flex-col gap-3 overflow-y-auto bg-panel p-3" style={{ width: right.width }}>
+        {theme && <ShrinkWatch slides={shown} className="shrink-0"><LazySlide slide={slide} width={theme.width} height={theme.height} className="rounded-sm" /></ShrinkWatch>}
         {a.isTemplate ? <Button variant="primary" size="md" disabled={isNew} onClick={() => void copy(false)}>Use this template</Button>
-          : <><Button variant="primary" size="md" onClick={() => void present(true)} data-testid="announcement-present"><Send size={15} aria-hidden />Present now</Button><Button onClick={() => void present(false)}>Load slide</Button></>}
+          : <><Button variant="primary" size="md" disabled={!ready} title={ready ? undefined : 'Give it a title first'} onClick={() => void present(true)} data-testid="announcement-present"><Send size={15} aria-hidden />Present now</Button><Button disabled={!ready} onClick={() => void present(false)}>Load slide</Button></>}
       </aside>
       {adding && <AddToService announcement={source} onClose={() => setAdding(false)} />}
     </div>

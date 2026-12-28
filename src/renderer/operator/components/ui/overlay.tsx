@@ -1,7 +1,8 @@
 import { X } from 'lucide-react';
 import { AlertDialog as RAlert, Dialog as RDialog, Popover as RPopover, Tooltip as RTooltip } from 'radix-ui';
-import type { ComponentProps, ReactNode } from 'react';
+import { useState, type ComponentProps, type ReactNode } from 'react';
 import { cn } from '@/lib/cn';
+import { currentOpener, returnFocus } from '@/lib/focus';
 
 export const TipProvider = RTooltip.Provider;
 export function Tip({ label, hint, side = 'bottom', children }: { label: string; hint?: string; side?: 'top' | 'bottom' | 'left' | 'right'; children: ReactNode }) {
@@ -20,14 +21,21 @@ export function Tip({ label, hint, side = 'bottom', children }: { label: string;
 const shade = 'fixed inset-0 z-50 bg-black/60';
 const surface = 'fixed left-1/2 top-1/2 z-50 flex max-h-[calc(100vh-64px)] w-[calc(100vw-48px)] -translate-x-1/2 -translate-y-1/2 flex-col rounded-md border border-line bg-panel text-ink';
 
+/** Dialogs here are created when they open, so the control in use at that moment is the one to go back to. */
+function useReturnFocus() {
+  const [opener] = useState(currentOpener);
+  return (e: Event) => { e.preventDefault(); returnFocus(opener); };
+}
+
 export function Dialog({ open, onClose, title, description, width = 480, children, footer, testId }: {
   open: boolean; onClose: () => void; title: string; description?: string; width?: number; children: ReactNode; footer?: ReactNode; testId?: string;
 }) {
+  const back = useReturnFocus();
   return (
     <RDialog.Root open={open} onOpenChange={(o) => { if (!o) onClose(); }}>
       <RDialog.Portal>
         <RDialog.Overlay className={shade} />
-        <RDialog.Content className={surface} style={{ maxWidth: width }} data-testid={testId} {...(description ? {} : { 'aria-describedby': undefined })}>
+        <RDialog.Content onCloseAutoFocus={back} className={surface} style={{ maxWidth: width }} data-testid={testId} {...(description ? {} : { 'aria-describedby': undefined })}>
           <header className="flex items-start gap-3 px-5 pb-3 pt-4">
             <div className="min-w-0 flex-1">
               <RDialog.Title className="text-md font-semibold">{title}</RDialog.Title>
@@ -44,11 +52,12 @@ export function Dialog({ open, onClose, title, description, width = 480, childre
 }
 
 export function AlertFrame({ open, onCancel, title, body, children }: { open: boolean; onCancel: () => void; title: string; body: ReactNode; children: ReactNode }) {
+  const back = useReturnFocus();
   return (
     <RAlert.Root open={open} onOpenChange={(o) => { if (!o) onCancel(); }}>
       <RAlert.Portal>
         <RAlert.Overlay className={shade} />
-        <RAlert.Content className={cn(surface, 'p-5')} style={{ maxWidth: 440 }} data-testid="confirm-dialog">
+        <RAlert.Content onCloseAutoFocus={back} className={cn(surface, 'p-5')} style={{ maxWidth: 440 }} data-testid="confirm-dialog">
           <RAlert.Title className="text-md font-semibold">{title}</RAlert.Title>
           <RAlert.Description asChild><div className="mt-2 overflow-y-auto whitespace-pre-line text-muted">{body}</div></RAlert.Description>
           <div className="mt-5 flex justify-end gap-2">{children}</div>

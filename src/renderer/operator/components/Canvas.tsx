@@ -3,6 +3,7 @@ import { useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type Ke
 import type { Box, Slide, SlideElement, TextElement } from '@shared/model';
 import { SlideView } from '../../render/SlideView';
 import { cn } from '@/lib/cn';
+import { EmptyHints } from './slides';
 
 const HANDLES = [[-1, -1], [0, -1], [1, -1], [1, 0], [1, 1], [0, 1], [-1, 1], [-1, 0]] as const;
 const SNAP = 7;
@@ -156,7 +157,7 @@ export function Canvas({ slide, width, height, selected, onSelect, onEdit, editi
   return (
     <div ref={outer} className="grid h-full min-h-0 place-items-center overflow-hidden" onPointerDown={() => { onEditing?.(null); onSelect([]); }}>
       <div ref={stage} tabIndex={0} role="application" aria-label="Slide canvas. Tab chooses an object, arrow keys move it, Enter edits text." data-testid="canvas" onKeyDown={keys} className="relative outline-offset-4" style={{ width: width * scale, height: height * scale }}>
-        <div className="checker absolute inset-0"><SlideView slide={shown} width={width} height={height} mode="preview" /></div>
+        <div className="checker absolute inset-0"><SlideView slide={shown} width={width} height={height} mode="preview" /><EmptyHints slide={slide} width={width} height={height} editing={editing} prompt /></div>
         {slide.elements.map((el) => (
           <div key={el.id} role="button" aria-label={elementName(el)} aria-pressed={selected.includes(el.id)} data-testid="canvas-element" data-element={el.id} style={frame(el)} onPointerDown={(e) => startMove(e, el)} onDoubleClick={() => { if (el.type === 'text') { onSelect([el.id]); onEditing?.(el.id); } }}
             className={cn('cursor-move outline-1 outline-transparent hover:outline-ink/60', selected.includes(el.id) && 'outline-2 outline-ink hover:outline-ink', editing === el.id && 'pointer-events-none')} />

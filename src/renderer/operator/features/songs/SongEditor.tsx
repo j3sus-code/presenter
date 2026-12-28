@@ -14,7 +14,7 @@ import { Dialog } from '@/components/ui/overlay';
 import { act, api, attempt } from '@/lib/api';
 import { cn } from '@/lib/cn';
 import { useDraft } from '@/lib/draft';
-import { entries, plural, titles } from '@/lib/format';
+import { entries, titles } from '@/lib/format';
 import { exported } from '@/lib/importing';
 import { confirm } from '@/stores/dialogs';
 import { useNav } from '@/stores/nav';
@@ -48,7 +48,7 @@ function PasteLyrics({ onClose, onUse, hasLyrics }: { onClose: () => void; onUse
   const [text, setText] = useState('');
   const parsed = parseLyrics(text).map((s) => ({ ...s, label: s.label.slice(0, 80) }));
   return (
-    <Dialog open onClose={onClose} title="Paste lyrics" description='Headings such as "Verse 1", "[Chorus]" or "Bridge:" start a section. Without headings, blank lines separate verses.' width={760} testId="paste-dialog"
+    <Dialog open onClose={onClose} title="Paste lyrics" description='Headings such as "Verse 1", "[Chorus]", "Припев" or "1-р бадаг" start a section. Without headings, blank lines separate verses.' width={760} testId="paste-dialog"
       footer={<><Button size="md" onClick={onClose}>Cancel</Button>{hasLyrics && <Button size="md" disabled={!parsed.length} onClick={() => onUse(parsed, false)}>Add to the song</Button>}<Button size="md" variant="primary" disabled={!parsed.length} onClick={() => onUse(parsed, true)} data-testid="paste-use">{hasLyrics ? 'Replace lyrics' : 'Use lyrics'}</Button></>}>
       <div className="grid grid-cols-2 gap-4">
         <Textarea autoFocus aria-label="Lyrics" className="h-80 resize-none" value={text} onChange={(e) => setText(e.target.value)} data-testid="paste-text" />
@@ -59,10 +59,10 @@ function PasteLyrics({ onClose, onUse, hasLyrics }: { onClose: () => void; onUse
 }
 
 export function SongEditor({ source, isNew, categories }: { source: Song; isNew: boolean; categories: string[] }) {
-  const { draft: song, dirty, saving, save, patch, set, reset } = useDraft(source, (s) => s.title.trim() || 'the new song', async (s) => {
+  const { draft: song, dirty, saving, save, patch, set, reset } = useDraft(source, (s) => s.title.trim() || source.title || 'the new song', async (s) => {
     if (!s.title.trim()) { toast.error('Give the song a title before saving.'); return undefined; }
     if (s.sections.some((x) => !x.label.trim())) { toast.error('Every section needs a name.'); return undefined; }
-    const saved = await act(api.songs.save({ ...s, favorite: isNew ? s.favorite : source.favorite }), `Saved "${s.title.trim()}".`);
+    const saved = await act(api.songs.save({ ...s, favorite: isNew ? s.favorite : source.favorite }));
     // Replaces the "new" id without leaving the editor.
     if (saved && isNew) useNav.setState((n) => (n.ids.songs === 'new' ? { ids: { ...n.ids, songs: saved.id } } : n));
     return saved;
@@ -89,7 +89,7 @@ export function SongEditor({ source, isNew, categories }: { source: Song; isNew:
   return (
     <>
       <header className="flex h-13 shrink-0 items-center gap-2 border-b border-line px-4">
-        <Input aria-label="Song title" placeholder="Song title" autoFocus={isNew} value={song.title} maxLength={200} onChange={(e) => patch({ title: e.target.value })} className="-ml-2 h-8 flex-1 border-transparent bg-transparent text-lg font-semibold" data-testid="song-title" />
+        <Input aria-label="Song title" placeholder="Song title" autoFocus={isNew} value={song.title} maxLength={200} onChange={(e) => patch({ title: e.target.value })} title={song.title} className="-ml-2 h-8 flex-1 truncate border-transparent bg-transparent text-lg font-semibold" data-testid="song-title" />
         {!isNew && <IconButton icon={Star} label={source.favorite ? 'Remove from favourites' : 'Add to favourites'} aria-pressed={source.favorite} onClick={() => void attempt(api.songs.setFavorite(source.id, !source.favorite))} />}
         {!isNew && <Dropdown align="end" trigger={<IconButtonTrigger name={source.title} />} entries={[{ label: 'Duplicate', onSelect: () => void duplicate() }, { label: 'Export…', onSelect: () => void save().then((ok) => ok && exported(api.songs.export([source.id]))) }, null, { label: 'Delete song…', danger: true, onSelect: () => void remove() }]} />}
         {dirty && !isNew && <Button variant="ghost" onClick={reset}>Discard</Button>}
@@ -115,7 +115,7 @@ export function SongEditor({ source, isNew, categories }: { source: Song; isNew:
         {handle}
         <SongPreview song={song} width={width} arrangementId={arrangementId} onArrangement={setArrangement} onTheme={(themeId) => patch({ themeId })} save={save} />
       </div>
-      {pasting && <PasteLyrics hasLyrics={hasLyrics} onClose={() => setPasting(false)} onUse={(sections, replace) => { set((d) => (replace || !hasLyrics ? { ...d, sections, arrangements: d.arrangements.map((a) => ({ ...a, sectionIds: [] })) } : { ...d, sections: [...d.sections, ...sections] })); setPasting(false); toast.success(`${plural(sections.length, 'section')} added.`); }} />}
+      {pasting && <PasteLyrics hasLyrics={hasLyrics} onClose={() => setPasting(false)} onUse={(sections, replace) => { set((d) => (replace || !hasLyrics ? { ...d, sections, arrangements: d.arrangements.map((a) => ({ ...a, sectionIds: [] })) } : { ...d, sections: [...d.sections, ...sections] })); setPasting(false); }} />}
     </>
   );
 }

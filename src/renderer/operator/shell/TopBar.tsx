@@ -19,7 +19,7 @@ const menus: [string, Entry[]][] = [
   ['Edit', ['undo', 'redo', null, 'cut', 'copy', 'paste', 'duplicate', 'remove', null, 'selectAll', null, { label: 'Arrange', items: ['bringFront', 'bringForward', 'sendBackward', 'sendBack'] }]],
   ['View', ['viewGrid', 'viewEdit', null, 'thumbsBigger', 'thumbsSmaller', null, 'inspector', 'sidebar', null, 'zoomIn', 'zoomOut', 'zoomReset']],
   ['Insert', ['newSlide', null, 'insertText', 'insertImage', 'insertVideo', { label: 'Shape', items: ['insertRect', 'insertEllipse', 'insertLine'] }, 'insertLogo']],
-  ['Presentation', ['goLive', 'next', 'previous', null, 'black', 'clear', 'logo', 'restore', null, 'updateLive', 'showLive', 'endLive', null, 'themeSelected', 'themeAll']],
+  ['Presentation', ['goLive', 'next', 'previous', null, 'black', 'clear', 'logo', 'restore', null, 'updateLive', 'showLive', 'backToService', 'endLive', null, 'themeSelected', 'themeAll']],
   ['Media', ['mediaLibrary', 'mediaImport', null, 'slideBackground', null, 'playPause', 'mute']],
   ['Bible', ['biblePassage', 'bibleSearch', 'bibleHistory', null, 'bibleImport']],
   ['Tools', ['outputToggle', 'identify', 'displays', null, 'backupNow', 'backups', null, 'shortcutSettings', 'settings']],
@@ -35,7 +35,7 @@ function Item({ id }: { id: CommandId }) {
       // Wait for the menu to close, so a dialog opened by the command gets the focus.
       onSelect={() => setTimeout(c.run)}>
       {checked && <Check size={14} className="absolute left-2" aria-hidden />}
-      {c.label()}<span className="ml-auto pl-4 text-xs text-muted">{hintOf(id)}</span>
+      <span className="max-w-72 truncate">{c.label()}</span><span className="ml-auto pl-4 text-xs text-muted">{hintOf(id)}</span>
     </M.Item>
   );
 }

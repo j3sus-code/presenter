@@ -49,6 +49,6 @@ export const titles = {
   announcement: { event: 'Event', activity: 'Church activity', 'special-service': 'Special service', 'prayer-meeting': 'Prayer meeting', youth: 'Youth', conference: 'Conference', community: 'Community' },
   media: { general: 'General', background: 'Background', loop: 'Motion loop', logo: 'Logo', presentation: 'Presentation' },
   presentation: { general: 'General', sermon: 'Sermon', song: 'Song', bible: 'Bible', announcement: 'Announcement' },
-  shortcut: { next: 'Next slide', previous: 'Previous slide', goLive: 'Go live / send selected slide', black: 'Black screen', clear: 'Clear text', logo: 'Show logo', restore: 'Restore slides', exitFullscreen: 'Exit audience full screen' },
+  shortcut: { next: 'Next slide', previous: 'Previous slide', goLive: 'Go live / send selected slide (on the slides page)', black: 'Black screen', clear: 'Clear text', logo: 'Show logo', restore: 'Restore slides', exitFullscreen: 'Exit audience full screen' },
 } as const;
 export const entries = <K extends string>(o: Readonly<Record<K, string>>): [K, string][] => Object.entries(o) as [K, string][];

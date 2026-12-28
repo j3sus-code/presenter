@@ -3,11 +3,28 @@ import { useEffect, useRef, useState } from 'react';
 import type { MediaAsset, Slide, Theme } from '@shared/model';
 import { newSlide, newTextElement } from '@shared/model';
 import { thumbnailUrl } from '@shared/contract';
-import { BackgroundLayer, SlideView } from '../../render/SlideView';
+import { BackgroundLayer, SlideView, StageBox } from '../../render/SlideView';
 import { cn } from '@/lib/cn';
 
+/** Prompts drawn over empty text boxes for the operator only. They are never part of the slide, so they cannot reach the audience. */
+export function EmptyHints({ slide, width, height, editing, prompt = false }: { slide: Slide; width: number; height: number; editing?: string | null; prompt?: boolean }) {
+  const empty = slide.elements.flatMap((e) => (e.type === 'text' && !e.text.trim() && e.id !== editing ? [e] : []));
+  if (!empty.length) return null;
+  return (
+    <div aria-hidden data-testid="empty-hint" className="pointer-events-none absolute inset-0">
+      <StageBox width={width} height={height}>
+        {empty.map(({ style: s, ...e }) => (
+          <div key={e.id} style={{ position: 'absolute', left: e.x, top: e.y, width: e.width, height: e.height, transform: `rotate(${e.rotation}deg)`, opacity: 0.55, outline: `3px dashed ${s.color}`, display: 'flex', flexDirection: 'column', justifyContent: { top: 'flex-start', middle: 'center', bottom: 'flex-end' }[s.vAlign], color: s.color, fontFamily: `"${s.fontFamily}"`, fontSize: Math.min(s.fontSize, prompt ? 64 : 120), fontStyle: 'italic', lineHeight: 1.25, textAlign: s.align, overflow: 'hidden' }}>
+            {prompt ? 'Double-click to add ' : ''}{e.role === 'title' ? (prompt ? 'a title' : 'Title') : prompt ? 'text' : 'Text'}
+          </div>
+        ))}
+      </StageBox>
+    </div>
+  );
+}
+
 /** A slide picture that is only rendered once it comes near the viewport. */
-export function LazySlide({ slide, width, height, className }: { slide: Slide | null; width: number; height: number; className?: string }) {
+export function LazySlide({ slide, width, height, className, hints }: { slide: Slide | null; width: number; height: number; className?: string; hints?: boolean }) {
   const ref = useRef<HTMLDivElement>(null);
   const [near, setNear] = useState(false);
   useEffect(() => {
@@ -18,8 +35,9 @@ export function LazySlide({ slide, width, height, className }: { slide: Slide | 
     return () => io.disconnect();
   }, [near]);
   return (
-    <div ref={ref} aria-hidden className={cn('w-full overflow-hidden bg-black', className)} style={{ aspectRatio: `${width}/${height}` }}>
+    <div ref={ref} aria-hidden className={cn('relative w-full overflow-hidden bg-black', className)} style={{ aspectRatio: `${width}/${height}` }}>
       {near && <SlideView slide={slide} width={width} height={height} mode="thumb" />}
+      {near && hints && slide && <EmptyHints slide={slide} width={width} height={height} />}
     </div>
   );
 }

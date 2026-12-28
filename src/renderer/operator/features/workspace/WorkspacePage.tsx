@@ -1,8 +1,9 @@
-import { Church, Clapperboard, Copy, ClipboardPaste, CopyPlus, Grid2x2, Image, LayoutTemplate, Pencil, Plus, Redo2, Shapes, SquarePen, Trash2, Type, Undo2 } from 'lucide-react';
-import { useEffect, useState, type ReactNode } from 'react';
+import { Church, Clapperboard, Copy, ClipboardPaste, CopyPlus, CornerUpLeft, Grid2x2, Image, LayoutTemplate, Pencil, Plus, Redo2, Shapes, SquarePen, Trash2, Type, Undo2 } from 'lucide-react';
+import { useEffect, useMemo, useState } from 'react';
 import type { LiveGroup, Playlist } from '@shared/live';
 import type { ServiceItem } from '@shared/model';
 import { Canvas } from '@/components/Canvas';
+import { ShrinkWatch } from '@/components/shrink';
 import { Button, IconButton, keepFocus } from '@/components/ui/button';
 import { CommitInput, Range, Select } from '@/components/ui/input';
 import { Dropdown } from '@/components/ui/menu';
@@ -15,12 +16,13 @@ import { clock, plural, titles } from '@/lib/format';
 import { useQuery } from '@/lib/query';
 import { openDialog } from '@/stores/dialogs';
 import { presentationDoc, type DocStore } from '@/stores/documents';
-import { liveGroup, useLive } from '@/stores/live';
+import { useLive } from '@/stores/live';
 import { go } from '@/stores/nav';
 import * as W from '@/stores/workspace';
 import { useWorkspace } from '@/stores/workspace';
+import { useServiceRefs } from '../services/refs';
 import { ElementInspector, SlideInspector } from './Inspector';
-import { PreviewStack } from './PreviewStack';
+import { PreviewStack, useUpcoming } from './PreviewStack';
 import { SlideGrid } from './SlideGrid';
 
 export function SaveState<T>({ store }: { store: DocStore<T> }) {
@@ -89,13 +91,14 @@ function Elapsed({ planned }: { planned: number }) {
   return <span className={cn('tabular-nums', over && 'text-warn')}>{clock(sec)}{planned > 0 && ` of ${clock(planned)}`}{over && ', over time'}</span>;
 }
 
-function GroupHeader({ group: g, item, onAir, number }: { group: LiveGroup; item?: ServiceItem; onAir: boolean; number: number }) {
-  const edit = item?.type === 'song' ? () => void go('songs', item.songId) : item?.type === 'presentation' ? () => void W.openPresentation(item.presentationId) : null;
+function GroupHeader({ group: g, item, onAir, number, missing }: { group: LiveGroup; item?: ServiceItem; onAir: boolean; number: number; missing: boolean }) {
+  const edit = missing ? null : item?.type === 'song' ? () => void go('songs', item.songId) : item?.type === 'presentation' ? () => void W.openPresentation(item.presentationId) : null;
   return (
     <header className="sticky top-4 self-start">
       <h2 className="flex gap-2 text-md font-semibold"><span className="shrink-0 font-normal tabular-nums text-muted">{number}</span><span className="line-clamp-3 min-w-0 break-words">{g.title}</span></h2>
       <p className="mt-0.5 text-muted">{g.kind === 'segment' ? (g.segment && titles.segment[g.segment] !== g.title ? titles.segment[g.segment] : 'Moment') : kindName[g.kind]}{g.count > 1 && `, ${plural(g.count, 'slide')}`}</p>
       <p className="tabular-nums text-muted">{onAir ? <span className="text-ink"><Elapsed planned={item?.durationSec ?? 0} /></span> : !!item?.durationSec && clock(item.durationSec)}</p>
+      {missing && <p className="mt-1 text-warn">Deleted. A blank slide is shown.</p>}
       {g.notes && <p className="mt-2 max-h-40 overflow-y-auto whitespace-pre-line border-l-2 border-muted pl-2">{g.notes}</p>}
       {edit && <Button variant="ghost" className="-ml-2.5 mt-1" onClick={edit}><SquarePen size={14} aria-hidden />{item?.type === 'song' ? 'Edit song' : 'Edit slides'}</Button>}
     </header>
@@ -105,6 +108,9 @@ function GroupHeader({ group: g, item, onAir, number }: { group: LiveGroup; item
 function RunView({ playlist }: { playlist: Playlist }) {
   const { type, id } = playlist.source;
   const service = useQuery(`${type}:${id}`, ['services'], () => (type === 'service' ? api.services.get(id) : Promise.resolve(null)));
+  const items = new Map((service.data?.items ?? []).map((i) => [i.id, i]));
+  const { nameOf } = useServiceRefs();
+  const missing = (gid: string) => { const i = items.get(gid); return !!i && nameOf(i) === null; };
   const cursor = useWorkspace((s) => s.cursor);
   const current = playlist.groups.find((g) => cursor >= g.start && cursor < g.start + g.count);
   const many = playlist.groups.length > 1;
@@ -117,31 +123,40 @@ function RunView({ playlist }: { playlist: Playlist }) {
         {source && <Button variant="ghost" onClick={() => void source.run()}><SquarePen size={15} aria-hidden />{source.label}</Button>}
         <ThumbSize />
       </div>
-      {playlist.warnings.length > 0 && <Warning className="mx-5 mt-3"><p className="font-medium">Some items could not be loaded</p>{playlist.warnings.map((w) => <p key={w} className="text-muted">{w}</p>)}</Warning>}
-      <SlideGrid playlist={playlist} editable={false} header={many || playlist.groups[0]?.notes ? (g, onAir) => <GroupHeader group={g} number={playlist.groups.indexOf(g) + 1} onAir={onAir} item={service.data?.items.find((i) => i.id === g.id)} /> : undefined} />
+      {playlist.warnings.length > 0 && <Warning className="mx-5 my-3 shrink-0"><p className="font-medium">Some items could not be loaded</p>{playlist.warnings.map((w) => <p key={w} className="text-muted">{w}</p>)}</Warning>}
+      <SlideGrid playlist={playlist} editable={false} header={many || playlist.groups[0]?.notes ? (g, onAir) => <GroupHeader group={g} number={playlist.groups.indexOf(g) + 1} onAir={onAir} item={items.get(g.id)} missing={missing(g.id)} /> : undefined} />
     </>
   );
 }
 
-function RunInfo({ playlist }: { playlist: Playlist }) {
-  const cursor = useWorkspace((s) => s.cursor);
-  const live = useLive((s) => liveGroup(s.state));
-  const slide = playlist.slides[cursor];
-  const group = playlist.groups.find((g) => cursor >= g.start && cursor < g.start + g.count);
-  if (!slide || !group) return null;
-  const following = playlist.groups[playlist.groups.indexOf(group) + 1];
-  const row = (k: string, v: ReactNode) => <div className="flex gap-3 py-1"><dt className="w-20 shrink-0 text-muted">{k}</dt><dd className="min-w-0 flex-1 whitespace-pre-line break-words">{v}</dd></div>;
-  return (
-    <dl className="px-4 py-3">
-      {row('Slide', `${cursor + 1} of ${playlist.slides.length}${slide.label ? `, ${slide.label}` : ''}`)}
-      {row('Item', group.title)}
-      {slide.notes && row('Slide notes', slide.notes)}
-      {group.notes && row('Item notes', group.notes)}
-      {slide.autoAdvanceSec !== null && row('Timing', `Moves on after ${slide.autoAdvanceSec} seconds`)}
-      {following && row('Then', following.title)}
-      {live && live.id !== group.id && row('On air', live.title)}
-    </dl>
-  );
+const groupAt = (p: Playlist, i: number) => p.groups.find((g) => i >= g.start && i < g.start + g.count);
+
+/** Notes and details for what is on air and for the slide in the preview above, each under the same name as its preview. */
+function RunInfo() {
+  const state = useLive((s) => s.state);
+  const dark = useLive((s) => s.dark);
+  const { title, playlist, index, slide } = useUpcoming();
+  const now = dark ? 'Not showing' : { slides: 'On air', black: 'Black screen', logo: 'Logo showing', clear: 'Text cleared' }[state?.screen ?? 'slides'];
+  const block = (name: string, p: Playlist | null, i: number) => {
+    const s = p?.slides[i];
+    const g = p && groupAt(p, i);
+    const following = g && p.groups[p.groups.indexOf(g) + 1];
+    return (
+      <section className="border-b border-line px-4 py-3 last:border-b-0" aria-label={name} data-testid={name === now ? 'info-live' : 'info-next'}>
+        <h2 className="flex items-baseline gap-2 font-semibold">{name}{s && <span className="font-normal tabular-nums text-muted">slide {i + 1} of {p.slides.length}</span>}</h2>
+        {s && g ? (
+          <>
+            <p className="mt-1">{g.title}{s.label && s.label !== g.title && <span className="text-muted">, {s.label}</span>}</p>
+            {s.notes && <p className="mt-1.5 whitespace-pre-line border-l-2 border-muted pl-2">{s.notes}</p>}
+            {g.notes && <p className="mt-1.5 whitespace-pre-line border-l-2 border-muted pl-2">{g.notes}</p>}
+            {s.autoAdvanceSec !== null && <p className="mt-1 text-muted">Moves on after {plural(s.autoAdvanceSec, 'second')}</p>}
+            {name !== now && following && <p className="mt-1 text-muted">Then {following.title}</p>}
+          </>
+        ) : <p className="mt-1 text-muted">This was the last slide.</p>}
+      </section>
+    );
+  };
+  return <>{state?.live && state.playlist && block(now, state.playlist, state.index)}{(slide ?? state?.live) && block(title, playlist, index)}</>;
 }
 
 function EditView({ playlist }: { playlist: Playlist }) {
@@ -149,11 +164,12 @@ function EditView({ playlist }: { playlist: Playlist }) {
   const elements = useWorkspace((s) => s.elements);
   const editing = useWorkspace((s) => s.editingText);
   const slide = playlist.slides[cursor];
+  const one = useMemo(() => (slide ? [slide] : []), [slide]);
   return (
     <div className="flex min-h-0 flex-1">
       <div className="flex w-40 shrink-0 flex-col border-r border-line min-[1500px]:w-52"><SlideGrid playlist={playlist} editable rail /></div>
       <div className="min-w-0 flex-1">
-        {slide ? <Canvas key={slide.id} slide={slide} width={playlist.width} height={playlist.height} selected={elements} onSelect={(ids) => useWorkspace.setState({ elements: ids })} editing={editing} onEditing={(id) => useWorkspace.setState({ editingText: id })} onEdit={(ids, change, key) => W.editElements(slide.id, ids, change, key)} />
+        {slide ? <ShrinkWatch slides={one} className="h-full pb-2" adviceClass="mx-3"><Canvas key={slide.id} slide={slide} width={playlist.width} height={playlist.height} selected={elements} onSelect={(ids) => useWorkspace.setState({ elements: ids })} editing={editing} onEditing={(id) => useWorkspace.setState({ editingText: id })} onEdit={(ids, change, key) => W.editElements(slide.id, ids, change, key)} /></ShrinkWatch>
           : <Empty title="No slides yet"><Button variant="primary" onClick={() => W.addSlide()}>Add a slide</Button></Empty>}
       </div>
     </div>
@@ -168,6 +184,7 @@ export function WorkspacePage() {
   const elements = useWorkspace((s) => s.elements);
   const doc = presentationDoc.use((s) => s.doc);
   const tall = useTall();
+  const place = W.useInterrupted();
   const { width, handle } = useResizable('inspector', 340, 300, 520, 'left');
   if (!playlist) {
     return <Empty title="No slides loaded" body="Open a presentation, start a service, or present a song or Bible passage. Its slides appear here."><Button variant="primary" onClick={() => void go('services')}>Choose a service</Button><Button onClick={() => openDialog({ type: 'open' })}>Open…</Button></Empty>;
@@ -176,11 +193,12 @@ export function WorkspacePage() {
   return (
     <div className="flex min-h-0 flex-1">
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="flex h-12 shrink-0 items-center gap-3 border-b border-line px-5">
+        <header className="flex h-13 shrink-0 items-center gap-3 border-b border-line px-5">
           {isDoc
-            ? <><h1 className="sr-only">{doc.name}</h1><CommitInput required aria-label="Presentation name" value={doc.name} maxLength={200} onCommit={(name) => presentationDoc.edit((d) => ({ ...d, name }))} className="-ml-2 h-8 max-w-md border-transparent bg-transparent text-lg font-semibold" /><SaveState store={presentationDoc} /></>
-            : <h1 className="truncate text-lg font-semibold">{playlist.title}</h1>}
+            ? <><h1 className="sr-only">{doc.name}</h1><CommitInput required aria-label="Presentation name" value={doc.name} maxLength={200} onCommit={(name) => presentationDoc.edit((d) => ({ ...d, name }))} title={doc.name} className="-ml-2 h-8 flex-1 truncate border-transparent bg-transparent text-lg font-semibold" /><SaveState store={presentationDoc} /></>
+            : <h1 className="truncate text-lg font-semibold" title={playlist.title}>{playlist.title}</h1>}
           <span className="ml-auto shrink-0 text-muted tabular-nums">{plural(playlist.slides.length, 'slide')}</span>
+          {place && <Button size="md" className="max-w-72" onClick={() => void W.backToService()} data-testid="workspace-back" title={`Back to ${place.name}, slide ${W.placeIndex(place) + 1}`}><CornerUpLeft size={15} aria-hidden /><span className="truncate">Back to {place.name}</span><span className="shrink-0 text-muted">slide {W.placeIndex(place) + 1}</span></Button>}
         </header>
         {isDoc ? <DocToolbar /> : null}
         {!isDoc ? <RunView playlist={playlist} /> : mode === 'edit' ? <EditView playlist={playlist} />
@@ -192,7 +210,7 @@ export function WorkspacePage() {
           {handle}
           <aside aria-label="Preview and inspector" className="flex shrink-0 flex-col bg-panel" style={{ width }}>
             <PreviewStack stacked={tall && mode === 'grid'} />
-            <div className="min-h-0 flex-1 overflow-y-auto border-t border-line" data-testid="inspector">{isDoc ? (mode === 'edit' && elements.length ? <ElementInspector /> : <SlideInspector />) : <RunInfo playlist={playlist} />}</div>
+            <div className="min-h-0 flex-1 overflow-y-auto border-t border-line" data-testid="inspector">{isDoc ? (mode === 'edit' && elements.length ? <ElementInspector /> : <SlideInspector />) : <RunInfo />}</div>
           </aside>
         </>
       )}

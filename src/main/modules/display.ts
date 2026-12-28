@@ -103,7 +103,7 @@ export class DisplayManager {
     this.currentId = null;
     this.lost = null;
     this.wantFullscreen = null;
-    this.report({ ...CLOSED_OUTPUT, message: live ? 'The audience window was closed. Open the output to show it again.' : null });
+    this.report({ ...CLOSED_OUTPUT, message: live ? 'The audience window was closed. Open the audience window to show it again.' : null });
   }
 
   displaysChanged(): void {
@@ -132,7 +132,7 @@ export class DisplayManager {
     const now = this.d.now();
     this.crashes = [...this.crashes.filter((t) => now - t < CRASH_WINDOW_MS), now];
     if (this.crashes.length >= CRASH_LIMIT) {
-      this.report({ ...this.status, health: 'failed', message: 'The audience window keeps failing. Close the output and open it again.' });
+      this.report({ ...this.status, health: 'failed', message: 'The audience window keeps failing. Close the audience window and open it again.' });
       return;
     }
     this.report({ ...this.status, health: 'recovering', message: 'The audience window is restarting.' });
@@ -172,7 +172,7 @@ export class DisplayManager {
     this.lost = { keys: [this.currentKey, this.d.rememberedKey()], label, others: new Set(displays.map((d) => d.id)) };
     this.currentId = null;
     this.d.host.hide();
-    this.report({ ...CLOSED_OUTPUT, message: `${label || 'The audience display'} was disconnected. The output will return when it is reconnected.` });
+    this.report({ ...CLOSED_OUTPUT, message: `${label || 'The audience display'} was disconnected. The audience window will return when it is reconnected.` });
   }
 
   private report(s: OutputStatus): void { this.status = s; this.d.onStatus(s); }

@@ -3,6 +3,7 @@ import { Toaster } from 'sonner';
 import { LoaderCircle, Upload } from 'lucide-react';
 import { Loading } from './components/ui/misc';
 import { TipProvider } from './components/ui/overlay';
+import { focusMain } from './lib/focus';
 import { importDropped } from './lib/importing';
 import { onAirSlide, slideMedia, useLive } from './stores/live';
 import { useNav, type Page } from './stores/nav';
@@ -45,6 +46,7 @@ function DropTarget() {
 export function App() {
   const page = useNav((s) => s.page);
   const Current = pages[page];
+  useEffect(() => { if (document.activeElement === document.body) focusMain(); }, [page]);
   const transport = useLive((s) => !!slideMedia(onAirSlide(s.state)));
   return (
     <TipProvider delayDuration={500}>
@@ -52,7 +54,7 @@ export function App() {
         <TopBar />
         <div className="flex min-h-0 flex-1">
           <Sidebar />
-          <main className="flex min-w-0 flex-1 flex-col" data-testid={`page-${page}`}><Suspense fallback={<Loading />}><Current /></Suspense></main>
+          <main id="main" tabIndex={-1} className="flex min-w-0 flex-1 flex-col outline-none" data-testid={`page-${page}`}><Suspense fallback={<Loading />}><Current /></Suspense></main>
         </div>
         <LiveBar />
       </div>

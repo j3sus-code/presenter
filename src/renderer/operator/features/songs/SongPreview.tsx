@@ -3,6 +3,7 @@ import { useDeferredValue, useMemo, useState } from 'react';
 import type { Playlist } from '@shared/live';
 import { songSlides } from '@shared/generate';
 import type { Background, LyricOptions, Song } from '@shared/model';
+import { ShrinkWatch } from '@/components/shrink';
 import { LazySlide } from '@/components/slides';
 import { alignOptions, BackgroundEditor, vAlignOptions } from '@/components/style-editors';
 import { Button } from '@/components/ui/button';
@@ -84,7 +85,7 @@ export function SongPreview({ song, width, arrangementId, onArrangement, onTheme
         </div>
         <div className="p-3">
           <p className="mb-2 text-muted">{plural(slides.length, 'slide')}</p>
-          {theme && <ol className="grid grid-cols-2 gap-x-2.5 gap-y-3" data-testid="song-slides">{slides.map((s, i) => <li key={i}><LazySlide slide={s} width={theme.width} height={theme.height} className="rounded-sm" /><p className="mt-1 flex gap-1.5 text-xs"><span className="tabular-nums text-muted">{i + 1}</span><span className={cn('truncate', sectionTone(s.label))}>{s.label}</span></p></li>)}</ol>}
+          {theme && <ShrinkWatch slides={slides} note="above"><ol className="grid grid-cols-2 gap-x-2.5 gap-y-3" data-testid="song-slides">{slides.map((s, i) => <li key={i}><LazySlide slide={s} width={theme.width} height={theme.height} className="rounded-sm" /><p className="mt-1 flex gap-1.5 text-xs"><span className="tabular-nums text-muted">{i + 1}</span><span className={cn('truncate', sectionTone(s.label))}>{s.label}</span></p></li>)}</ol></ShrinkWatch>}
         </div>
       </div>
     </aside>

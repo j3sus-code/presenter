@@ -9,13 +9,25 @@ interface LiveStore {
   state: LiveState | null; displays: DisplayInfo[]; progress: MediaProgress | null; previous: PreviousSession | null;
   /** When the current service item went on air, for the elapsed time. */
   since: { group: string; at: number } | null;
+  /** Live, but the audience window is not showing it. Settles for a moment, so opening the window does not flash a warning. */
+  dark: boolean;
 }
-export const useLive = create<LiveStore>(() => ({ state: null, displays: [], progress: null, previous: null, since: null }));
+export const useLive = create<LiveStore>(() => ({ state: null, displays: [], progress: null, previous: null, since: null, dark: false }));
 
 export const liveGroup = (s: LiveState | null) => s?.playlist?.groups.find((g) => s.index >= g.start && s.index < g.start + g.count) ?? null;
 export const onAirSlide = (s: LiveState | null): Slide | null => (s?.live ? (s.playlist?.slides[s.index] ?? null) : null);
 /** The media the transport controls act on: foreground video or audio, not a background loop. */
 export const slideMedia = (slide: Slide | null) => slide?.elements.find((e) => e.type === 'video') ?? null;
+
+const unseen = (s: LiveState | null): boolean => !!s?.live && (!s.output.open || s.output.health !== 'ok');
+let darkTimer: ReturnType<typeof setTimeout> | undefined;
+function watchOutput(): void {
+  const { state, dark } = useLive.getState();
+  if (unseen(state) === dark) { clearTimeout(darkTimer); darkTimer = undefined; return; }
+  if (dark) { useLive.setState({ dark: false }); return; }
+  darkTimer ??= setTimeout(() => { darkTimer = undefined; if (unseen(useLive.getState().state)) useLive.setState({ dark: true }); }, 400);
+}
+export const openAudience = (): void => void output(api.live.openOutput());
 
 function accept(next: LiveState): void {
   useLive.setState((s) => {
@@ -24,6 +36,7 @@ function accept(next: LiveState): void {
     const same = s.state?.index === next.index && s.state.playlist?.source.id === next.playlist?.source.id;
     return { state: next, since: group ? (s.since?.group === group.id ? s.since : { group: group.id, at: Date.now() }) : null, progress: same ? s.progress : null };
   });
+  watchOutput();
 }
 
 export async function startLive(): Promise<void> {

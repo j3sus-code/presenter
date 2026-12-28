@@ -2,25 +2,24 @@ import { closestCenter, DndContext, KeyboardSensor, PointerSensor, useSensor, us
 import { arrayMove, SortableContext, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 import { BookOpen, ChevronDown, CircleDot, DoorOpen, Film, GripVertical, Hand, HandHeart, Megaphone, Mic, Sunrise, Music2, Play, Plus, Presentation, Redo2, TriangleAlert, Undo2, type LucideIcon } from 'lucide-react';
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { segmentKinds, uid, type Service, type ServiceItem } from '@shared/model';
 import { Button } from '@/components/ui/button';
 import { CommitInput, Field, Input, Select, Textarea } from '@/components/ui/input';
-import { Dropdown } from '@/components/ui/menu';
+import { Dropdown, type MenuEntry } from '@/components/ui/menu';
 import { Empty, Warning } from '@/components/ui/misc';
 import { Switch } from '@/components/ui/toggle';
 import { act, api, attempt } from '@/lib/api';
 import { cn } from '@/lib/cn';
 import { clock, entries, parseClock, parseDate, plural, timeOf, titles } from '@/lib/format';
 import { exported } from '@/lib/importing';
-import { useQuery } from '@/lib/query';
-import { useData } from '@/stores/data';
 import { confirm, pickMedia, prompt } from '@/stores/dialogs';
 import { serviceDoc } from '@/stores/documents';
 import { go } from '@/stores/nav';
 import { loadService, openPresentation } from '@/stores/workspace';
 import { IconButtonTrigger } from '../presentations/PresentationsPage';
 import { CommandButton, SaveState } from '../workspace/WorkspacePage';
+import { useServiceRefs, type ServiceRefs } from './refs';
 import { AnnouncementPicker, BiblePicker, newItem, PresentationPicker, SongPicker } from './add-items';
 
 const icons: Record<ServiceItem['type'], LucideIcon> = { segment: CircleDot, song: Music2, bible: BookOpen, presentation: Presentation, media: Film, announcement: Megaphone };
@@ -33,44 +32,34 @@ function DurationInput({ value, onChange, label }: { value: number; onChange: (v
   return <Input aria-label={label} title="Minutes, or minutes:seconds" className="w-18 text-right tabular-nums" value={text ?? (value ? clock(value) : '')} placeholder="0:00" onFocus={(e) => e.target.select()} onChange={(e) => setText(e.target.value)} onBlur={commit} onKeyDown={(e) => { if (e.key === 'Enter') commit(); }} />;
 }
 
-interface Refs { songs: Map<string, { title: string; arrangements: { id: string; name: string }[] }>; presentations: Map<string, string>; announcements: Map<string, string> }
-
-function useRefs(): Refs | null {
-  const songs = useQuery('all', ['songs'], () => api.songs.list({}));
-  const pres = useQuery('all', ['presentations'], () => api.presentations.list({}));
-  const ann = useQuery('all', ['announcements'], () => api.announcements.list());
-  if (!songs.data || !pres.data || !ann.data) return null;
-  return { songs: new Map(songs.data.map((s) => [s.id, s])), presentations: new Map(pres.data.map((p) => [p.id, p.name])), announcements: new Map(ann.data.map((a) => [a.id, a.title])) };
-}
-
-function Row({ item, start, refs, translations, mediaName, open, onToggle, onReplace }: { item: ServiceItem; start: string | null; refs: Refs | null; translations: Map<string, string> | null; mediaName: (id: string) => string | undefined; open: boolean; onToggle: () => void; onReplace: () => void }) {
+function Row({ item, start, refs, open, first, last, onToggle, onReplace, onMove, addMenu }: { item: ServiceItem; start: string | null; refs: ServiceRefs; open: boolean; first: boolean; last: boolean; onToggle: () => void; onReplace: () => void; onMove: (by: 1 | -1) => void; addMenu: MenuEntry[] }) {
   const { setNodeRef, setActivatorNodeRef, attributes, listeners, transform, transition, isDragging } = useSortable({ id: item.id });
   const Icon = item.type === 'segment' ? (segmentIcons[item.segment] ?? CircleDot) : icons[item.type];
   let detail: string = titles.segment[item.segment] !== item.title ? titles.segment[item.segment] : item.type === 'segment' && !item.showTitle ? 'Screen stays blank' : 'Shows its title';
   let missing: string | null = null;
-  const source = (kind: string, found: string | undefined, known: boolean) => { if (found !== undefined) detail = found === item.title ? kind : `${kind}: ${found}`; else if (known) missing = `The ${kind.toLowerCase()} was deleted`; };
-  if (item.type === 'song') source('Song', refs?.songs.get(item.songId)?.title, !!refs);
-  if (item.type === 'presentation') source('Presentation', refs?.presentations.get(item.presentationId), !!refs);
-  if (item.type === 'media') source('Media', mediaName(item.mediaId), true);
-  if (item.type === 'announcement') { if (item.announcementId) source('Announcement', refs?.announcements.get(item.announcementId), !!refs); else detail = 'All active announcements'; }
-  if (item.type === 'bible') source('Bible', translations?.get(item.passage.translationId), !!translations);
-  const arrangements = item.type === 'song' ? (refs?.songs.get(item.songId)?.arrangements ?? []) : [];
+  const kind = { segment: '', song: 'Song', bible: 'Bible', presentation: 'Presentation', media: 'Media', announcement: 'Announcement' }[item.type];
+  const found = refs.nameOf(item);
+  if (found === null) missing = `The ${{ bible: 'translation', media: 'file' }[item.type as string] ?? kind.toLowerCase()} was deleted`;
+  else if (item.type === 'announcement' && !item.announcementId) detail = 'All active announcements';
+  else if (item.type !== 'segment') detail = found === undefined || found === item.title ? kind : `${kind}: ${found}`;
+  const arrangements = item.type === 'song' ? refs.arrangementsOf(item.songId) : [];
   const jump = item.type === 'song' && !missing ? () => void go('songs', item.songId) : item.type === 'presentation' && !missing ? () => void openPresentation(item.presentationId, 'edit') : null;
   return (
-    <li ref={setNodeRef} style={{ transform: CSS.Translate.toString(transform), transition }} data-testid="service-item" className={cn('border-b border-line bg-booth', isDragging && 'relative z-10 bg-raised')}>
+    <li ref={setNodeRef} id={`item-${item.id}`} style={{ transform: CSS.Translate.toString(transform), transition }} data-testid="service-item" className={cn('border-b border-line bg-booth', isDragging && 'relative z-10 bg-raised')}>
       <div className="flex min-h-12 items-center gap-2 pr-2">
         <button type="button" ref={setActivatorNodeRef} {...attributes} {...listeners} aria-label={`Move ${item.title}`} className="grid h-9 w-6 shrink-0 cursor-grab place-items-center rounded-sm text-muted hover:bg-hover hover:text-ink"><GripVertical size={15} aria-hidden /></button>
         <span className="w-16 shrink-0 whitespace-nowrap tabular-nums text-muted">{start}</span>
         <button type="button" onClick={onToggle} aria-expanded={open} className="flex min-h-10 min-w-0 flex-1 items-center gap-3 rounded-sm px-1.5 text-left hover:bg-hover">
           <Icon size={17} strokeWidth={1.8} className="shrink-0 text-muted" aria-hidden />
           <span className="min-w-0 flex-1"><span className="block truncate font-medium">{item.title}</span>
-            <span className={cn('flex items-center gap-1 truncate text-xs text-muted', missing && 'text-warn')}>{missing && <TriangleAlert size={12} aria-hidden />}{missing ?? detail}{item.notes && !open && <span className="truncate text-muted">, {item.notes.split('\n')[0]}</span>}</span></span>
+            <span className={cn('block truncate text-xs text-muted', missing && 'text-warn')}>{missing && <TriangleAlert size={12} className="mr-1 inline align-[-1px]" aria-hidden />}{missing ?? detail}{item.notes && !open && <span className="text-muted">{`. ${item.notes.split('\n')[0]}`}</span>}</span></span>
           <ChevronDown size={15} className={cn('shrink-0 text-muted transition-transform', open && 'rotate-180')} aria-hidden />
         </button>
         {missing && <Button onClick={onReplace}>Replace…</Button>}
         <DurationInput label={`Length of ${item.title}`} value={item.durationSec} onChange={(durationSec) => editItem(item.id, (i) => ({ ...i, durationSec }))} />
         <Dropdown align="end" trigger={<IconButtonTrigger name={item.title} />} entries={[
           ...(jump ? [{ label: item.type === 'song' ? 'Edit song' : 'Edit presentation', onSelect: jump }] : []), ...(item.type !== 'segment' ? [{ label: 'Replace…', onSelect: onReplace }] : []),
+          { label: 'Add after this', items: addMenu }, null, { label: 'Move up', disabled: first, onSelect: () => onMove(-1) }, { label: 'Move down', disabled: last, onSelect: () => onMove(1) },
           { label: 'Duplicate', onSelect: () => serviceDoc.edit((s) => ({ ...s, items: s.items.flatMap((i) => (i.id === item.id ? [i, { ...structuredClone(i), id: uid() }] : [i])) })) }, null,
           { label: 'Remove from service', danger: true, onSelect: () => serviceDoc.edit((s) => ({ ...s, items: s.items.filter((i) => i.id !== item.id) })) }]} />
       </div>
@@ -88,13 +77,21 @@ function Row({ item, start, refs, translations, mediaName, open, onToggle, onRep
   );
 }
 
-type Adding = { type: 'song' | 'bible' | 'presentation' | 'announcement'; replace: string | null; initial?: string } | null;
+/** after: the item to add behind; undefined means wherever the operator is working. */
+type Adding = { type: 'song' | 'bible' | 'presentation' | 'announcement'; replace: string | null; after?: string; initial?: string } | null;
+
+/** Behind the given item, or else before the prayer and blessing that close the service. */
+function placeItem(items: ServiceItem[], item: ServiceItem, after: string | null): ServiceItem[] {
+  let at = items.findIndex((i) => i.id === after) + 1;
+  if (!at) {
+    at = items.length;
+    while (at > 0 && ['closing-prayer', 'benediction'].includes(items[at - 1]!.segment)) at--;
+  }
+  return [...items.slice(0, at), item, ...items.slice(at)];
+}
 
 export function ServiceEditor({ service: s }: { service: Service }) {
-  const refs = useRefs();
-  const media = useData((d) => d.media);
-  const translations = useQuery('all', ['bible'], () => api.bible.translations());
-  const names = translations.data ? new Map(translations.data.map((t) => [t.id, t.name])) : null;
+  const refs = useServiceRefs();
   const [openId, setOpen] = useState<string | null>(null);
   const [adding, setAdding] = useState<Adding>(null);
   serviceDoc.use((d) => d.past.length + d.future.length);
@@ -105,22 +102,30 @@ export function ServiceEditor({ service: s }: { service: Service }) {
   const begin = s.date && time ? parseDate(s.date) : null;
   const starts = s.items.map((_, n) => (begin ? timeOf(new Date(begin.getTime() + s.items.slice(0, n).reduce((a, i) => a + i.durationSec, 0) * 1000)) : null));
   const setDate = (d: string, t: string) => serviceDoc.edit((x) => ({ ...x, date: d ? (t ? `${d}T${t}` : d) : null }));
+  // The expanded item is the one being worked on; a new item opens, so it is found at once and the next one follows it.
+  const insert = (item: ServiceItem, after: string | null = openId) => { serviceDoc.edit((x) => ({ ...x, items: placeItem(x.items, item, after) })); setOpen(item.id); };
+  useEffect(() => { if (openId) document.getElementById(`item-${openId}`)?.scrollIntoView({ block: 'nearest' }); }, [openId]);
   const put = (item: ServiceItem) => {
     const replace = adding?.replace;
     if (replace) editItem(replace, (old) => ({ ...item, id: old.id, durationSec: old.durationSec, notes: old.notes, segment: old.segment }));
-    else serviceDoc.edit((x) => ({ ...x, items: [...x.items, item] }));
+    else insert(item, adding?.after);
     setAdding(null);
   };
-  const addMedia = async (replace: string | null) => {
+  const addMedia = async (replace: string | null, after?: string) => {
     const m = await pickMedia({ title: 'Add media', types: ['image', 'video', 'audio'] });
     if (!m) return;
     const item = newItem.media(m.id, m.name, m.durationSec);
     if (replace) editItem(replace, (old) => ({ ...item, id: old.id, durationSec: old.durationSec, notes: old.notes, segment: old.segment }));
-    else serviceDoc.edit((x) => ({ ...x, items: [...x.items, item] }));
+    else insert(item, after);
   };
+  const move = (id: string, by: 1 | -1) => serviceDoc.edit((x) => { const from = x.items.findIndex((i) => i.id === id); const to = from + by; return from < 0 || to < 0 || to >= x.items.length ? x : { ...x, items: arrayMove(x.items, from, to) }; });
+  const addMenu = (after: string): MenuEntry[] => [
+    { label: 'Song…', onSelect: () => setAdding({ type: 'song', replace: null, after }) }, { label: 'Bible passage…', onSelect: () => setAdding({ type: 'bible', replace: null, after }) }, { label: 'Presentation…', onSelect: () => setAdding({ type: 'presentation', replace: null, after }) },
+    { label: 'Media…', onSelect: () => void addMedia(null, after) }, { label: 'Announcements…', onSelect: () => setAdding({ type: 'announcement', replace: null, after }) }, null,
+    { label: 'Moment', items: segmentKinds.map((k) => ({ label: titles.segment[k], onSelect: () => insert(newItem.segment(k), after) })) },
+  ];
   const replace = (i: ServiceItem) => { if (i.type === 'media') void addMedia(i.id); else if (i.type !== 'segment') setAdding({ type: i.type, replace: i.id, ...(i.type === 'bible' && { initial: i.title }) }); };
-  const known = refs && names;
-  const missing = known ? s.items.filter((i) => (i.type === 'song' && !refs.songs.has(i.songId)) || (i.type === 'presentation' && !refs.presentations.has(i.presentationId)) || (i.type === 'media' && !media.some((m) => m.id === i.mediaId)) || (i.type === 'announcement' && i.announcementId && !refs.announcements.has(i.announcementId)) || (i.type === 'bible' && !names.has(i.passage.translationId))).length : 0;
+  const missing = s.items.filter((i) => refs.nameOf(i) === null);
 
   const copy = async (asTemplate: boolean) => {
     const name = await prompt({ title: asTemplate ? 'Save as template' : 'Duplicate service', label: 'Name', initial: asTemplate ? s.name : `${s.name} (copy)`, confirm: asTemplate ? 'Save template' : 'Duplicate' });
@@ -138,7 +143,7 @@ export function ServiceEditor({ service: s }: { service: Service }) {
     <>
       <header className="flex h-13 shrink-0 items-center gap-2 border-b border-line px-5">
         <h2 className="sr-only">{s.name}</h2>
-        <CommitInput required aria-label="Service name" value={s.name} maxLength={200} onCommit={(name) => serviceDoc.edit((x) => ({ ...x, name }))} className="-ml-2 h-8 flex-1 border-transparent bg-transparent text-lg font-semibold" />
+        <CommitInput required aria-label="Service name" value={s.name} maxLength={200} onCommit={(name) => serviceDoc.edit((x) => ({ ...x, name }))} title={s.name} className="-ml-2 h-8 flex-1 truncate border-transparent bg-transparent text-lg font-semibold" />
         <SaveState store={serviceDoc} />
         <CommandButton id="undo" icon={Undo2} /><CommandButton id="redo" icon={Redo2} />
         <Dropdown align="end" trigger={<IconButtonTrigger name={s.name} />} entries={[{ label: 'Duplicate…', onSelect: () => void copy(false) }, ...(s.isTemplate ? [] : [{ label: 'Save as template…', onSelect: () => void copy(true) }]), { label: 'Export…', onSelect: () => void serviceDoc.flush().then((ok) => ok && exported(api.services.export(s.id))) }, null, { label: s.isTemplate ? 'Delete template…' : 'Delete service…', danger: true, onSelect: () => void remove() }]} />
@@ -149,16 +154,16 @@ export function ServiceEditor({ service: s }: { service: Service }) {
         <p className="ml-auto tabular-nums" data-testid="service-total">{plural(s.items.length, 'item')}, {clock(total)}{begin && total > 0 && <span className="text-muted">, ends {timeOf(new Date(begin.getTime() + total * 1000))}</span>}</p>
       </div>
       <div className="flex shrink-0 flex-wrap items-center gap-1 border-b border-line bg-panel px-4 py-1.5" role="toolbar" aria-label="Add to service">
-        <Dropdown trigger={<Button data-testid="service-add-segment"><Plus size={15} aria-hidden />Add moment</Button>} entries={segmentKinds.map((k) => ({ label: titles.segment[k], onSelect: () => { const item = newItem.segment(k); put(item); if (k === 'custom') setOpen(item.id); } }))} />
+        <Dropdown trigger={<Button data-testid="service-add-segment"><Plus size={15} aria-hidden />Add moment</Button>} entries={segmentKinds.map((k) => ({ label: titles.segment[k], onSelect: () => insert(newItem.segment(k)) }))} />
         {add('song', 'Song', Music2)}{add('bible', 'Bible passage', BookOpen)}{add('presentation', 'Presentation', Presentation)}
         <Button variant="ghost" onClick={() => void addMedia(null)} data-testid="service-add-media"><Film size={15} aria-hidden />Media</Button>{add('announcement', 'Announcements', Megaphone)}
       </div>
       <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-6">
-        {missing > 0 && <Warning className="mt-3">{plural(missing, 'item')} in this service can no longer be found. Replace or remove {missing === 1 ? 'it' : 'them'} before the service.</Warning>}
+        {missing.length > 0 && <Warning className="mt-3">{plural(missing.length, 'item')} can no longer be found. Replace or remove {missing.length === 1 ? 'it' : 'them'} before the service: {missing.map((i, n) => <span key={i.id}>{n > 0 && ', '}<button type="button" data-testid="missing-item" className="font-medium underline underline-offset-2" onClick={() => { setOpen(i.id); document.getElementById(`item-${i.id}`)?.scrollIntoView({ block: 'center' }); }}>{s.items.indexOf(i) + 1}. {i.title}</button></span>)}</Warning>}
         {!s.items.length ? <Empty title="This service is empty" body="Add moments such as the welcome and sermon, then songs, readings and slides. Drag to reorder." /> : (
           <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={({ active, over }) => { if (over && active.id !== over.id) serviceDoc.edit((x) => ({ ...x, items: arrayMove(x.items, x.items.findIndex((i) => i.id === active.id), x.items.findIndex((i) => i.id === over.id)) })); }}>
             <SortableContext items={s.items.map((i) => i.id)} strategy={verticalListSortingStrategy}>
-              <ol aria-label="Order of service">{s.items.map((i, n) => <Row key={i.id} item={i} start={starts[n] ?? null} refs={refs} translations={names} mediaName={(id) => media.find((m) => m.id === id)?.name} open={openId === i.id} onToggle={() => setOpen(openId === i.id ? null : i.id)} onReplace={() => replace(i)} />)}</ol>
+              <ol aria-label="Order of service">{s.items.map((i, n) => <Row key={i.id} item={i} start={starts[n] ?? null} refs={refs} first={n === 0} last={n === s.items.length - 1} onMove={(by) => move(i.id, by)} addMenu={addMenu(i.id)} open={openId === i.id} onToggle={() => setOpen(openId === i.id ? null : i.id)} onReplace={() => replace(i)} />)}</ol>
             </SortableContext>
           </DndContext>
         )}

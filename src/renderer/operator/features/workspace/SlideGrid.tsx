@@ -42,22 +42,23 @@ const Thumb = memo(function Thumb({ slide, index, width, height, live, covered, 
   const { setNodeRef, setActivatorNodeRef, attributes, listeners, transform, transition, isDragging } = useSortable({ id: slide.id, disabled: !editable });
   const ref = useRef<HTMLDivElement | null>(null);
   useEffect(() => { if (armed) ref.current?.scrollIntoView({ block: 'nearest' }); }, [armed]);
-  const badge = live ? (covered ? 'On air, covered' : 'On air') : armed ? (next ? 'Next' : 'Selected') : null;
+  const dark = useLive((s) => s.dark);
+  const badge = live ? (dark ? 'Not showing' : covered ? 'On air, covered' : 'On air') : armed ? (next ? 'Next' : 'Selected') : null;
   return (
     <ContextMenu entries={() => menuFor(index, editable)} onOpen={() => { if (!useWorkspace.getState().selection.includes(slide.id)) W.select(index); }}>
       <div ref={(n) => { setNodeRef(n); ref.current = n; }} role="option" aria-selected={selected || armed} aria-current={live ? 'true' : undefined} aria-label={`Slide ${index + 1}${slide.label ? `, ${slide.label}` : ''}${badge ? `, ${badge}` : ''}`}
         tabIndex={armed ? 0 : -1} data-testid="slide-thumb" data-index={index} data-live={live} data-selected={armed} data-slide-id={slide.id}
         onPointerDown={(e) => { if (e.target !== e.currentTarget.querySelector('[data-grip]')) listeners?.onPointerDown?.(e); }} onClick={(e) => click(e, index)} onDoubleClick={() => { W.select(index); if (rail) return; void W.sendSelected(index); }}
         style={{ transform: CSS.Translate.toString(transform), transition }} className={cn('group relative scroll-my-4 rounded-sm outline-offset-2', isDragging && 'z-10 opacity-70')}>
-        <div className={cn('relative overflow-hidden rounded-sm border-2 border-transparent', selected && 'border-ink', armed && 'border-next', live && 'border-live')}>
-          <LazySlide slide={slide} width={width} height={height} />
+        <div className={cn('relative overflow-hidden rounded-sm border-2 border-transparent', selected && 'border-ink', armed && 'border-next', live && (dark ? 'border-warn' : 'border-live'))}>
+          <LazySlide slide={slide} width={width} height={height} hints={editable} />
         </div>
         <div className="mt-1 flex h-5 items-center gap-1.5 text-xs">
           <span className="min-w-4 tabular-nums text-muted">{index + 1}</span>
           <span className={cn('min-w-0 flex-1 truncate', song && sectionTone(slide.label))}>{slide.label}</span>
           {slide.notes && <StickyNote size={12} className="shrink-0 text-muted" aria-label="Has notes" />}
           {slide.autoAdvanceSec !== null && <span className="flex shrink-0 items-center gap-0.5 tabular-nums text-muted"><Timer size={12} aria-label="Moves on after" />{slide.autoAdvanceSec}s</span>}
-          {badge && !(rail && !live) && <span className={cn('shrink-0 rounded-[3px] px-1 font-medium', live ? 'bg-live text-black' : 'bg-next text-black')}>{badge}</span>}
+          {badge && !(rail && !live) && <span className={cn('shrink-0 rounded-[3px] px-1 font-medium', live ? (dark ? 'bg-warn text-black' : 'bg-live text-black') : 'bg-next text-black')}>{badge}</span>}
         </div>
         {editable && <button type="button" data-grip ref={setActivatorNodeRef} {...attributes} tabIndex={armed ? 0 : -1} onKeyDown={(e) => listeners?.onKeyDown?.(e)} onPointerDown={(e) => listeners?.onPointerDown?.(e)} aria-label={`Move slide ${index + 1}`} className="absolute right-1 top-1 grid h-7 w-5 place-items-center rounded-[3px] bg-booth/85 text-ink opacity-0 focus-visible:opacity-100 group-hover:opacity-100"><GripVertical size={14} aria-hidden /></button>}
       </div>

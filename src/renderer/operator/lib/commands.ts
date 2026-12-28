@@ -93,7 +93,8 @@ export const commands = {
   insertLine: cmd('Line', () => W.insertShape('line'), { enabled: docOpen }),
   insertLogo: cmd('Church logo', W.insertLogo, { enabled: docOpen }),
 
-  goLive: cmd(() => (isLive() ? 'Send selected slide' : 'Go live'), () => W.sendSelected(), { action: 'goLive', enabled: W.canSend }),
+  // Only where the slide it sends can be seen.
+  goLive: cmd(() => (isLive() ? 'Send selected slide' : 'Go live'), () => W.sendSelected(), { action: 'goLive', enabled: () => onPage('workspace') && W.canSend() }),
   next: cmd('Next slide', () => W.step(1), { action: 'next', enabled: () => isLive() || W.canSend() }),
   previous: cmd('Previous slide', () => W.step(-1), { action: 'previous', enabled: () => isLive() || W.canSend() }),
   black: cmd('Black screen', () => cover('black'), { action: 'black', enabled: isLive, checked: () => live()?.screen === 'black' }),
@@ -102,6 +103,7 @@ export const commands = {
   restore: cmd('Restore slides', restore, { action: 'restore', enabled: () => isLive() && live()?.screen !== 'slides' }),
   updateLive: cmd('Update live slides', W.updateLive, { keys: ['Ctrl+U'], enabled: () => isLive() && !!ws().pending }),
   showLive: cmd('Show what is on air', W.showLive, { keys: ['Ctrl+L'], enabled: isLive }),
+  backToService: cmd(() => { const p = W.interrupted(); return p ? `Back to ${p.name}` : 'Back to the service'; }, W.backToService, { keys: ['Ctrl+Shift+L'], enabled: () => !!W.interrupted() }),
   endLive: cmd('End live session…', endLive, { enabled: isLive }),
   themeAll: cmd('Apply theme to all slides…', () => applyTheme(true), { enabled: docOpen }),
   themeSelected: cmd('Apply theme to selected slides…', () => applyTheme(false), { enabled: () => docOpen() && slidesHere() }),

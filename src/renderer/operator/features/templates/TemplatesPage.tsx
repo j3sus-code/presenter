@@ -42,7 +42,7 @@ async function remove(t: Theme) {
 }
 
 function ThemeEditor({ source }: { source: Theme }) {
-  const { draft: t, dirty, saving, save, patch, set, reset } = useDraft(source, (x) => x.name || 'this theme', async (x) => act(api.themes.save({ ...x, name: x.name.trim() }), `Saved "${x.name.trim()}".`));
+  const { draft: t, dirty, saving, save, patch, set, reset } = useDraft(source, (x) => x.name.trim() || source.name, async (x) => act(api.themes.save({ ...x, name: x.name.trim() })));
   const [part, setPart] = useState<Part>('body');
   const [picked, setPicked] = useState<Part[]>([]);
   const live: Slide = useMemo(() => themeSlide(t, part === 'title' ? 'title' : 'body'), [t, part]);
@@ -62,8 +62,8 @@ function ThemeEditor({ source }: { source: Theme }) {
       <header className="flex h-13 shrink-0 items-center gap-2 border-b border-line px-4">
         <Button variant="ghost" onClick={() => void go('templates', null)}><ArrowLeft size={15} aria-hidden />Templates</Button>
         <h1 className="sr-only">Edit theme {t.name}</h1>
-        <Input aria-label="Theme name" value={t.name} maxLength={200} aria-invalid={!t.name.trim()} onChange={(e) => patch({ name: e.target.value })} className="h-8 max-w-sm flex-1 border-transparent bg-transparent text-lg font-semibold" />
-        <span className="ml-auto" />
+        <Input aria-label="Theme name" value={t.name} maxLength={200} aria-invalid={!t.name.trim()} onChange={(e) => patch({ name: e.target.value })} className="h-8 min-w-0 flex-1 truncate border-transparent bg-transparent text-lg font-semibold" />
+        
         {dirty && <Button variant="ghost" onClick={reset}>Discard</Button>}
         <Button variant="primary" disabled={!dirty || saving || !t.name.trim()} onClick={() => void save()} data-testid="theme-save">{saving ? 'Saving…' : dirty ? 'Save theme' : 'Saved'}</Button>
       </header>
@@ -95,7 +95,7 @@ export function TemplatesPage() {
   const roles = (t: Theme) => entries(defaults).filter(([, v]) => v === t.id).map(([k]) => ({ song: 'songs', bible: 'Bible', general: 'presentations', announcement: 'announcements' })[k]);
   return (
     <>
-      <PageHeader title="Templates"><Button onClick={commands.importTheme.run}><FileInput size={15} aria-hidden />Import</Button><Button variant="primary" onClick={() => void createTheme()} data-testid="theme-new"><Plus size={15} aria-hidden />New theme</Button></PageHeader>
+      <PageHeader title="Templates" subtitle="Themes for slides"><Button onClick={commands.importTheme.run}><FileInput size={15} aria-hidden />Import</Button><Button variant="primary" onClick={() => void createTheme()} data-testid="theme-new"><Plus size={15} aria-hidden />New theme</Button></PageHeader>
       <div className="shrink-0 border-b border-line px-5 py-2"><Segmented label="Category" className="h-auto flex-wrap [&_button]:h-6" value={category} onChange={setCategory} options={[{ value: 'all', label: 'All' }, ...used.map((c) => ({ value: c, label: titles.theme[c] }))]} /></div>
       <div className="min-h-0 flex-1 overflow-y-auto px-5 py-4">
         {!shown.length ? <Empty title="No themes here" body="Create one, or import a theme file." /> : (
