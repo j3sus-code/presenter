@@ -113,8 +113,8 @@ export function BiblePage() {
   const saved = useQuery('saved', ['bible'], () => api.bible.saved());
 
   useEffect(() => {
-    // On the first start the field only appears once the included Bibles are installed; the request waits for it.
-    if (intent === 'reference' && refInput.current) { refInput.current.focus(); refInput.current.select(); useNav.setState({ intent: null }); }
+    // On the first start this field gives way to a notice until the included Bibles are installed, so the request stays until there is one.
+    if (intent === 'reference' && t && refInput.current) { refInput.current.focus(); refInput.current.select(); useNav.setState({ intent: null }); }
     if (intent === 'search') setPlace({ tab: 'search' });
     if (intent === 'saved') { setPlace({ tab: 'saved' }); useNav.setState({ intent: null }); }
   }, [intent, t]);

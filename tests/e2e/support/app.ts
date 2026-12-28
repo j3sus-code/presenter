@@ -30,7 +30,8 @@ export class Chancel {
 
   async start(): Promise<this> {
     this.app = await _electron.launch({
-      executablePath: electronPath, args: ['.'],
+      // CHANCEL_EXE runs the same tests against a packaged app.
+      ...(process.env.CHANCEL_EXE ? { executablePath: process.env.CHANCEL_EXE, args: [], cwd: tmpdir() } : { executablePath: electronPath, args: ['.'] }),
       env: { ...(process.env as Record<string, string>), CHANCEL_DATA_DIR: this.dataDir, ...this.options.env },
       ...(this.options.offline && { offline: true }),
     });
