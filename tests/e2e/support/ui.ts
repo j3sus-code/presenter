@@ -1,0 +1,138 @@
+/** What a volunteer does in the operator window, step by step, through the GUI only. */
+import type { Locator, Page } from '@playwright/test';
+import { expect } from './app';
+
+export type PageName = 'home' | 'services' | 'presentations' | 'songs' | 'bible' | 'media' | 'templates' | 'announcements' | 'settings' | 'workspace';
+
+export async function goTo(op: Page, page: PageName): Promise<void> {
+  await op.getByTestId(`nav-${page}`).click();
+  await expect(op.getByTestId(`page-${page}`)).toBeVisible();
+}
+
+export const dialog = (op: Page): Locator => op.getByRole('dialog');
+export const confirmDialog = (op: Page): Locator => op.getByTestId('confirm-dialog');
+export const toast = (op: Page, text: string | RegExp): Locator => op.locator('[data-sonner-toast]').filter({ hasText: text });
+export const thumbs = (op: Page): Locator => op.getByTestId('slide-thumb');
+export const thumb = (op: Page, index: number): Locator => op.locator(`[data-testid="slide-thumb"][data-index="${index}"]`);
+export const liveStatus = (op: Page): Locator => op.getByTestId('live-status');
+
+/** File menu > entry, by the command's id. */
+export async function menu(op: Page, name: string, command: string): Promise<void> {
+  await op.getByTestId(`menubar-${name}`).click();
+  await op.getByTestId(`menu-${command}`).click();
+}
+export async function subMenu(op: Page, name: string, group: string, command: string): Promise<void> {
+  await op.getByTestId(`menubar-${name}`).click();
+  await op.getByRole('menuitem', { name: group, exact: true }).click();
+  await op.getByTestId(`menu-${command}`).click();
+}
+/** The "…" button of a document, then an entry. */
+export async function moreActions(op: Page, documentName: string, entry: string | RegExp): Promise<void> {
+  await op.getByRole('button', { name: `Actions for ${documentName}`, exact: true }).click();
+  await op.getByRole('menuitem', { name: entry }).click();
+}
+
+/* ---------- Songs ---------- */
+
+export async function newSong(op: Page, title: string, lyrics: string): Promise<void> {
+  await goTo(op, 'songs');
+  await op.getByTestId('song-new').click();
+  await op.getByTestId('song-title').fill(title);
+  await op.getByTestId('song-paste').click();
+  await op.getByTestId('paste-text').fill(lyrics);
+  await op.getByTestId('paste-use').click();
+  await saveSong(op);
+}
+export async function saveSong(op: Page): Promise<void> {
+  await op.getByTestId('song-save').click();
+  await expect(op.getByTestId('song-save')).toHaveText('Saved');
+}
+export async function openSong(op: Page, title: string): Promise<void> {
+  await goTo(op, 'songs');
+  await op.getByTestId('song-row').filter({ hasText: title }).click();
+  await expect(op.getByTestId('song-title')).toHaveValue(title);
+}
+
+/** Opens a bundled song and puts it on air. */
+export async function presentSong(op: Page, title = 'Amazing Grace'): Promise<void> {
+  await openSong(op, title);
+  await op.getByTestId('song-present').click();
+  await expect(liveStatus(op)).toContainText('On air');
+}
+
+/* ---------- Presentations ---------- */
+
+export async function newPresentation(op: Page, name: string): Promise<void> {
+  await goTo(op, 'presentations');
+  await op.getByTestId('presentation-new').click();
+  await op.getByTestId('new-presentation-name').fill(name);
+  await op.getByTestId('new-presentation-create').click();
+  await expect(op.getByTestId('page-workspace')).toBeVisible();
+  await expect(op.getByTestId('canvas')).toBeVisible();
+}
+export async function openPresentation(op: Page, name: string): Promise<void> {
+  await goTo(op, 'presentations');
+  await op.getByRole('button', { name: `Open ${name}`, exact: true }).click();
+  await expect(op.getByLabel('Presentation name')).toHaveValue(name);
+}
+/** Double-click a text box on the canvas and type over what is there. */
+export async function retype(op: Page, current: string, next: string): Promise<void> {
+  await op.getByTestId('canvas-element').and(op.getByRole('button', { name: `Text: ${current}`, exact: true })).dblclick();
+  const box = op.getByTestId('canvas-text');
+  await expect(box).toBeFocused();
+  await op.keyboard.press('Control+A');
+  await op.keyboard.insertText(next);
+  await expect(box).toHaveText(next);
+  await op.keyboard.press('Escape');
+  await expect(box).toHaveCount(0);
+}
+export const saved = (op: Page): Promise<void> => expect(op.getByTestId('save-state')).toHaveText('Saved');
+
+/* ---------- Bible ---------- */
+
+export async function openBible(op: Page): Promise<void> {
+  await goTo(op, 'bible');
+  // Both bundled translations are installed during the first seconds of the first start.
+  await expect(op.getByTestId('bible-translation').locator('option')).toHaveCount(2, { timeout: 40_000 });
+  await expect(op.getByTestId('bible-verse').first()).toBeVisible();
+}
+export async function lookUp(op: Page, reference: string): Promise<void> {
+  await op.getByTestId('bible-reference').fill(reference);
+  await op.getByTestId('bible-reference').press('Enter');
+}
+
+/* ---------- Live ---------- */
+
+/** Longer than the double-press guard, which is measured in real time in the main process. */
+export const pastGuard = (op: Page): Promise<void> => op.waitForTimeout(200);
+export async function press(op: Page, key: string): Promise<void> {
+  await op.keyboard.press(key);
+  await pastGuard(op);
+}
+export async function endLive(op: Page): Promise<void> {
+  await op.getByTestId('live-end').click();
+  await op.getByTestId('confirm-ok').click();
+  await expect(liveStatus(op)).toContainText('Off air');
+}
+/** The bar's own buttons, one deliberate press at a time. */
+export async function tap(op: Page, button: 'next' | 'prev'): Promise<void> {
+  await op.getByTestId(`live-${button}`).click();
+  await pastGuard(op);
+}
+
+/** Drags with the mouse and waits for the list to make room before letting go. */
+export async function drag(op: Page, handle: Locator, onto: Locator): Promise<void> {
+  const from = (await handle.boundingBox())!;
+  const to = (await onto.boundingBox())!;
+  await op.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
+  await op.mouse.down();
+  await op.mouse.move(from.x + from.width / 2, from.y + from.height / 2 + 12, { steps: 3 });
+  await op.mouse.move(to.x + to.width / 2, to.y + to.height / 2, { steps: 12 });
+  await settle(op);
+  await op.mouse.move(to.x + to.width / 2 + 1, to.y + to.height / 2 + 1);
+  await settle(op);
+  await op.mouse.up();
+  // The drag library swallows clicks for 50 ms after a drop, so the drop itself does not count as one.
+  await op.waitForTimeout(80);
+}
+const settle = (op: Page) => op.evaluate(() => new Promise<void>((done) => { requestAnimationFrame(() => requestAnimationFrame(() => done())); }));
