@@ -52,7 +52,9 @@ In the app: Settings > Backup and restore. See the [user guide](docs/USER_GUIDE.
 
 After editing a guide, run `node scripts/build-guide.mjs` to refresh the in-app copy.
 
-## Licences to check before distributing
+## Licence
+
+Chancel's own code is under the [MIT License](LICENSE). The software and texts it includes keep their own terms:
 
 - `ffmpeg-static` ships a **GPL-3.0** FFmpeg build. Distributing it carries GPL obligations; swap in an LGPL build if that does not suit you.
 - World English Bible: public domain. King James Version: public domain except in the United Kingdom.
