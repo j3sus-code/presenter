@@ -1,0 +1,9 @@
+{
+  "compilerOptions": {
+    "target": "ES2023", "lib": ["ES2023", "DOM", "DOM.Iterable"], "module": "ESNext", "moduleResolution": "Bundler", "jsx": "react-jsx",
+    "strict": true, "noUncheckedIndexedAccess": true, "noImplicitOverride": true, "noFallthroughCasesInSwitch": true, "noUnusedLocals": true, "noUnusedParameters": true,
+    "skipLibCheck": true, "noEmit": true, "isolatedModules": true, "resolveJsonModule": true, "types": ["node", "jest", "vite/client"],
+    "paths": { "@shared/*": ["./src/shared/*"], "@/*": ["./src/renderer/operator/*"] }
+  },
+  "include": ["src", "tests", "electron.vite.config.ts", "playwright.config.ts"]
+}

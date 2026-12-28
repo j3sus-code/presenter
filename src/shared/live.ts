@@ -1,0 +1,52 @@
+import type { Slide, segmentKinds } from './model';
+
+/** One service item (or the whole presentation) inside a playlist. Always holds at least one slide. */
+export interface LiveGroup { id: string; title: string; kind: 'segment' | 'song' | 'bible' | 'presentation' | 'media' | 'announcement'; segment: (typeof segmentKinds)[number] | null; notes: string; start: number; count: number }
+
+/** An immutable snapshot of what is being presented. Editing a document never changes it: call live.update. */
+export interface Playlist {
+  source: { type: 'presentation' | 'song' | 'service' | 'bible' | 'announcement' | 'media'; id: string };
+  title: string; width: number; height: number; groups: LiveGroup[]; slides: Slide[];
+  /** Items that could not be loaded (e.g. a deleted song). Shown to the operator before going live. */
+  warnings: string[];
+}
+
+export type LiveScreen = 'slides' | 'black' | 'logo' | 'clear';
+
+export interface OutputStatus {
+  open: boolean;
+  /** 'recovering' while the audience renderer is being restarted; 'failed' after repeated crashes. */
+  health: 'ok' | 'recovering' | 'failed';
+  fullscreen: boolean; displayId: number | null; displayLabel: string | null; width: number; height: number;
+  /** Plain-language explanation of an exceptional state, e.g. "HDMI display disconnected". */
+  message: string | null;
+}
+export interface MediaTransport { playing: boolean; muted: boolean; volume: number; /** Each new nonce requests one seek. */ seek: { toSec: number; nonce: number } | null }
+
+/** Owned by the main process; renderers receive copies and never mutate it. */
+export interface LiveState {
+  revision: number;
+  live: boolean;
+  /** What covers the slide. 'clear' hides elements but keeps the background; 'black' hides everything. */
+  screen: LiveScreen;
+  playlist: Playlist | null;
+  index: number;
+  transport: MediaTransport;
+  output: OutputStatus;
+}
+
+/** Everything the audience window is ever told. Notes and operator data are stripped in main. */
+export interface OutputFrame { revision: number; live: boolean; screen: LiveScreen; width: number; height: number; slide: Slide | null; next: Slide | null; logoMediaId: string | null; transport: MediaTransport }
+
+export type LiveCommand =
+  | { type: 'goLive'; playlist: Playlist; index: number }
+  | { type: 'next' } | { type: 'previous' }
+  | { type: 'select'; index: number }
+  | { type: 'screen'; screen: LiveScreen }
+  | { type: 'update'; playlist: Playlist }
+  | { type: 'transport'; patch: Partial<Pick<MediaTransport, 'playing' | 'muted' | 'volume'>> & { seekSec?: number } }
+  | { type: 'stop' };
+
+export interface DisplayInfo { id: number; key: string; label: string; width: number; height: number; scaleFactor: number; primary: boolean; selected: boolean }
+
+export interface MediaProgress { mediaId: string; positionSec: number; durationSec: number; ended: boolean }

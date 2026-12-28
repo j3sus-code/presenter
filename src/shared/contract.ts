@@ -1,0 +1,176 @@
+/** Typed IPC contract: argument schemas (validated in main) and result types. */
+import { z } from 'zod';
+import type { Channel, EventName } from './channels';
+import type { DisplayInfo, LiveCommand, LiveState, MediaProgress, Playlist } from './live';
+import {
+  announcementSchema, bibleOptionsSchema, lyricOptionsSchema, mediaPatchSchema, passageSchema, presentationKinds, presentationSchema, serviceSchema, settingsSchema, slideSchema, songSchema, themeSchema,
+  type Announcement, type BackupRecord, type BibleBook, type BibleSearchHit, type BibleTranslation, type BibleVerse, type MediaAsset, type MediaCollection, type MediaImportResult,
+  type Presentation, type PresentationSummary, type RecentFile, type ResolvedPassage, type SavedPassage, type Service, type Settings, type Song, type Theme,
+} from './model';
+
+const id = z.string().min(1).max(64);
+const returns = <R>() => <A extends z.ZodTuple>(args: A) => ({ args }) as { args: A; __result?: R };
+const none = z.tuple([]);
+
+const playlistSchema: z.ZodType<Playlist> = z.object({
+  source: z.object({ type: z.enum(['presentation', 'song', 'service', 'bible', 'announcement', 'media']), id: z.string().max(200) }),
+  title: z.string().max(300), width: z.number().int().min(320).max(7680), height: z.number().int().min(240).max(4320),
+  groups: z.array(z.object({
+    id, title: z.string().max(300), kind: z.enum(['segment', 'song', 'bible', 'presentation', 'media', 'announcement']),
+    segment: z.enum(['opening', 'welcome', 'opening-prayer', 'worship', 'scripture', 'announcements', 'sermon', 'closing-prayer', 'benediction', 'custom']).nullable(),
+    notes: z.string().max(20000), start: z.number().int().min(0), count: z.number().int().min(1),
+  })).min(1).max(500),
+  slides: z.array(slideSchema).min(1).max(10000),
+  warnings: z.array(z.string().max(500)).max(500),
+});
+const index = z.number().int().min(0).max(100000);
+const screen = z.enum(['slides', 'black', 'logo', 'clear']);
+export const liveCommandSchema: z.ZodType<LiveCommand> = z.discriminatedUnion('type', [
+  z.object({ type: z.literal('goLive'), playlist: playlistSchema, index }),
+  z.object({ type: z.literal('next') }), z.object({ type: z.literal('previous') }),
+  z.object({ type: z.literal('select'), index }),
+  z.object({ type: z.literal('screen'), screen }),
+  z.object({ type: z.literal('update'), playlist: playlistSchema }),
+  z.object({ type: z.literal('transport'), patch: z.object({ playing: z.boolean(), muted: z.boolean(), volume: z.number().min(0).max(1), seekSec: z.number().min(0) }).partial() }),
+  z.object({ type: z.literal('stop') }),
+]);
+
+export interface AppInfo { version: string; platform: string; dataDir: string; ffmpegAvailable: boolean }
+/** Result of any action that opens a file dialog. null = the user cancelled. */
+export type SavedFile = { path: string } | null;
+export interface ImportSummary { imported: number; names: string[]; ids: string[]; warnings: string[] }
+export interface BackupCheck { valid: boolean; problems: string[]; createdAt: string | null; counts: Record<string, number>; includesMedia: boolean }
+
+export const contract = {
+  'app.info': returns<AppInfo>()(none),
+  'app.recents': returns<RecentFile[]>()(none),
+  'app.openUserGuide': returns<void>()(none),
+  'app.toggleFullscreen': returns<void>()(none),
+  'app.zoom': returns<void>()(z.tuple([z.enum(['in', 'out', 'reset'])])),
+  'app.quit': returns<void>()(none),
+  'app.minimize': returns<void>()(none),
+
+  'settings.get': returns<Settings>()(none),
+  'settings.update': returns<Settings>()(z.tuple([settingsSchema.partial()])),
+
+  'songs.list': returns<Song[]>()(z.tuple([z.object({ query: z.string().max(200), category: z.string().max(80), favorites: z.boolean() }).partial()])),
+  'songs.get': returns<Song>()(z.tuple([id])),
+  'songs.save': returns<Song>()(z.tuple([songSchema])),
+  'songs.remove': returns<void>()(z.tuple([id])),
+  'songs.setFavorite': returns<void>()(z.tuple([id, z.boolean()])),
+  'songs.toPlaylist': returns<Playlist>()(z.tuple([id, id.nullable()])),
+  /** options null = the saved lyric settings; sectionIds null = the whole song in arrangement order. */
+  'songs.createPresentation': returns<Presentation>()(z.tuple([id, z.object({ arrangementId: id.nullable(), sectionIds: z.array(id).max(300).nullable(), themeId: id.nullable(), options: lyricOptionsSchema.nullable() })])),
+  /** Plain text, OpenLyrics XML or .chancel */
+  'songs.import': returns<ImportSummary | null>()(none),
+  'songs.export': returns<SavedFile>()(z.tuple([z.array(id).min(1).max(5000)])),
+
+  'bible.translations': returns<BibleTranslation[]>()(none),
+  'bible.books': returns<BibleBook[]>()(z.tuple([id])),
+  'bible.chapter': returns<BibleVerse[]>()(z.tuple([id, z.number().int().min(1), z.number().int().min(1)])),
+  'bible.search': returns<BibleSearchHit[]>()(z.tuple([id, z.string().max(200)])),
+  /** Resolving also records the passage in history. */
+  'bible.resolve': returns<ResolvedPassage>()(z.tuple([passageSchema])),
+  'bible.createPresentation': returns<Presentation>()(z.tuple([passageSchema, z.object({ themeId: id.nullable(), options: bibleOptionsSchema.nullable() })])),
+  'bible.toPlaylist': returns<Playlist>()(z.tuple([passageSchema, z.object({ themeId: id.nullable(), options: bibleOptionsSchema.nullable() })])),
+  'bible.saved': returns<SavedPassage[]>()(none),
+  'bible.setFavorite': returns<void>()(z.tuple([passageSchema, z.boolean()])),
+  'bible.clearHistory': returns<void>()(none),
+  /** Chancel JSON, OSIS XML or Zefania XML */
+  'bible.importTranslation': returns<BibleTranslation | null>()(none),
+  'bible.removeTranslation': returns<void>()(z.tuple([id])),
+
+  'presentations.list': returns<PresentationSummary[]>()(z.tuple([z.object({ query: z.string().max(200), kind: z.enum(presentationKinds) }).partial()])),
+  'presentations.get': returns<Presentation>()(z.tuple([id])),
+  'presentations.create': returns<Presentation>()(z.tuple([z.object({ name: z.string().trim().min(1).max(200), kind: z.enum(presentationKinds), themeId: id.nullable() })])),
+  'presentations.save': returns<Presentation>()(z.tuple([presentationSchema])),
+  'presentations.duplicate': returns<Presentation>()(z.tuple([id])),
+  'presentations.remove': returns<void>()(z.tuple([id])),
+  'presentations.applyTheme': returns<Presentation>()(z.tuple([id, id])),
+  'presentations.export': returns<SavedFile>()(z.tuple([id])),
+  /** .chancel, or .pptx with text and pictures only (warnings list what was dropped) */
+  'presentations.import': returns<ImportSummary | null>()(none),
+  'presentations.toPlaylist': returns<Playlist>()(z.tuple([id])),
+
+  'themes.list': returns<Theme[]>()(none),
+  'themes.save': returns<Theme>()(z.tuple([themeSchema])),
+  'themes.duplicate': returns<Theme>()(z.tuple([id])),
+  'themes.remove': returns<void>()(z.tuple([id])),
+  'themes.export': returns<SavedFile>()(z.tuple([id])),
+  'themes.import': returns<ImportSummary | null>()(none),
+
+  'media.list': returns<MediaAsset[]>()(z.tuple([z.object({ query: z.string().max(200), type: z.enum(['image', 'video', 'audio']), category: z.string().max(40), collectionId: id, favorites: z.boolean() }).partial()])),
+  'media.import': returns<MediaImportResult | null>()(none),
+  /** Paths come from the preload's webUtils.getPathForFile, for files the user dropped. */
+  'media.importPaths': returns<MediaImportResult>()(z.tuple([z.array(z.string().min(1).max(4096)).min(1).max(200)])),
+  'media.update': returns<MediaAsset>()(z.tuple([id, mediaPatchSchema])),
+  'media.remove': returns<void>()(z.tuple([id])),
+  /** Names of the documents that use this asset, to show before deleting it. */
+  'media.usage': returns<string[]>()(z.tuple([id])),
+  'media.collections': returns<MediaCollection[]>()(none),
+  'media.saveCollection': returns<MediaCollection>()(z.tuple([z.object({ id: id.nullable(), name: z.string().trim().min(1).max(100) })])),
+  'media.removeCollection': returns<void>()(z.tuple([id])),
+  'media.toPlaylist': returns<Playlist>()(z.tuple([id])),
+
+  'announcements.list': returns<Announcement[]>()(none),
+  'announcements.save': returns<Announcement>()(z.tuple([announcementSchema])),
+  'announcements.remove': returns<void>()(z.tuple([id])),
+  /** null = every announcement active now, looping by displaySec */
+  'announcements.toPlaylist': returns<Playlist>()(z.tuple([id.nullable()])),
+
+  'services.list': returns<Service[]>()(none),
+  'services.get': returns<Service>()(z.tuple([id])),
+  'services.save': returns<Service>()(z.tuple([serviceSchema])),
+  'services.duplicate': returns<Service>()(z.tuple([id, z.object({ asTemplate: z.boolean(), name: z.string().trim().min(1).max(200) })])),
+  'services.remove': returns<void>()(z.tuple([id])),
+  'services.export': returns<SavedFile>()(z.tuple([id])),
+  'services.import': returns<ImportSummary | null>()(none),
+  'services.toPlaylist': returns<Playlist>()(z.tuple([id])),
+
+  'live.state': returns<LiveState>()(none),
+  'live.command': returns<LiveState>()(z.tuple([liveCommandSchema])),
+  'live.displays': returns<DisplayInfo[]>()(none),
+  'live.selectDisplay': returns<DisplayInfo[]>()(z.tuple([z.string().min(1).max(300)])),
+  /** Fullscreen on a secondary display; a movable window when there is only one display. */
+  'live.openOutput': returns<LiveState>()(none),
+  'live.closeOutput': returns<LiveState>()(none),
+  'live.setFullscreen': returns<LiveState>()(z.tuple([z.boolean()])),
+  'live.identifyDisplays': returns<void>()(none),
+  /** A live session interrupted by a crash or power loss, if there is one. */
+  'live.previousSession': returns<{ title: string; index: number; slideCount: number; savedAt: string } | null>()(none),
+  'live.resumeSession': returns<LiveState>()(none),
+  'live.discardSession': returns<void>()(none),
+
+  'backup.list': returns<BackupRecord[]>()(none),
+  'backup.create': returns<BackupRecord>()(z.tuple([z.object({ includeMedia: z.boolean() })])),
+  'backup.validate': returns<BackupCheck>()(z.tuple([id])),
+  /** Always takes a 'before-restore' backup first, then reloads the operator window. */
+  'backup.restore': returns<void>()(z.tuple([id])),
+  'backup.restoreFromFile': returns<{ restored: boolean } | null>()(none),
+  'backup.remove': returns<void>()(z.tuple([id])),
+  'backup.saveCopy': returns<SavedFile>()(z.tuple([id])),
+} satisfies Record<Channel, { args: z.ZodTuple; __result?: unknown }>;
+
+export type Args<C extends Channel> = z.infer<(typeof contract)[C]['args']>;
+export type Result<C extends Channel> = NonNullable<(typeof contract)[C]> extends { __result?: infer R } ? R : never;
+
+type Group<C extends string> = C extends `${infer G}.${string}` ? G : never;
+type Method<C extends string, G extends string> = C extends `${G}.${infer M}` ? M : never;
+export type InvokeApi = { [G in Group<Channel>]: { [M in Method<Channel, G>]: `${G}.${M}` extends infer C extends Channel ? (...args: Args<C>) => Promise<Result<C>> : never } };
+
+export interface EventPayloads {
+  'live.state': LiveState;
+  'live.displays': DisplayInfo[];
+  'live.mediaProgress': MediaProgress;
+  /** Refetch the lists for these areas. */
+  'data.changed': { areas: ('songs' | 'bible' | 'presentations' | 'themes' | 'media' | 'announcements' | 'services' | 'settings' | 'backup')[] };
+  'media.importProgress': { file: string; done: number; total: number; stage: 'checking' | 'copying' | 'converting' };
+}
+export type ChancelApi = InvokeApi & {
+  on<E extends EventName>(event: E, listener: (payload: EventPayloads[E]) => void): () => void;
+  /** Import files dropped onto the window. */
+  importDroppedFiles(files: File[]): Promise<MediaImportResult>;
+};
+
+export const mediaUrl = (mediaId: string): string => `media://asset/${encodeURIComponent(mediaId)}`;
+export const thumbnailUrl = (mediaId: string): string => `media://thumb/${encodeURIComponent(mediaId)}`;
