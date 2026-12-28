@@ -1,4 +1,4 @@
-import { announcementSlide, bibleSlides, songSlides } from '../../shared/generate';
+import { announcementSlide, bibleSlides, songSlides, stableSongSlides } from '../../shared/generate';
 import type { LiveGroup, Playlist } from '../../shared/live';
 import {
   DEFAULT_STAGE, newSlide, newTextElement, uid,
@@ -131,19 +131,7 @@ export class Playlists {
 
   private songSection(song: Song, arrangementId: string | null): Section {
     const theme = this.d.themes.forUse(song.themeId, 'song');
-    const lyrics = this.d.settings.get().lyrics;
-    const order = song.arrangements.find((a) => a.id === arrangementId)?.sectionIds;
-    const sectionIds = order?.length ? order : song.sections.map((s) => s.id);
-    const seen = new Map<string, number>();
-    let credited = false;
-    const slides = sectionIds.flatMap((sectionId) => {
-      const nth = seen.get(sectionId) ?? 0;
-      seen.set(sectionId, nth + 1);
-      // One section at a time keeps the ids of the others when a section is added or removed.
-      const part = songSlides(song, theme, { ...lyrics, showCopyright: lyrics.showCopyright && !credited }, { arrangementId, sectionIds: [sectionId] });
-      credited ||= part.length > 0;
-      return withStableIds(part, (_, chunk) => `${sectionId}:${nth}:${chunk}`);
-    });
+    const slides = stableSongSlides(song, theme, this.d.settings.get().lyrics, { arrangementId });
     return this.section(song.title, 'song', theme, slides, 'this song has no lyrics yet.', song.id);
   }
 

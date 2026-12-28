@@ -1,5 +1,5 @@
 import { LiveController } from '../../src/main/modules/live';
-import { playlist, slide, videoElement } from '../fixtures';
+import { playlist, slide, textElement, videoElement } from '../fixtures';
 
 function setup(guard = 150) {
   let logo: string | null = null;
@@ -86,6 +86,25 @@ describe('updating what is live', () => {
     c.command({ type: 'update', playlist: playlist([slide('new'), slide('a'), slide('b', { label: 'edited' }), slide('c')]) });
     expect(c.state.index).toBe(2);
     expect(c.frame().slide?.label).toBe('edited');
+  });
+  const lines = (...t: string[]) => t.map((text, i) => slide(`v:0:${i}`, { label: 'Verse', elements: [textElement(text)] }));
+  test('follows the words when text added earlier shifts the generated ids', () => {
+    const { c } = setup();
+    c.command({ type: 'goLive', playlist: playlist(lines('one', 'two', 'three')), index: 1 });
+    c.command({ type: 'update', playlist: playlist(lines('new', 'one', 'two', 'three')) });
+    expect(c.state.index).toBe(2);
+  });
+  test('stays put when the slide on air is the one corrected', () => {
+    const { c } = setup();
+    c.command({ type: 'goLive', playlist: playlist(lines('one', 'tow', 'three')), index: 1 });
+    c.command({ type: 'update', playlist: playlist(lines('one', 'two', 'three')) });
+    expect(c.state.index).toBe(1);
+  });
+  test('in a presentation, editing a duplicated slide does not jump to its twin', () => {
+    const { c } = setup();
+    c.command({ type: 'goLive', playlist: playlist(lines('same', 'same'), 'presentation'), index: 0 });
+    c.command({ type: 'update', playlist: playlist(lines('edited', 'same'), 'presentation') });
+    expect(c.state.index).toBe(0);
   });
   test('falls back to the nearest position when the slide is gone', () => {
     const { c } = setup();

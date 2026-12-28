@@ -18,12 +18,25 @@ const SYSTEM_MESSAGES: Record<string, string> = {
 /** ENOSPC, EACCES … */
 export const codeOf = (e: unknown): string | null => (typeof e === 'object' && e !== null && 'code' in e && typeof e.code === 'string' ? e.code : null);
 
+/** Zod's own wording ("Too big: expected array to have <=100 items") is for programmers. Messages set in the schema are kept. */
+function plainIssue(issue: ZodError['issues'][number]): string {
+  if (issue.code === 'too_big' && issue.message.startsWith('Too big')) {
+    const unit = issue.origin === 'array' ? ' items' : issue.origin === 'string' ? ' characters' : '';
+    return `the most allowed is ${issue.maximum}${unit}.`;
+  }
+  if (issue.code === 'too_small' && issue.message.startsWith('Too small')) {
+    if (issue.minimum === 1 && issue.origin !== 'number') return 'this cannot be empty.';
+    return `the least allowed is ${issue.minimum}.`;
+  }
+  return issue.message.startsWith('Invalid') ? 'this value is not valid.' : issue.message;
+}
+
 export function readableZodError(e: ZodError): string {
   const issue = e.issues[0];
   if (!issue) return 'Some of the information is not valid.';
   const where = issue.path.filter((p) => typeof p === 'string').join(' › ');
   const more = e.issues.length > 1 ? ` (and ${e.issues.length - 1} more)` : '';
-  return `${where ? `${where}: ` : ''}${issue.message}${more}`;
+  return `${where ? `${where}: ` : ''}${plainIssue(issue)}${more}`;
 }
 
 /** The message an operator sees. Unexpected errors never leak internals. */

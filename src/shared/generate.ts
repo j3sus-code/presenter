@@ -80,6 +80,26 @@ export function songSlides(song: Song, theme: Theme, options: LyricOptions, pick
   return slides;
 }
 
+/**
+ * songSlides with ids derived from the section, its repeat and its position, for slides that go into a Playlist:
+ * "Update live" can then find the slide on air again. Saved presentations need songSlides' unique ids instead.
+ */
+export function stableSongSlides(song: Song, theme: Theme, options: LyricOptions, pick: { arrangementId: string | null; sectionIds?: string[] | null }): Slide[] {
+  const order = pick.sectionIds ?? arrangedSections(song, pick.arrangementId).map((s) => s.id);
+  const seen = new Map<string, number>();
+  let credited = false;
+  return order.flatMap((sectionId) => {
+    const nth = seen.get(sectionId) ?? 0;
+    seen.set(sectionId, nth + 1);
+    const part = songSlides(song, theme, { ...options, showCopyright: options.showCopyright && !credited }, { arrangementId: null, sectionIds: [sectionId] });
+    credited ||= part.length > 0;
+    return part.map((s, chunk) => {
+      const id = `${sectionId.slice(-40)}:${nth}:${chunk}`;
+      return { ...s, id, elements: s.elements.map((e, n) => ({ ...e, id: `${id}:${n}` })) };
+    });
+  });
+}
+
 export function formatReference(bookName: string, chapter: number, verses: number[]): string {
   const sorted = [...new Set(verses)].sort((a, b) => a - b);
   const parts: string[] = [];

@@ -14,6 +14,23 @@ export const CLOSED_OUTPUT: OutputStatus = { open: false, health: 'ok', fullscre
 const withoutNotes = (s: Slide | undefined): Slide | null => (s ? { ...s, notes: '' } : null);
 const mediaOf = (s: Slide | null | undefined): string[] => (s ? s.elements.flatMap((e) => (e.type === 'video' ? [e.mediaId] : [])) : []);
 
+const wordsOf = (s: Slide): string => s.elements.flatMap((e) => (e.type === 'text' && e.role !== 'reference' && e.role !== 'label' ? [e.text] : [])).join('\n');
+
+/**
+ * Where the slide on air went after an edit. Its id is enough when its words are unchanged. Otherwise words added
+ * earlier may have shifted every id by one, so the same words elsewhere in the same section win; failing that, it was the one edited.
+ */
+export function findAgain(current: Slide, index: number, { slides, groups }: Playlist): number {
+  const byId = slides.findIndex((s) => s.id === current.id);
+  // Slides made by hand keep their ids for good; only generated ones shift.
+  if (byId >= 0 && groups.some((g) => (g.kind === 'presentation' || g.kind === 'media') && byId >= g.start && byId < g.start + g.count)) return byId;
+  const words = wordsOf(current);
+  if (!words || (byId >= 0 && wordsOf(slides[byId]!) === words)) return byId;
+  const from = byId >= 0 ? byId : index;
+  const same = slides.flatMap((s, i) => (s.label === current.label && wordsOf(s) === words ? [i] : []));
+  return same.sort((a, b) => Math.abs(a - from) - Math.abs(b - from))[0] ?? byId;
+}
+
 /** The live state machine. Owned by the main process; knows nothing about windows. */
 export class LiveController {
   private s: LiveState = { revision: 0, live: false, screen: 'slides', playlist: null, index: 0, transport: { playing: true, muted: false, volume: 1, seek: null }, output: CLOSED_OUTPUT };
@@ -125,7 +142,7 @@ export class LiveController {
     const old = this.s.playlist;
     if (!this.s.live || !old || old.source.type !== playlist.source.type || old.source.id !== playlist.source.id) return;
     const before = this.slide;
-    const found = playlist.slides.findIndex((s) => s.id === before?.id);
+    const found = before ? findAgain(before, this.s.index, playlist) : -1;
     const index = found >= 0 ? found : Math.min(this.s.index, playlist.slides.length - 1);
     const after = playlist.slides[index]!;
     const sameMedia = found >= 0 && mediaOf(before).join() === mediaOf(after).join();
