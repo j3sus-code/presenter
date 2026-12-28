@@ -70,9 +70,10 @@ test.describe('D. Live recovery', () => {
 
     await chancel.crash('operator.html');
     await out.shows('How precious did');
+    // The page is being replaced while this polls; an answer lost to that counts as "not back yet".
     const operator = () => chancel.app.evaluate(async ({ BrowserWindow }) => {
       const w = BrowserWindow.getAllWindows().find((x) => x.webContents.getURL().endsWith('operator.html'));
-      return !w || w.webContents.isCrashed() || w.webContents.isLoading() ? '' : ((await w.webContents.executeJavaScript(`document.querySelector('[data-testid=live-status]')?.textContent ?? ''`)) as string);
+      return !w || w.webContents.isCrashed() || w.webContents.isLoading() ? '' : ((await w.webContents.executeJavaScript(`document.querySelector('[data-testid=live-status]')?.textContent ?? ''`).catch(() => '')) as string);
     });
     await expect.poll(operator, { timeout: 15_000 }).toContain('Slide 4 of 8');
     expect(await out.page.evaluate(() => (window as unknown as { sameWindow?: boolean }).sameWindow)).toBe(true);
