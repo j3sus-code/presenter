@@ -43,6 +43,6 @@ The built-in themes cannot be changed; duplicate one to make your own. Themes se
 
 ## Backup and restore
 
-**Settings > Backup.** Back up with media to move to a new computer; without media for a quick, small copy. Use **Save a copy** to put the backup on a USB stick: a backup on the same disk does not protect against that disk failing.
+**Settings > Backup and restore.** Back up with media to move to a new computer; without media for a quick, small copy. Use **Save a copy** to put the backup on a USB stick: a backup on the same disk does not protect against that disk failing.
 
 Restoring replaces the whole library. Chancel checks the backup first and backs up the current library, so a restore can be undone. You cannot restore while live.

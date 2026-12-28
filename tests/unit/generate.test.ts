@@ -1,4 +1,4 @@
-import { announcementSlide, applyThemeToSlide, arrangedSections, bibleSlides, chunkLyrics, formatReference, parseLyrics, songSlides, splitLongLine, splitVerse, titleSlide } from '../../src/shared/generate';
+import { announcementSlide, applyThemeToSlide, arrangedSections, bibleSlides, chunkLyrics, formatReference, headingKind, parseLyrics, songSlides, splitLongLine, splitVerse, titleSlide } from '../../src/shared/generate';
 import { defaultSettings, slideSchema, type ResolvedPassage, type Slide } from '../../src/shared/model';
 import { BUILT_IN_THEMES } from '../../src/main/modules/builtin-themes';
 import { announcement, imageElement, slide, song, textElement } from '../fixtures';
@@ -57,6 +57,7 @@ describe('scripture', () => {
   test('references collapse runs and keep gaps', () => {
     expect(formatReference('John', 3, [18, 16, 17, 20])).toBe('John 3:16–18, 20');
     expect(formatReference('Jude', 1, [3])).toBe('Jude 1:3');
+    expect(formatReference('Psalms', 23, [1])).toBe('Psalm 23:1');
   });
   test('each slide names the verses it shows and the translation', () => {
     const slides = bibleSlides(passage([[1, 'a'], [2, 'b'], [3, 'c']]), theme, o);
@@ -115,6 +116,9 @@ describe('song headings in Cyrillic', () => {
     expect(got.map((s) => [s.kind, s.label, s.text])).toEqual([
       ['verse', '1-р бадаг', 'Өглөө бүр'], ['chorus', 'Дахилт', 'Магтъя'], ['verse', '2 куплет', 'Текст'], ['chorus', 'Припев', 'Слава'],
     ]);
+  });
+  it('knows the kind of a section from its name', () => {
+    expect(['Дахилт', '2-р бадаг', 'Pre-Chorus', 'My section'].map(headingKind)).toEqual(['chorus', 'verse', 'pre-chorus', null]);
   });
   it('does not mistake lyrics for headings', () => {
     expect(parseLyrics('Bridge over water\nVerse of my heart\nмост любви').map((s) => s.text)).toEqual(['Bridge over water\nVerse of my heart\nмост любви']);

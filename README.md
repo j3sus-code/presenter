@@ -21,7 +21,7 @@ If Electron's download was skipped: `node node_modules/electron/install.js`.
 
 ## Data
 
-The SQLite database is created and migrated on first start; there is no set-up step. Songs, media and backups live in Electron's user-data folder (Settings > About shows it). Set `CHANCEL_DATA_DIR` to use another folder, for example on a USB drive.
+The SQLite database is created and migrated on first start; there is no set-up step. Songs, media and backups live in Electron's user-data folder (Settings > About Chancel shows it). Set `CHANCEL_DATA_DIR` to use another folder, for example on a USB drive.
 
 FFmpeg comes from the `ffmpeg-static` package and is used only while importing media.
 
@@ -44,7 +44,7 @@ Run `npm install` on the target platform first: the FFmpeg binary is platform-sp
 
 ## Backup and restore
 
-In the app: Settings > Backup. See the [user guide](docs/USER_GUIDE.md#backup-and-restore).
+In the app: Settings > Backup and restore. See the [user guide](docs/USER_GUIDE.md#backup-and-restore).
 
 ## Documentation
 

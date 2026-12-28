@@ -20,7 +20,7 @@ import type { Songs } from './songs';
 import type { Themes } from './themes';
 
 export type ArchiveType = 'presentation' | 'songs' | 'theme' | 'service';
-const TYPE_NAMES: Record<ArchiveType, string> = { presentation: 'a presentation. Import it from Presentations', songs: 'songs. Import it from Songs', theme: 'a theme. Import it from Themes', service: 'a service. Import it from Services' };
+const TYPE_NAMES: Record<ArchiveType, string> = { presentation: 'a presentation. Import it from Presentations', songs: 'songs. Import it from Songs', theme: 'a theme. Import it from Templates', service: 'a service. Import it from the Service Planner' };
 const MAX_MANIFEST = 128 * 1024 * 1024;
 
 const mediaEntrySchema = z.object({ id: z.string().min(1).max(64), entry: z.string().min(1).max(200), name: z.string().trim().min(1).max(200), originalName: z.string().max(260), category: z.enum(mediaCategories) });
@@ -143,7 +143,7 @@ export class Archive {
       const copy = withNewIds(remapMedia(p, media));
       return [p.id, this.d.presentations.save({ ...copy, themeId: themeId(p.themeId), songId: p.songId && (songs.get(p.songId)?.id ?? null) })] as const;
     }));
-    const announcements = new Map(m.announcements.map((a) => [a.id, this.d.announcements.save({ ...remapMedia(a, media), id: uid(), themeId: themeId(a.themeId) }).id]));
+    const announcements = new Map(m.announcements.map((a) => [a.id, this.storeAnnouncement({ ...remapMedia(a, media), themeId: themeId(a.themeId) }, m.type === 'service').id]));
 
     if (m.type === 'service') {
       const service = this.d.services.save(this.remapService(m, media, songs, presentations, announcements, warnings));
@@ -160,6 +160,13 @@ export class Archive {
     const labels = (s: Song) => JSON.stringify(s.arrangements.map((a) => a.sectionIds.map((id) => s.sections.findIndex((x) => x.id === id))));
     const same = reuse ? this.d.songs.list({ query: song.title }).find((s) => words(s) === words(song) && labels(s) === labels(song)) : undefined;
     return same ?? this.d.songs.save({ ...song, id: uid() });
+  }
+
+  /** Copies of an active announcement would all join the loop, so one that says and shows the same is reused. */
+  private storeAnnouncement(a: Announcement, reuse: boolean): Announcement {
+    const key = (x: Announcement) => JSON.stringify([x.title, x.body, x.startsAt, x.expiresAt, x.imageMediaId, x.isTemplate]);
+    const same = reuse ? this.d.announcements.list().find((x) => key(x) === key(a)) : undefined;
+    return same ?? this.d.announcements.save({ ...a, id: uid() });
   }
 
   private remapService(m: Manifest, media: Map<string, string>, songs: Map<string, Song>, presentations: Map<string, Presentation>, announcements: Map<string, string>, warnings: string[]): Service {

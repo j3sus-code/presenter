@@ -12,15 +12,15 @@ test.describe('B. Bible', () => {
     await expect(verse(1)).toContainText('The LORD is my shepherd; I shall not want.');
     await verse(1).click();
     await verse(3).click({ modifiers: ['Shift'] });
-    await expect(op.getByRole('heading', { name: 'Psalms 23:1–3' })).toBeVisible();
+    await expect(op.getByRole('heading', { name: 'Psalm 23:1–3' })).toBeVisible();
     await verse(6).click({ modifiers: ['Control'] });
-    await expect(op.getByRole('heading', { name: 'Psalms 23:1–3, 6' })).toBeVisible();
+    await expect(op.getByRole('heading', { name: 'Psalm 23:1–3, 6' })).toBeVisible();
     await op.getByTestId('bible-present').click();
     const out = await chancel.audience();
     await out.shows('1 The LORD is my shepherd; I shall not want.');
-    await out.shows('Psalms 23:1–2 (KJV)');
+    await out.shows('Psalm 23:1–2 (KJV)');
     await press(op, 'ArrowRight');
-    await out.shows('Psalms 23:3, 6 (KJV)');
+    await out.shows('Psalm 23:3, 6 (KJV)');
 
     await test.step('the same passage in the World English Bible', async () => {
       await goTo(op, 'bible');
@@ -43,7 +43,7 @@ test.describe('B. Bible', () => {
     await expect(heading('John 3:16–18')).toBeVisible();
     await expect(op.getByTestId('bible-slides').getByRole('listitem')).not.toHaveCount(0);
     await lookUp(op, 'ps 23:1,4-6');
-    await expect(heading('Psalms 23:1, 4–6')).toBeVisible();
+    await expect(heading('Psalm 23:1, 4–6')).toBeVisible();
     await lookUp(op, '1 Cor 13:4-7');
     await expect(heading('1 Corinthians 13:4–7')).toBeVisible();
     await lookUp(op, 'Rom 8:28');
@@ -70,10 +70,10 @@ test.describe('B. Bible', () => {
     await openBible(op);
     await op.getByTestId('bible-tab-search').click();
     await op.getByTestId('bible-search').fill('valley of the shadow of death');
-    await op.getByTestId('bible-hit').filter({ hasText: 'Psalms 23:4' }).click();
-    await expect(op.getByRole('heading', { name: 'Psalms 23:4', exact: true })).toBeVisible();
+    await op.getByTestId('bible-hit').filter({ hasText: 'Psalm 23:4' }).click();
+    await expect(op.getByRole('heading', { name: 'Psalm 23:4', exact: true })).toBeVisible();
     await op.getByTestId('bible-create-presentation').click();
-    await expect(op.getByLabel('Presentation name')).toHaveValue(/Psalms 23:4 \((KJV|WEB)\)/);
+    await expect(op.getByLabel('Presentation name')).toHaveValue(/Psalm 23:4 \((KJV|WEB)\)/);
     await expect(thumbs(op)).toHaveCount(1);
     await op.getByTestId('mode-edit').click();
     const reference = await op.getByTestId('canvas-element').nth(1).getAttribute('aria-label');

@@ -108,7 +108,8 @@ export function formatReference(bookName: string, chapter: number, verses: numbe
     while (sorted[i + 1] === sorted[i]! + 1) i++;
     parts.push(start === sorted[i] ? `${start}` : `${start}–${sorted[i]}`);
   }
-  return `${bookName} ${chapter}:${parts.join(', ')}`;
+  // The book is Psalms; one of them is a psalm.
+  return `${bookName === 'Psalms' ? 'Psalm' : bookName} ${chapter}:${parts.join(', ')}`;
 }
 
 /** Splits a verse too long for one slide at sentence, then clause, then word boundaries. */
@@ -222,6 +223,9 @@ function parseHeading(line: string): Pick<SongSection, 'kind' | 'label'> | null 
   const number = m[1] ?? m[3];
   return { kind: hit[1], label: hit[2] ? `${hit[2]}${number ? ` ${number}` : ''}` : text[0]!.toUpperCase() + text.slice(1) };
 }
+
+/** What a section's name says it is, in any language Chancel knows. */
+export const headingKind = (label: string): SectionKind | null => parseHeading(label)?.kind ?? null;
 
 /** Parses pasted lyrics with headings such as "Verse 1", "[Chorus]", "Bridge:" or "1-р бадаг". Without headings, blank lines separate verses. */
 export function parseLyrics(text: string): SongSection[] {

@@ -49,7 +49,7 @@ function AddToService({ announcement, onClose }: { announcement: Announcement; o
   return <ListPicker title="Add to a service" empty="No services yet" items={services.data?.filter((s) => !s.isTemplate).map((s) => ({ id: s.id, name: s.name, note: s.date ? shortDate(s.date) : 'No date' }))} onPick={(id, name) => void add(id, name)} onClose={onClose} />;
 }
 
-function Editor({ source, isNew }: { source: Announcement; isNew: boolean }) {
+function Editor({ source, isNew, onCopied }: { source: Announcement; isNew: boolean; onCopied: () => void }) {
   const { draft: a, dirty, saving, save, patch, reset } = useDraft(source, (d) => d.title.trim() || source.title || 'the new announcement', async (d) => {
     if (!d.title.trim()) { toast.error('Give the announcement a title before saving.'); return undefined; }
     if (d.startsAt && d.expiresAt && d.expiresAt <= d.startsAt) { toast.error('The end must be later than the start.'); return undefined; }
@@ -77,7 +77,8 @@ function Editor({ source, isNew }: { source: Announcement; isNew: boolean }) {
     const from = await save();
     if (!from) return;
     const now = new Date().toISOString();
-    const made = await act(api.announcements.save({ ...from, id: uid(), isTemplate, title: isTemplate || from.isTemplate ? from.title : `${from.title} (copy)`, ...((isTemplate || from.isTemplate) && { startsAt: null, expiresAt: null }), createdAt: now, updatedAt: now }), isTemplate ? 'Saved as a template.' : undefined);
+    const made = await act(api.announcements.save({ ...from, id: uid(), isTemplate, title: isTemplate || from.isTemplate ? from.title : `${from.title} (copy)`, ...((isTemplate || from.isTemplate) && { startsAt: null, expiresAt: null }), createdAt: now, updatedAt: now }), isTemplate ? 'Saved as a template. Choose Templates in the list to see it.' : undefined);
+    if (made && !isTemplate) onCopied();
     if (made && !isTemplate) await go('announcements', made.id);
   });
   const present = (live: boolean) => once('present', async () => { const saved = await save(); if (saved) await loadRun(() => api.announcements.toPlaylist(saved.id), live); });
@@ -145,7 +146,7 @@ export function AnnouncementsPage() {
       </aside>
       {handle}
       <section aria-label="Announcement" className="flex min-w-0 flex-1 flex-col">
-        {source ? <Editor key={source.id} source={source} isNew={isNew} /> : <Empty title="Choose an announcement" body="Each one shows for a set time. Dates decide when it joins and leaves the loop."><Button variant="primary" onClick={() => void start()}>New announcement</Button></Empty>}
+        {source ? <Editor key={source.id} source={source} isNew={isNew} onCopied={() => setFilter('all')} /> : <Empty title="Choose an announcement" body="Each one shows for a set time. Dates decide when it joins and leaves the loop."><Button variant="primary" onClick={() => void start()}>New announcement</Button></Empty>}
       </section>
     </div>
   );

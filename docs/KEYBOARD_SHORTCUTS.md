@@ -1,6 +1,6 @@
 # Keyboard shortcuts
 
-Live shortcuts can be changed in Settings > Shortcuts. They do nothing while you are typing, or while a dialog or menu is open. Letter shortcuts follow the key's position, so they also work with a Cyrillic layout switched on.
+Live shortcuts can be changed in Settings > Keyboard shortcuts. They do nothing while you are typing, or while a dialog or menu is open. Letter shortcuts follow the key's position, so they also work with a Cyrillic layout switched on.
 
 ## Live
 

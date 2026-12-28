@@ -95,7 +95,7 @@ export function LiveBar() {
   const canSend = !!playlist?.slides[cursor];
   const elsewhere = !here && !!playlist;
   const toggle = (screen: Exclude<LiveScreen, 'slides'>, label: string, icon: LucideIcon) => (
-    <BarButton icon={icon} label={label} action={screen} testId={`live-${screen}`} className="w-14" disabled={!live} aria-pressed={live && state.screen === screen} onClick={() => cover(screen)} />
+    <BarButton icon={icon} label={label} action={screen} testId={`live-${screen}`} className="w-14" disabled={!live} aria-pressed={live && state.screen === screen} onClick={(e) => { if (e.detail < 2) void cover(screen); }} />
   );
   // Announced a moment later, so fast stepping reads out only the slide it ends on.
   const [spoken, setSpoken] = useState('');

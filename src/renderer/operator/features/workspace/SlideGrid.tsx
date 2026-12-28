@@ -7,6 +7,7 @@ import type { LiveGroup, Playlist } from '@shared/live';
 import type { Slide } from '@shared/model';
 import { LazySlide } from '@/components/slides';
 import { ContextMenu, type MenuEntry } from '@/components/ui/menu';
+import { headingKind } from '@shared/generate';
 import { cn } from '@/lib/cn';
 import { useData } from '@/stores/data';
 import { useLive } from '@/stores/live';
@@ -14,10 +15,8 @@ import * as W from '@/stores/workspace';
 import { useWorkspace } from '@/stores/workspace';
 
 export function sectionTone(label: string): string {
-  if (/^verse/i.test(label)) return 'text-verse';
-  if (/^(pre-)?chorus/i.test(label)) return 'text-chorus';
-  if (/^bridge/i.test(label)) return 'text-bridge';
-  return 'text-muted';
+  const kind = headingKind(label);
+  return kind === 'verse' ? 'text-verse' : kind === 'chorus' || kind === 'pre-chorus' ? 'text-chorus' : kind === 'bridge' ? 'text-bridge' : 'text-muted';
 }
 
 interface ThumbProps { slide: Slide; index: number; width: number; height: number; live: boolean; covered: boolean; armed: boolean; next: boolean; selected: boolean; song: boolean; editable: boolean; rail: boolean }

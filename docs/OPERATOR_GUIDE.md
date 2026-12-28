@@ -13,7 +13,7 @@
 - **Red, "On air"**: what the congregation sees now.
 - **Green, "Selected"**: what you have picked but not sent.
 
-Clicking a slide only selects it. Double-click it, press Enter or use the red button to send it. If you prefer one click to send, turn that on in Settings > Live control.
+Clicking a slide only selects it. Double-click it, press Enter or use the red button to send it. If you prefer one click to send, turn that on in Settings > Live behaviour.
 
 ## During the service
 
@@ -23,7 +23,7 @@ Clicking a slide only selects it. Double-click it, press Enter or use the red bu
 | Jump back to the chorus | Double-click that slide |
 | Hide everything, for prayer | Black (B). Press again to return |
 | Hide the words, keep the background | Clear (C) |
-| Show the church logo | Logo (L). Set it in Settings > General |
+| Show the church logo | Logo (L). Set it in Settings > Church and themes |
 | Bring the slide back | Restore (R) |
 | Show a verse nobody planned | Ctrl+G, type `Rom 8:28`, Enter, then present it |
 | Fix a typo that is on screen | Edit it, then choose **Update live**. Nothing changes on screen until you do |

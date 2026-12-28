@@ -201,4 +201,110 @@ The built app was driven with Playwright `_electron` against a fresh data folder
 
 ## Round 2
 
-_To be completed after fixes: date, commit, retest of each finding, new score._
+- **Date:** 2026-12-28
+- **Build:** commit `3b317ff`, the existing `out/` folder (built 16:43, not rebuilt by the reviewer, unchanged during the audit). `HEAD` moved on while this was written; the only later change under `src/` is one line in `BiblePage.tsx` about focus on first start. That line was not tested.
+- **Verdict: PASSED, narrowly, 90/100.** No critical or high finding is open. Two new medium findings are open and should be fixed before release, because the congregation can see both. The score covers one display only: a second display has still not been tested.
+
+### Method
+
+Same method as Round 1, with a new data folder and new content (38 songs to start with, a 30-item, 153-slide service with one deleted song). All 18 findings were retested in the running app against their acceptance criteria. Native file dialogs were replaced by stubs in the main process, so the app's own import, export and backup code ran, but the operating system's dialogs were not seen.
+
+### Score
+
+| Area | Round 1 | Round 2 | Reasons |
+|---|---|---|---|
+| Visual design | 17 | 18/20 | Names now end with an ellipsis, Settings uses its space, state badges are clear. Pages at 1920 px still leave a lot empty. |
+| Usability | 15 | 18/20 | Items land where they are needed, focus returns, small text is flagged. Some outcomes are not announced (UI-023, UI-024). |
+| Presentation workflow | 12 | 18/20 | All four high findings are fixed. A double click on a cover button undoes it (UI-020). |
+| Functionality | 17 | 18/20 | Import, export, backup, restore, canvas and most menu commands worked, with no console errors. Importing a service duplicates announcements (UI-019). |
+| Accessibility | 7 | 9/10 | Focus, contrast and slider keys fixed. No screen reader test yet. |
+| Consistency | 8 | 9/10 | Headers and window wording now match. "Templates" and "theme" are still mixed. |
+| **Total** | **76** | **90/100** | |
+
+### Round 1 findings, retested
+
+| ID | Status | Evidence |
+|---|---|---|
+| UI-001 | VERIFIED | On all nine other pages, Enter and F5 left `live.state` unchanged and the button read "Go to slides". It opened the slides without sending; Enter there then sent the visible selection. Esc then Enter in the planner reopened the dialog and did not go live. |
+| UI-002 | VERIFIED | Service at slide 17, then a verse, then a song. One click on "Back to ..." returned to slide 18 selected and labelled; Enter sent it. Also works from the menu. |
+| UI-003 | VERIFIED | All nine button positions were identical at each of 1100, 1440 and 1920 px across six states: off air, live, black, update pending, window closed, reopened. |
+| UI-004 | VERIFIED | "Not showing" in amber within 429 ms. "Open audience window" is readable in full at 1100 px and reopened on the same slide. At 1100 px the badge and button replace the explanatory sentence. |
+| UI-005 | VERIFIED | Focus returned to the opener for nine dialogs opened by keyboard, the shortcut list, the unsaved changes dialog and a dialog opened from the menu. |
+| UI-006 | VERIFIED | A new slide shows prompts in the editor and grid. The audience window contained no text. |
+| UI-007 | VERIFIED | With Worship expanded, two songs landed below it in order. With nothing expanded, a passage went before Closing prayer. "Add after this" and "Move down" worked. |
+| UI-008 | VERIFIED | Arrow keys moved 5 s, Page Up and Page Down 30 s, Home and End went to the ends. The live slide did not change. |
+| UI-009 | VERIFIED | Present now and Load slide are disabled on a blank announcement, with "Give it a title first". |
+| UI-010 | VERIFIED | "1-р бадаг", "Дахилт", "Бадаг 2", "Куплет 3", "Припев", "Припев 2", "[Бридж]" and "Төгсгөл" all became sections. The spelled-out "Хоёрдугаар бадаг" did not. See also UI-022. |
+| UI-011 | VERIFIED | "On air" is now a filled badge. No enabled, visible text below 4.5:1 was found on the audited pages. |
+| UI-012 | VERIFIED | Saving a song showed no toast at 1100 or 1440 px. |
+| UI-013 | VERIFIED | Separate "On air" and "Next" or "Selected" blocks, matching the previews. |
+| UI-014 | VERIFIED | "29. Deleted song" is named and one click showed its row. "Edit song" is gone for it in the slides view. |
+| UI-015 | VERIFIED | The 85-character name fits at 1920 px and ends with an ellipsis at 1100 and 1440 px. |
+| UI-016 | VERIFIED | Typing straight after opening the media picker filtered it to one file. |
+| UI-017 | PARTLY | Four of five texts are fixed. The page is still "Templates" with a "New theme" button. A subtitle, "Themes for slides", now explains it. Low. |
+| UI-018 | VERIFIED | "The text is very small (31 of 1080 pixels high)" appears for the long text and not for the short one. |
+
+### Regression checks
+
+- **Clicker and keys after clicking a control:** Space, right arrow or Page Down advanced exactly one slide in 13 of 13 cases, including after clicking a song, a switch, a filter, a list and a drag handle. The switch did not change by accident. A keyboard user on a sidebar button did not move the slides with Space.
+- **Double click on ordinary buttons:** Create presentation, Make presentation, Back up now and Present now each acted once. "+ Slide" still accepts fast repeats, as intended. Next moved one slide.
+- **Sizes:** no control was clipped or unnamed on nine pages at three sizes.
+
+### Newly covered
+
+- **Canvas:** typing on the slide, move, resize with the ratio kept, rotate, undo, redo, nudge, duplicate, delete, shapes and Send to back all changed the saved slide as expected.
+- **Themes:** applied to one slide and to all slides. A new theme was created.
+- **Arrangements:** created, reordered by keyboard, saved, and offered in the service item.
+- **Announcement templates, passage favourites, media collections:** worked, with the notes in UI-021 and UI-023.
+- **Menu commands:** about 50 were run, with their effect checked for most. Not run from the menu: Minimise, operator Full screen, Exit, Update live, Open recent and a few that were used from the toolbar instead.
+- **Audience full screen:** entered from the menu and left with Esc, on the only display.
+- **Export and import:** presentation, service, song and theme made the round trip. A text song with a Cyrillic heading imported. Wrong files gave clear messages. A cancelled dialog did nothing.
+- **Backup:** create, check, save a copy, restore from the list and from a file. Restore is refused while live, and a damaged file is refused. A picture added after the backup disappeared on restore and came back from the automatic backup.
+
+### New findings
+
+#### UI-019: Importing a service duplicates announcements that are already there
+- **Where:** `src/main/modules/archive.ts`, line 146. **Severity:** medium. **Status:** OPEN
+- **Expected:** content already on the computer is reused, as songs are.
+- **Actual:** a service with "All active announcements" was exported and imported on the same computer. Songs were reused (39 before and after), but three announcements were added again as active. "Present all active" went from 3 to 6 and the loop showed each twice.
+- **Correction:** before saving, reuse an existing announcement with the same title, body and dates, in the way `reuse` works for songs at lines 161 and 162.
+- **Acceptance:** importing the same service twice leaves the number of announcements unchanged. An announcement with different text is still added.
+
+#### UI-020: A double click on Black, Clear or Logo undoes itself
+- **Where:** `BarButton` and `toggle` in `src/renderer/operator/shell/LiveBar.tsx`. **Severity:** medium. **Status:** OPEN
+- **Expected:** a double click covers the screen, as Next already ignores a second press.
+- **Actual:** double-clicking each of the three buttons ended with the slide showing again. A volunteer who double-clicks out of habit leaves the slide up during prayer. This was present in Round 1 but not tested.
+- **Correction:** ignore the click when `e.detail > 1`, as `Button` now does.
+- **Acceptance:** a double click on each button leaves its cover on. A later single click still removes it.
+
+#### UI-021: The favourite star on a passage stays empty
+- **Where:** `src/renderer/operator/features/bible/BiblePage.tsx`, line 188. **Severity:** low. **Status:** OPEN
+- **Actual:** for a favourite passage the star beside the reference is an outline (`fill="none"`), although its state is set and the Saved list shows a filled star.
+- **Correction:** fill the icon when `favourite` is true.
+- **Acceptance:** both stars match.
+
+#### UI-022: Cyrillic sections lose their colour
+- **Where:** `sectionTone` in `src/renderer/operator/features/workspace/SlideGrid.tsx`. **Severity:** low. **Status:** OPEN
+- **Actual:** "Дахилт" and "Припев" are saved as choruses but drawn grey, because the colour is chosen from the English label.
+- **Correction:** choose the colour from the section's kind, or reuse the heading rules in `shared/generate.ts`.
+- **Acceptance:** verse, chorus and bridge colours are the same in every supported language.
+
+#### UI-023: Some results are not announced
+- **Where:** `BackupSettings.tsx`, `AnnouncementsPage.tsx`. **Severity:** low. **Status:** OPEN
+- **Actual:** after a restore the app returns to Home with no message. "Saved as a template" does not say that templates are behind the "All announcements" filter. After "Use this template" the list still shows only templates, so the new announcement is not in it.
+- **Correction:** show "Backup restored" after the reload, name the Templates filter in the message, and switch the filter to "All announcements" after using a template.
+- **Acceptance:** each action ends with a visible result.
+
+#### UI-024: Small text errors
+- **Where:** as listed. **Severity:** low. **Status:** OPEN
+- The guide says "Settings > Live control", but the page is "Live behaviour" (`docs/OPERATOR_GUIDE.md`, line 16, and the bundled guide built from it).
+- One psalm is titled "Psalms 23:1-3" on slides and in the plan. "Psalm 23:1-3" is usual (`formatReference` in `src/shared/generate.ts`).
+- **Acceptance:** both corrected.
+
+### Still not assessed
+
+- A second display, including moving, unplugging and reconnecting the projector. This is the largest remaining gap for a live service.
+- The operating system's own file dialogs, and importing a real PowerPoint file or Bible translation.
+- A real screen reader, a real clicker, Windows display scaling, macOS and Linux.
+- Video smoothness, sound and transitions.
+- The installer. Only the unpackaged build was run.

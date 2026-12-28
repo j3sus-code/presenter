@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect, useState } from 'react';
-import { Toaster } from 'sonner';
+import { toast, Toaster } from 'sonner';
 import { LoaderCircle, Upload } from 'lucide-react';
 import { Loading } from './components/ui/misc';
 import { TipProvider } from './components/ui/overlay';
@@ -47,6 +47,11 @@ export function App() {
   const page = useNav((s) => s.page);
   const Current = pages[page];
   useEffect(() => { if (document.activeElement === document.body) focusMain(); }, [page]);
+  useEffect(() => {
+    if (!sessionStorage.getItem('restored')) return;
+    sessionStorage.removeItem('restored');
+    toast.success('Backup restored.');
+  }, []);
   const transport = useLive((s) => !!slideMedia(onAirSlide(s.state)));
   return (
     <TipProvider delayDuration={500}>

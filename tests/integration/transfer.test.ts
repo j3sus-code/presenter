@@ -43,7 +43,7 @@ describe('.chancel files', () => {
     expect(b.core.songs.get(ids[0]!)).toEqual({ ...s, id: ids[0], createdAt: expect.any(String), updatedAt: expect.any(String) });
   });
 
-  test('a service brings everything it uses; importing it twice does not duplicate songs', async () => {
+  test('a service brings everything it uses; importing it twice does not duplicate songs or announcements', async () => {
     const dir = tempDir(); const [a, b] = [openApp(), openApp()];
     const picture = (await a.core.media.import([{ path: makeImage(join(dir, 'a.png')) }])).imported[0]!;
     const bibleA = await a.core.bible.importTranslation(smallBible()); const bibleB = await b.core.bible.importTranslation(smallBible());
@@ -66,8 +66,11 @@ describe('.chancel files', () => {
     const reading = b.core.services.get(first.ids[0]!).items[3]!;
     expect(reading.type === 'bible' && reading.passage.translationId).toBe(bibleB.id);
     const songs = b.core.songs.list().length;
+    const announcements = b.core.announcements.list().length;
     const second = (await b.call('services.import'))!;
     expect(b.core.songs.list()).toHaveLength(songs);
+    expect(b.core.announcements.list()).toHaveLength(announcements);
+    expect(b.core.playlists.service(second.ids[0]!).groups.map((g) => g.count)).toEqual([2, 1, 1, 1, 1, 1]);
     expect(b.core.playlists.service(second.ids[0]!).slides[0]!.label).toBe('Chorus');
   }, 30_000);
 
@@ -75,7 +78,7 @@ describe('.chancel files', () => {
     const dir = tempDir(); const a = openApp();
     a.dialogs.save = join(dir, 't.chancel'); await a.call('themes.export', 'builtin-easter');
     a.dialogs.open = [a.dialogs.save];
-    await expect(a.call('songs.import')).rejects.toThrow('This file contains a theme. Import it from Themes.');
+    await expect(a.call('songs.import')).rejects.toThrow('This file contains a theme. Import it from Templates.');
     expect(await a.call('themes.import')).toMatchObject({ imported: 1, names: ['First Light'] });
     a.dialogs.open = null; a.dialogs.save = null;
     expect([await a.call('themes.import'), await a.call('themes.export', 'builtin-easter')]).toEqual([null, null]);

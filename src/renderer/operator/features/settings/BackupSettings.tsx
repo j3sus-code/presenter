@@ -21,7 +21,9 @@ async function restore(title: string, run: () => Promise<unknown>): Promise<void
   if (useLive.getState().state?.live) { await confirm({ title: 'End the live session first', body: 'A backup cannot be restored while something is on air.', confirm: 'Close', cancel: '' }); return; }
   if (!(await passGuard()) || !(await confirm({ title, body: warning, confirm: 'Restore', danger: true }))) return;
   if (!(await presentationDoc.flush()) || !(await serviceDoc.flush())) return;
-  await run();
+  // The window reloads after a restore; App shows the confirmation then.
+  sessionStorage.setItem('restored', '1');
+  if (!(await run())) sessionStorage.removeItem('restored');
 }
 
 export function BackupSettings() {

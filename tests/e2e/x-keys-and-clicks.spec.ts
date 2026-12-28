@@ -76,3 +76,14 @@ test('X18 starting Chancel a second time leaves the running one, and what is on 
   await tap(op, 'next');
   await out.shows('I once was lost');
 });
+
+test('X19 a double click on Black leaves the screen black', async ({ chancel }) => {
+  const { op } = chancel;
+  await presentSong(op);
+  await op.getByTestId('live-black').dblclick();
+  await expect(liveStatus(op)).toHaveAttribute('data-state', 'covered');
+  await op.waitForTimeout(400); // long enough for a second toggle to have shown
+  await expect(liveStatus(op)).toHaveAttribute('data-state', 'covered');
+  await op.getByTestId('live-black').click();
+  await expect(liveStatus(op)).toHaveAttribute('data-state', 'live');
+});

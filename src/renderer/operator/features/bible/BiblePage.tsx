@@ -62,7 +62,7 @@ function Results({ translationId, onPick }: { translationId: string; onPick: (bo
       <div className="px-3 pb-2"><SearchInput ref={input} label="Words in the text" value={query} onChange={(v) => setPlace({ query: v })} data-testid="bible-search" /></div>
       {hits.error ? <LoadError message={hits.error} onRetry={hits.reload} /> : q.length < 2 ? <p className="px-4 py-2 text-muted">Type a word or phrase, such as "living water".</p> : hits.loading && !hits.data?.length ? <Loading label="Searching" /> : !hits.data?.length ? <p className="px-4 py-2 text-muted">No verse contains "{q}".</p> : (
         <><p role="status" className="px-4 pb-1 text-xs text-muted">{plural(hits.data.length, 'verse')} found</p>
-          <VirtualList items={hits.data} rowHeight={74} label="Search results" className="px-2" render={(h) => <button type="button" data-testid="bible-hit" onClick={() => onPick(h.book, h.chapter, h.verse)} className="h-[72px] w-full rounded-sm px-2 py-1 text-left hover:bg-hover"><span className="block font-medium">{h.bookName} {h.chapter}:{h.verse}</span><span className="line-clamp-2 text-muted">{h.text}</span></button>} /></>
+          <VirtualList items={hits.data} rowHeight={74} label="Search results" className="px-2" render={(h) => <button type="button" data-testid="bible-hit" onClick={() => onPick(h.book, h.chapter, h.verse)} className="h-[72px] w-full rounded-sm px-2 py-1 text-left hover:bg-hover"><span className="block font-medium">{formatReference(h.bookName, h.chapter, [h.verse])}</span><span className="line-clamp-2 text-muted">{h.text}</span></button>} /></>
       )}
     </>
   );
@@ -185,7 +185,7 @@ export function BiblePage() {
             </nav>
           )}
           <div className="flex h-10 shrink-0 items-center gap-2 px-5"><h2 className="truncate font-semibold">{reference ?? (book ? `${book.name} ${chapter}` : '')}</h2>
-            {passage && <IconButton icon={Star} label={favourite ? 'Remove from favourites' : 'Add to favourites'} aria-pressed={favourite} onClick={() => void attempt(api.bible.setFavorite(passage, !favourite))} />}
+            {passage && <IconButton icon={Star} label={favourite ? 'Remove from favourites' : 'Add to favourites'} aria-pressed={favourite} className={cn(favourite && '[&_svg]:fill-current')} onClick={() => void attempt(api.bible.setFavorite(passage, !favourite))} />}
             <span className="ml-auto flex shrink-0 gap-1">{place.verses.length > 0 && <Button variant="ghost" onClick={() => setPlace({ verses: [] })}>Clear</Button>}<Button variant="ghost" onClick={() => setPlace({ verses: verses.data?.map((v) => v.verse) ?? [], anchor: 1 })}>Whole chapter</Button></span>
           </div>
           {verses.error ? <LoadError message={verses.error} onRetry={verses.reload} /> : (
