@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { songSchema, uid, type Song, type SongSection } from '../../shared/model';
 import type { Database } from '../core/database';
 import { UserError } from '../core/errors';
-import { fold, groupBy, nowIso, searchTerms } from '../core/text';
+import { breathe, fold, groupBy, nowIso, searchTerms } from '../core/text';
 
 interface SongRow { id: string; title: string; author: string; copyright: string; ccli: string; key: string; tempo: number | null; category: string; favorite: number; theme_id: string | null; created_at: string; updated_at: string }
 interface SectionRow { song_id: string; id: string; kind: SongSection['kind']; label: string; text: string }
@@ -61,6 +61,24 @@ export class Songs {
       song.arrangements.forEach((a, i) => this.db.run('INSERT INTO song_arrangements (song_id, id, position, name, section_ids) VALUES (?, ?, ?, ?, ?)', song.id, a.id, i, a.name, JSON.stringify(a.sectionIds)));
     });
     return this.get(song.id);
+  }
+
+  /** Adds many songs in short batches, so a live output keeps running. Songs already here, word for word, are left out. */
+  async addAll(incoming: Song[]): Promise<{ added: Song[]; existing: number; failed: number }> {
+    const key = (s: Song) => fold([s.title, ...s.sections.map((x) => x.text)].join(' '));
+    const known = new Set(this.list().map(key));
+    const added: Song[] = [];
+    let [existing, failed] = [0, 0];
+    for (let i = 0; i < incoming.length; i += 50) {
+      this.db.tx(() => {
+        for (const s of incoming.slice(i, i + 50)) {
+          if (known.has(key(s))) { existing++; continue; }
+          try { added.push(this.save(s)); known.add(key(s)); } catch { failed++; }
+        }
+      });
+      await breathe();
+    }
+    return { added, existing, failed };
   }
 
   setFavorite(id: string, favorite: boolean): void {

@@ -23,7 +23,7 @@ export function songFromText(text: string, fileName: string): Song {
   });
 }
 
-const KINDS: Record<string, [SongSection['kind'], string]> = { v: ['verse', 'Verse'], c: ['chorus', 'Chorus'], p: ['pre-chorus', 'Pre-Chorus'], b: ['bridge', 'Bridge'], e: ['outro', 'Ending'], i: ['custom', 'Intro'], o: ['custom', 'Other'] };
+export const KINDS: Record<string, [SongSection['kind'], string]> = { v: ['verse', 'Verse'], c: ['chorus', 'Chorus'], p: ['pre-chorus', 'Pre-Chorus'], b: ['bridge', 'Bridge'], e: ['outro', 'Ending'], i: ['custom', 'Intro'], o: ['custom', 'Other'] };
 
 /** Lyrics of one <lines> block: <br/> is a line break; chords and comments are dropped, the words around them kept. */
 function lyricText(n: XmlNode): string {

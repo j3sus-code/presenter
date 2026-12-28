@@ -53,7 +53,7 @@ export const commands = {
   open: cmd('Open…', () => openDialog({ type: 'open' }), { keys: ['Ctrl+O'] }),
   save: cmd('Save', save, { keys: ['Ctrl+S'], enabled: () => !!activeGuard() || (store()?.use.getState().status ?? 'saved') !== 'saved' }),
   importPresentation: cmd('Presentation (.chancel, .pptx)…', async () => { const r = await importDocs(api.presentations.import, 'presentation'); if (r?.ids[0]) await W.openPresentation(r.ids[0]); }),
-  importSongs: cmd('Songs (text, OpenLyrics)…', () => opened('songs', importDocs(api.songs.import, 'song'))),
+  importSongs: cmd('Songs (text, OpenLyrics, OpenLP)…', () => opened('songs', importDocs(api.songs.import, 'song'))),
   importService: cmd('Service…', () => opened('services', importDocs(api.services.import, 'service'))),
   importTheme: cmd('Theme…', async () => { if (await importDocs(api.themes.import, 'theme')) await go('templates'); }),
   exportPresentation: cmd('Presentation…', async () => { if (await presentationDoc.flush()) await exported(api.presentations.export(presentationDoc.get()!.id)); }, { enabled: () => !!presentationDoc.get() }),

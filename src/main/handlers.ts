@@ -1,5 +1,5 @@
 /** The implementation of every contract channel. Electron is reached only through the injected `Shell`. */
-import { mkdir, readFile, rm } from 'node:fs/promises';
+import { mkdir, open, readFile, rm } from 'node:fs/promises';
 import { basename, extname, join } from 'node:path';
 import type { Channel } from '../shared/channels';
 import { contract, type Args, type EventPayloads, type ImportSummary, type Result } from '../shared/contract';
@@ -11,6 +11,7 @@ import { mediaIdsIn, type ArchiveType } from './modules/archive';
 import { parseBible } from './modules/bible-formats';
 import type { DisplayManager } from './modules/display';
 import { importPptx } from './modules/pptx';
+import { isSqlite, songsFromOpenLp } from './modules/openlp';
 import { songFromOpenLyrics, songFromText } from './modules/song-formats';
 
 export interface FileFilter { name: string; extensions: string[] }
@@ -50,6 +51,11 @@ const CHANGES: Partial<Record<Channel, Area[]>> = {
   'backup.restoreFromFile': ['songs', 'bible', 'presentations', 'themes', 'media', 'announcements', 'services', 'settings', 'backup'],
 };
 
+async function headOf(path: string, bytes: number): Promise<Uint8Array> {
+  const file = await open(path, 'r');
+  try { return (await file.read(new Uint8Array(bytes), 0, bytes, 0)).buffer; } finally { await file.close(); }
+}
+
 const fileSafe = (name: string): string => name.replace(/[<>:"/\\|?*]+/g, ' ').replace(/\p{Cc}/gu, '').replace(/\s+/g, ' ').trim().replace(/\.+$/, '').slice(0, 100) || 'Chancel';
 
 export function createHandlers(core: AppCore, displays: DisplayManager, shell: Shell): Handlers {
@@ -81,6 +87,15 @@ export function createHandlers(core: AppCore, displays: DisplayManager, shell: S
   const importArchive = (title: string, type: ArchiveType) => importFiles({ title, filters: [CHANCEL] }, (f) => archive.import(f, type));
 
   const importSongFile = async (path: string): Promise<ImportSummary> => {
+    if (isSqlite(await headOf(path, 16))) {
+      const found = songsFromOpenLp(path);
+      const { added, existing, failed } = await songs.addAll(found.songs);
+      const left = found.skipped + failed;
+      return {
+        imported: added.length, names: added.map((s) => s.title), ids: added.map((s) => s.id),
+        warnings: [...(existing ? [`${existing} already in the library, left as they are.`] : []), ...(left ? [`${left} without usable lyrics, left out.`] : [])],
+      };
+    }
     const data = await readFile(path);
     if (data.subarray(0, 2).toString('latin1') === 'PK') return archive.import(path, 'songs');
     if (data.length > 5_000_000) throw new UserError('This file is too large to be a song.');
@@ -130,7 +145,7 @@ export function createHandlers(core: AppCore, displays: DisplayManager, shell: S
     'songs.setFavorite': (id, favorite) => songs.setFavorite(id, favorite),
     'songs.toPlaylist': (id, arrangementId) => playlists.song(id, arrangementId),
     'songs.createPresentation': (id, options) => playlists.createFromSong(id, options),
-    'songs.import': () => importFiles({ title: 'Import songs', multiple: true, filters: [{ name: 'Songs', extensions: ['txt', 'xml', 'chancel'] }] }, importSongFile),
+    'songs.import': () => importFiles({ title: 'Import songs', multiple: true, filters: [{ name: 'Songs', extensions: ['txt', 'xml', 'chancel', 'sqlite'] }] }, importSongFile),
     'songs.export': (ids) => exportTo('Export songs', ids.length === 1 ? songs.get(ids[0]!).title : 'Songs', (p) => archive.exportSongs(ids, p)),
 
     'bible.translations': () => bible.translations(),

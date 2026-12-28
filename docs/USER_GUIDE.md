@@ -9,7 +9,7 @@ Everything in Chancel is stored on this computer and works without the internet.
 - **Slides** are made for you. Choose the lines per slide; lines are shared out evenly and words are never split. A blank line inside a section always starts a new slide.
 - **Arrangements** set the sung order, including repeats, without copying text.
 - **Present** uses the song as it is. **Make presentation** makes an editable copy of the slides; later edits to the song do not change that copy.
-- Import: plain text, OpenLyrics XML and `.chancel` files.
+- Import: plain text, OpenLyrics XML, `.chancel` files and whole OpenLP song databases (`.sqlite`). From OpenLP, chords are removed, the songbook becomes the category and the songbook number is added to the title, so searching for the number finds the song. Songs you already have are not added twice.
 
 You are responsible for the licence to project copyrighted songs. The copyright line can be shown on the first slide.
 
