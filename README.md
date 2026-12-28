@@ -1,0 +1,59 @@
+# Chancel
+
+Offline-first church presentation and worship management for the desktop: lyrics, Bible passages, sermon slides, announcements and media, with a separate audience display. Electron, React, TypeScript, SQLite.
+
+**Status:** 0.1, pre-release. Read [docs/RELEASE_READINESS.md](docs/RELEASE_READINESS.md) before using it in a service.
+
+## Run it
+
+Needs Node.js 22.13 or newer. The first install downloads Electron and FFmpeg (about 200 MB); after that everything works offline.
+
+```
+npm install
+npm run dev        # development, with reload
+npm run build      # production bundles in out/
+npm start          # run the production build
+```
+
+If Electron's download was skipped: `node node_modules/electron/install.js`.
+
+**Windows path length:** keep the project in a short folder such as `C:\dev\chancel`. Long base paths can exceed the 260-character limit during packaging.
+
+## Data
+
+The SQLite database is created and migrated on first start; there is no set-up step. Songs, media and backups live in Electron's user-data folder (Settings > About shows it). Set `CHANCEL_DATA_DIR` to use another folder, for example on a USB drive.
+
+FFmpeg comes from the `ffmpeg-static` package and is used only while importing media.
+
+## Test
+
+```
+npm run check              # typecheck, lint, unit and integration tests
+npm run build && npm run test:e2e   # drives the real app; opens windows
+```
+
+## Package
+
+| Platform | Command | Build on |
+|---|---|---|
+| Windows (installer) | `npm run package:win` | Windows |
+| macOS (dmg) | `npm run package:mac` | macOS |
+| Linux (AppImage, deb) | `npm run package:linux` | Linux |
+
+Run `npm install` on the target platform first: the FFmpeg binary is platform-specific. Output goes to `release/`. Builds are unsigned, so Windows SmartScreen and macOS Gatekeeper will warn until you add a certificate.
+
+## Backup and restore
+
+In the app: Settings > Backup. See the [user guide](docs/USER_GUIDE.md#backup-and-restore).
+
+## Documentation
+
+[Operator guide](docs/OPERATOR_GUIDE.md) · [User guide](docs/USER_GUIDE.md) · [Keyboard shortcuts](docs/KEYBOARD_SHORTCUTS.md) · [Architecture](docs/SYSTEM_ARCHITECTURE.md) · [Presentation engine](docs/PRESENTATION_ENGINE.md) · [Database](docs/DATABASE_DESIGN.md) · [Design system](docs/DESIGN_SYSTEM.md)
+
+After editing a guide, run `node scripts/build-guide.mjs` to refresh the in-app copy.
+
+## Licences to check before distributing
+
+- `ffmpeg-static` ships a **GPL-3.0** FFmpeg build. Distributing it carries GPL obligations; swap in an LGPL build if that does not suit you.
+- World English Bible: public domain. King James Version: public domain except in the United Kingdom.
+- Bundled fonts: SIL Open Font License.
