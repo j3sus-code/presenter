@@ -15,6 +15,7 @@ import { act, api, attempt } from '@/lib/api';
 import { cn } from '@/lib/cn';
 import { useDraft } from '@/lib/draft';
 import { entries, titles } from '@/lib/format';
+import { once } from '@/lib/once';
 import { exported } from '@/lib/importing';
 import { confirm } from '@/stores/dialogs';
 import { useNav } from '@/stores/nav';
@@ -79,12 +80,12 @@ export function SongEditor({ source, isNew, categories }: { source: Song; isNew:
     reset();
     if (await attempt(api.songs.remove(source.id), `Deleted "${source.title}".`)) useNav.setState((n) => ({ ids: { ...n.ids, songs: undefined } }));
   };
-  const duplicate = async () => {
+  const duplicate = () => once('song-copy', async () => {
     if (!(await save())) return;
     const ids = new Map(song.sections.map((s) => [s.id, uid()]));
     const copy = await act(api.songs.save({ ...song, id: uid(), title: `${song.title} (copy)`, favorite: false, sections: song.sections.map((s) => ({ ...s, id: ids.get(s.id)! })), arrangements: song.arrangements.map((a) => ({ ...a, id: uid(), sectionIds: a.sectionIds.map((x) => ids.get(x) ?? x) })) }));
     if (copy) useNav.setState((n) => ({ ids: { ...n.ids, songs: copy.id } }));
-  };
+  });
   const text = (k: 'author' | 'key' | 'copyright' | 'ccli', label: string, max: number, className?: string) => <Field label={label} className={className}>{(id) => <Input id={id} value={song[k]} maxLength={max} onChange={(e) => patch({ [k]: e.target.value })} />}</Field>;
   return (
     <>

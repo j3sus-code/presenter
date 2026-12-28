@@ -8,8 +8,9 @@ import { presentationDoc, serviceDoc } from '@/stores/documents';
 import { cover, endLive, onAirSlide, output, restore, send, slideMedia, useLive } from '@/stores/live';
 import { activeGuard, go, goWith, useNav } from '@/stores/nav';
 import * as W from '@/stores/workspace';
-import { attempt, api } from './api';
+import { act, attempt, api } from './api';
 import { exported, importDocs, importMedia } from './importing';
+import { once } from './once';
 
 export interface Command { label: () => string; keys?: string[]; action?: ShortcutAction; enabled?: () => boolean; checked?: () => boolean; run: () => void }
 
@@ -51,10 +52,10 @@ export const commands = {
   newSong: cmd('New song', () => go('songs', 'new')),
   open: cmd('Open…', () => openDialog({ type: 'open' }), { keys: ['Ctrl+O'] }),
   save: cmd('Save', save, { keys: ['Ctrl+S'], enabled: () => !!activeGuard() || (store()?.use.getState().status ?? 'saved') !== 'saved' }),
-  importPresentation: cmd('Presentation (.chancel, .pptx)…', async () => { const r = await importDocs(api.presentations.import(), 'presentation'); if (r?.ids[0]) await W.openPresentation(r.ids[0]); }),
-  importSongs: cmd('Songs (text, OpenLyrics)…', () => opened('songs', importDocs(api.songs.import(), 'song'))),
-  importService: cmd('Service…', () => opened('services', importDocs(api.services.import(), 'service'))),
-  importTheme: cmd('Theme…', async () => { if (await importDocs(api.themes.import(), 'theme')) await go('templates'); }),
+  importPresentation: cmd('Presentation (.chancel, .pptx)…', async () => { const r = await importDocs(api.presentations.import, 'presentation'); if (r?.ids[0]) await W.openPresentation(r.ids[0]); }),
+  importSongs: cmd('Songs (text, OpenLyrics)…', () => opened('songs', importDocs(api.songs.import, 'song'))),
+  importService: cmd('Service…', () => opened('services', importDocs(api.services.import, 'service'))),
+  importTheme: cmd('Theme…', async () => { if (await importDocs(api.themes.import, 'theme')) await go('templates'); }),
   exportPresentation: cmd('Presentation…', async () => { if (await presentationDoc.flush()) await exported(api.presentations.export(presentationDoc.get()!.id)); }, { enabled: () => !!presentationDoc.get() }),
   exportService: cmd('Service…', async () => { if (await serviceDoc.flush()) await exported(api.services.export(serviceDoc.get()!.id)); }, { enabled: () => !!serviceDoc.get() && onPage('services') }),
   exportSong: cmd('Song…', () => exported(api.songs.export([useNav.getState().ids.songs!])), { enabled: () => onPage('songs') && !!useNav.getState().ids.songs && useNav.getState().ids.songs !== 'new' }),
@@ -119,7 +120,7 @@ export const commands = {
   bibleHistory: cmd('Recent and favourite passages', () => goWith('bible', 'saved')),
   bibleImport: cmd('Import a translation…', async () => { const t = await importTranslation(); if (t) await go('bible'); }),
 
-  backupNow: cmd('Back up now', () => attempt(api.backup.create({ includeMedia: false }), 'Backup created. Media files are not included.')),
+  backupNow: cmd('Back up now', () => once('backup', () => attempt(api.backup.create({ includeMedia: false }), 'Backup created. Media files are not included.'))),
   backups: cmd('Backup and restore', () => go('settings', 'backup')),
   shortcutSettings: cmd('Customise live shortcuts', () => go('settings', 'shortcuts')),
   settings: cmd('Settings', () => go('settings')),
@@ -138,11 +139,9 @@ export const commands = {
 export type CommandId = keyof typeof commands;
 
 export async function importTranslation() {
-  const work = api.bible.importTranslation();
-  let name = '';
-  await attempt(work.then((t) => { name = t?.name ?? ''; }));
-  if (name) toast.success(`${name} was added.`);
-  return name || null;
+  const added = await once('import', () => act(api.bible.importTranslation()));
+  if (added) toast.success(`${added.name} was added.`);
+  return added ?? null;
 }
 
 const KEY_NAMES: Record<string, string> = { Equal: '+', Minus: '-', Slash: '/', BracketLeft: '[', BracketRight: ']', Delete: 'Del' };

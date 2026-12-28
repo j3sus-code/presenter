@@ -36,7 +36,7 @@ test('X2 deleting the song, then the presentation, that is on air leaves the aud
 test('X3 adding slides before the one on air and deleting it: "Update live" never jumps to a stranger', async ({ chancel }) => {
   const { op } = chancel;
   await newPresentation(op, 'Moving');
-  for (const t of ['Second', 'Third']) { await op.getByTestId('slide-add').click(); await retype(op, 'Title', t); }
+  for (const t of ['Second', 'Third']) { await op.getByTestId('slide-add').click(); await retype(op, 'empty', t); }
   await op.getByTestId('live-go').click();
   const out = await chancel.audience();
   await out.shows('Third');
@@ -60,7 +60,6 @@ test('X3 adding slides before the one on air and deleting it: "Update live" neve
 });
 
 test('X13 "Present now" on an edited announcement or song goes live without another question', async ({ chancel }) => {
-  test.fail(true, 'BUG-002: the edit is saved, then "Save changes?" still appears and nothing goes live');
   const { op } = chancel;
   // A race between saving and redrawing. Holding back the drawing by 40 ms, as a busy computer may, settles its order.
   await op.evaluate(() => {
@@ -91,7 +90,6 @@ test('X13 "Present now" on an edited announcement or song goes live without anot
 
 const PATCHWORK = 'Verse 1\nOne one\n\nVerse 2\nTwo twoo\n\nVerse 3\nThree three';
 test('X14 a song corrected on air keeps its place even when words were added before it', async ({ chancel }) => {
-  test.fail(true, 'BUG-006: slides made on the song page have random ids, so a corrected slide is found by position only');
   const { op } = chancel;
   await newSong(op, 'Patchwork', PATCHWORK);
   await op.getByTestId('song-present').click();

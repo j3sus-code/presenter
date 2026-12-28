@@ -17,10 +17,10 @@ export function Field({ label, hint, error, className, children }: { label: stri
   );
 }
 
-export function Select<T extends string>({ value, onChange, options, className, wrapClass, ...props }: Omit<ComponentProps<'select'>, 'value' | 'onChange'> & { value: T; onChange: (v: T) => void; options: readonly (readonly [T, string])[]; wrapClass?: string }) {
+export function Select<T extends string>({ value, onChange, options, className, wrapClass, ...props }: Omit<ComponentProps<'select'>, 'value' | 'onChange'> & { value: T; onChange: (v: T, list: HTMLSelectElement) => void; options: readonly (readonly [T, string])[]; wrapClass?: string }) {
   return (
     <div className={cn('relative min-w-0', wrapClass)}>
-      <select value={value} onChange={(e) => onChange(e.target.value as T)} className={cn('field appearance-none truncate bg-raised pr-7', className)} {...props}>
+      <select value={value} onChange={(e) => onChange(e.target.value as T, e.target)} className={cn('field appearance-none truncate bg-raised pr-7', className)} {...props}>
         {options.map(([v, l]) => <option key={v} value={v} className="bg-raised">{l}</option>)}
       </select>
       <ChevronDown size={14} className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 text-muted" aria-hidden />

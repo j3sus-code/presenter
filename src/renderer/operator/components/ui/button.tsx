@@ -1,6 +1,6 @@
 import { cva, type VariantProps } from 'class-variance-authority';
 import type { LucideIcon } from 'lucide-react';
-import type { ComponentProps } from 'react';
+import type { ComponentProps, MouseEvent } from 'react';
 import { cn } from '@/lib/cn';
 import { Tip } from './overlay';
 
@@ -21,10 +21,12 @@ const button = cva(
   },
 );
 
-export type ButtonProps = ComponentProps<'button'> & VariantProps<typeof button>;
+/** repeat: pressing it quickly several times is meant (add slide, undo). Elsewhere the second click of a double click is ignored. */
+export type ButtonProps = ComponentProps<'button'> & VariantProps<typeof button> & { repeat?: boolean };
 
-export function Button({ className, variant, size, type = 'button', ...props }: ButtonProps) {
-  return <button type={type} className={cn(button({ variant, size }), className)} {...props} />;
+export function Button({ className, variant, size, type = 'button', repeat, onClick, ...props }: ButtonProps) {
+  const click = (e: MouseEvent<HTMLButtonElement>) => { if (!repeat && e.detail > 1) e.preventDefault(); else onClick?.(e); };
+  return <button type={type} className={cn(button({ variant, size }), className)} onClick={click} {...props} />;
 }
 
 export function IconButton({ icon: Icon, label, hint, side, variant = 'ghost', size = 'icon', iconSize = 16, ...props }: Omit<ButtonProps, 'children'> & { icon: LucideIcon; label: string; hint?: string; side?: 'top' | 'bottom' | 'left' | 'right'; iconSize?: number }) {

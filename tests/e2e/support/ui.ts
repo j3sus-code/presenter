@@ -75,9 +75,9 @@ export async function openPresentation(op: Page, name: string): Promise<void> {
   await op.getByRole('button', { name: `Open ${name}`, exact: true }).click();
   await expect(op.getByLabel('Presentation name')).toHaveValue(name);
 }
-/** Double-click a text box on the canvas and type over what is there. */
-export async function retype(op: Page, current: string, next: string): Promise<void> {
-  await op.getByTestId('canvas-element').and(op.getByRole('button', { name: `Text: ${current}`, exact: true })).dblclick();
+/** Double-click a text box on the canvas and type over what is there. A new slide has two empty boxes: the title, then the text. */
+export async function retype(op: Page, current: string, next: string, which: 'first' | 'last' = 'first'): Promise<void> {
+  await op.getByTestId('canvas-element').and(op.getByRole('button', { name: `Text: ${current}`, exact: true }))[which]().dblclick();
   const box = op.getByTestId('canvas-text');
   await expect(box).toBeFocused();
   await op.keyboard.press('Control+A');

@@ -37,7 +37,6 @@ test('X10 the space bar goes on to the next slide after the buttons used during 
 });
 
 test('X11 the space bar goes on to the next slide after a look at the display panel', async ({ chancel }) => {
-  test.fail(true, 'BUG-005: focus stays on the display button, so Space opens the panel again instead of advancing');
   const { op } = chancel;
   await presentSong(op);
   await op.getByTestId('output-status').click();
@@ -49,7 +48,6 @@ test('X11 the space bar goes on to the next slide after a look at the display pa
 });
 
 test('X12 the clicker still works after jumping to another item of the service', async ({ chancel }) => {
-  test.fail(true, 'BUG-004: the "Jump to" list keeps the keyboard; Page Down then turns the list, not the slides');
   const { op } = chancel;
   await goTo(op, 'services');
   await op.getByTestId('service-new').click();

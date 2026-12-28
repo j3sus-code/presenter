@@ -48,7 +48,7 @@ export function ArrangementEditor({ song, selected, onSelect, onChange }: { song
               <ol aria-label={`Order of ${current.name}`} className="flex min-h-8 flex-wrap gap-1.5">{ids.map((id, i) => <Step key={keys[i]} id={keys[i]!} label={label(id)} onRemove={() => setIds(ids.filter((_, n) => n !== i))} />)}{!ids.length && <li className="text-muted">Empty: the whole song is used in order. Add sections below.</li>}</ol>
             </SortableContext>
           </DndContext>
-          <div className="mt-2 flex flex-wrap items-center gap-1"><span className="mr-1 text-muted">Add</span>{song.sections.map((s) => <Button key={s.id} variant="ghost" className={cn('px-1.5', sectionTone(s.label))} onClick={() => setIds([...ids, s.id])}><Plus size={12} aria-hidden />{s.label}</Button>)}</div>
+          <div className="mt-2 flex flex-wrap items-center gap-1"><span className="mr-1 text-muted">Add</span>{song.sections.map((s) => <Button repeat key={s.id} variant="ghost" className={cn('px-1.5', sectionTone(s.label))} onClick={() => setIds([...ids, s.id])}><Plus size={12} aria-hidden />{s.label}</Button>)}</div>
         </div>
       )}
     </section>

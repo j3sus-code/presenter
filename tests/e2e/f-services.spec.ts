@@ -63,7 +63,7 @@ test.describe('F. Services', () => {
       await op.getByTestId('home-start-service').click();
     });
     await expect(op.getByTestId('page-workspace')).toBeVisible();
-    await expect(op.getByText('Some items could not be loaded')).toHaveCount(0);
+    await expect(op.getByText('Check before you go live')).toHaveCount(0);
     await expect(op.getByText('CUE: lights up')).toBeVisible();
     // Video 1, moment 1, song 8, verse 1 or more, sermon 1, announcements 2, one announcement.
     const count = await thumbs(op).count();
@@ -133,7 +133,7 @@ test.describe('F. Services', () => {
     await op.getByTestId('confirm-ok').click();
     await goTo(op, 'services');
     await expect(items(op).nth(1)).toContainText('The song was deleted');
-    await expect(op.getByText('1 item in this service can no longer be found.')).toBeVisible();
+    await expect(op.getByText('1 item can no longer be found.')).toBeVisible();
 
     await op.getByTestId('service-start').click();
     await expect(op.getByText('It Is Well with My Soul: the song has been deleted.')).toBeVisible();

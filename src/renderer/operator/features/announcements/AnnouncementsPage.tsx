@@ -13,6 +13,7 @@ import { act, api, attempt } from '@/lib/api';
 import { cn } from '@/lib/cn';
 import { useDraft } from '@/lib/draft';
 import { entries, fromLocalInput, shortDate, titles, toLocalInput } from '@/lib/format';
+import { once } from '@/lib/once';
 import { useQuery } from '@/lib/query';
 import { findTheme, useData } from '@/stores/data';
 import { confirm, pickMedia } from '@/stores/dialogs';
@@ -72,14 +73,14 @@ function Editor({ source, isNew }: { source: Announcement; isNew: boolean }) {
     reset();
     if (await attempt(api.announcements.remove(source.id), `Deleted "${source.title}".`)) useNav.setState((n) => ({ ids: { ...n.ids, announcements: undefined } }));
   };
-  const copy = async (isTemplate: boolean) => {
+  const copy = (isTemplate: boolean) => once('announcement-copy', async () => {
     const from = await save();
     if (!from) return;
     const now = new Date().toISOString();
     const made = await act(api.announcements.save({ ...from, id: uid(), isTemplate, title: isTemplate || from.isTemplate ? from.title : `${from.title} (copy)`, ...((isTemplate || from.isTemplate) && { startsAt: null, expiresAt: null }), createdAt: now, updatedAt: now }), isTemplate ? 'Saved as a template.' : undefined);
     if (made && !isTemplate) await go('announcements', made.id);
-  };
-  const present = async (live: boolean) => { const saved = await save(); if (saved) await loadRun(() => api.announcements.toPlaylist(saved.id), live); };
+  });
+  const present = (live: boolean) => once('present', async () => { const saved = await save(); if (saved) await loadRun(() => api.announcements.toPlaylist(saved.id), live); });
   return (
     <div className="flex min-h-0 flex-1">
       <div className="flex min-w-0 flex-1 flex-col">

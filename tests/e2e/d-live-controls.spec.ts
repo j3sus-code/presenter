@@ -146,7 +146,7 @@ test.describe('D. Live controls', () => {
     const { op } = chancel;
     await newPresentation(op, 'Notices');
     await op.getByTestId('slide-add').click();
-    await retype(op, 'Text', 'Lunch at noom');
+    await retype(op, 'empty', 'Lunch at noom', 'last');
     await op.getByTestId('live-go').click();
     const out = await chancel.audience();
     await out.shows('Lunch at noom');

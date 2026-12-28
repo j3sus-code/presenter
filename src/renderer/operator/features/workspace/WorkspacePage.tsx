@@ -11,6 +11,7 @@ import { Empty, useResizable, Warning } from '@/components/ui/misc';
 import { Segmented } from '@/components/ui/toggle';
 import { api } from '@/lib/api';
 import { cn } from '@/lib/cn';
+import { reachedByKeyboard } from '@/lib/focus';
 import { commands, hintOf, type CommandId } from '@/lib/commands';
 import { clock, plural, titles } from '@/lib/format';
 import { useQuery } from '@/lib/query';
@@ -34,7 +35,7 @@ export function SaveState<T>({ store }: { store: DocStore<T> }) {
 
 export function CommandButton({ id, icon, testId }: { id: CommandId; icon: typeof Plus; testId?: string }) {
   const c: { label: () => string; enabled?: () => boolean; run: () => void } = commands[id];
-  return <IconButton icon={icon} label={c.label()} hint={hintOf(id)} disabled={c.enabled?.() === false} onClick={c.run} data-testid={testId ?? `tool-${id}`} {...keepFocus} />;
+  return <IconButton repeat icon={icon} label={c.label()} hint={hintOf(id)} disabled={c.enabled?.() === false} onClick={c.run} data-testid={testId ?? `tool-${id}`} {...keepFocus} />;
 }
 const Divider = () => <span className="mx-1 h-5 w-px shrink-0 bg-line" />;
 
@@ -56,7 +57,7 @@ function DocToolbar() {
     <div role="toolbar" aria-label="Slide tools" className="flex min-h-11 flex-wrap items-center gap-1 border-b border-line bg-panel px-3 py-1.5">
       <Segmented label="View" value={mode} onChange={(m) => (m === 'grid' ? commands.viewGrid.run() : commands.viewEdit.run())} options={[{ value: 'grid', label: 'Slide grid', icon: <Grid2x2 size={15} />, testId: 'mode-grid' }, { value: 'edit', label: 'Edit slide', icon: <Pencil size={15} />, testId: 'mode-edit' }]} />
       <Divider />
-      <Button variant="ghost" onClick={() => W.addSlide()} data-testid="slide-add"><Plus size={16} aria-hidden />Slide</Button>
+      <Button repeat variant="ghost" onClick={() => W.addSlide()} data-testid="slide-add"><Plus size={16} aria-hidden />Slide</Button>
       <Dropdown trigger={<Button variant="ghost" className="-ml-1 px-1" aria-label="New slide layout">▾</Button>} entries={W.layouts.map(([l, label]) => ({ label, onSelect: () => W.addSlide(l) }))} />
       <CommandButton id="duplicate" icon={CopyPlus} testId="slide-duplicate" /><CommandButton id="remove" icon={Trash2} testId="slide-delete" />
       <Divider />
@@ -114,16 +115,16 @@ function RunView({ playlist }: { playlist: Playlist }) {
   const cursor = useWorkspace((s) => s.cursor);
   const current = playlist.groups.find((g) => cursor >= g.start && cursor < g.start + g.count);
   const many = playlist.groups.length > 1;
-  const jump = (gid: string) => { const g = playlist.groups.find((x) => x.id === gid); if (g) { W.select(g.start); requestAnimationFrame(() => document.getElementById(`group-${gid}`)?.scrollIntoView({ block: 'start' })); } };
+  const jump = (gid: string, list: HTMLElement) => { const g = playlist.groups.find((x) => x.id === gid); if (g) { W.select(g.start); requestAnimationFrame(() => document.getElementById(`group-${gid}`)?.scrollIntoView({ block: 'start' })); } if (!reachedByKeyboard(list)) requestAnimationFrame(() => document.querySelector<HTMLElement>('[data-testid=slide-thumb][data-selected=true]')?.focus({ preventScroll: true })); };
   const source = type === 'song' ? { label: 'Edit song', run: () => go('songs', id) } : type === 'service' ? { label: 'Edit service', run: () => go('services', id) } : null;
   return (
     <>
       <div role="toolbar" aria-label="Slide tools" className="flex min-h-11 flex-wrap items-center gap-2 border-b border-line bg-panel px-3 py-1.5">
-        {many && <Select aria-label="Jump to" wrapClass="w-64" value={current?.id ?? ''} onChange={jump} data-testid="quick-jump" options={playlist.groups.map((g, i) => [g.id, `${i + 1}. ${g.title}`] as const)} />}
+        {many && <Select aria-label="Jump to" wrapClass="w-64" value={current?.id ?? ''} onChange={(v, list) => jump(v, list)} data-testid="quick-jump" options={playlist.groups.map((g, i) => [g.id, `${i + 1}. ${g.title}`] as const)} />}
         {source && <Button variant="ghost" onClick={() => void source.run()}><SquarePen size={15} aria-hidden />{source.label}</Button>}
         <ThumbSize />
       </div>
-      {playlist.warnings.length > 0 && <Warning className="mx-5 my-3 shrink-0"><p className="font-medium">Some items could not be loaded</p>{playlist.warnings.map((w) => <p key={w} className="text-muted">{w}</p>)}</Warning>}
+      {playlist.warnings.length > 0 && <Warning className="mx-5 my-3 shrink-0"><p className="font-medium">Check before you go live</p>{playlist.warnings.map((w) => <p key={w} className="text-muted">{w}</p>)}</Warning>}
       <SlideGrid playlist={playlist} editable={false} header={many || playlist.groups[0]?.notes ? (g, onAir) => <GroupHeader group={g} number={playlist.groups.indexOf(g) + 1} onAir={onAir} item={items.get(g.id)} missing={missing(g.id)} /> : undefined} />
     </>
   );

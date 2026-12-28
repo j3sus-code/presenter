@@ -55,9 +55,9 @@ function Transport({ state }: { state: LiveState }) {
     const to = Math.min(Math.max(0, sec), duration);
     setDrag(to);
     patch({ seekSec: to });
-    // Hold the new position until playback reports it.
+    // Hold the new position until playback reports it, which takes longer while the clip is still loading.
     clearTimeout(settle.current);
-    settle.current = setTimeout(() => setDrag(null), 600);
+    settle.current = setTimeout(() => setDrag(null), at ? 600 : 3000);
   };
   const seekKeys = (e: KeyboardEvent) => {
     const to = { ArrowRight: pos + 5, ArrowUp: pos + 5, ArrowLeft: pos - 5, ArrowDown: pos - 5, PageUp: pos + 30, PageDown: pos - 30, Home: 0, End: duration }[e.key];

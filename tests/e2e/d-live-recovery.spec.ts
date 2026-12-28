@@ -30,8 +30,9 @@ test.describe('D. Live recovery', () => {
     });
     await test.step('the third crash in half a minute stops the retries and says so; reopening works', async () => {
       await chancel.crash('output.html');
-      await expect(op.getByTestId('output-status')).toContainText('Display stopped');
-      await expect(liveStatus(op)).toContainText('Slide 4 of 8');
+      await expect(op.getByTestId('output-status')).toContainText('Stopped working');
+      await expect(liveStatus(op)).toContainText('Not showing');
+      await expect(liveStatus(op)).toContainText(/slide 4 of 8/i);
       await op.getByTestId('output-status').click();
       await expect(op.getByRole('alert')).toContainText('open it again');
       await op.getByTestId('output-toggle').click();
@@ -45,14 +46,15 @@ test.describe('D. Live recovery', () => {
     const { op } = chancel;
     const { id } = await onThirdSlide(chancel);
     await chancel.closeWindow('output.html');
-    await expect(op.getByTestId('output-status')).toContainText('Display closed');
-    await expect(op.getByTestId('output-status')).toContainText('The audience window was closed');
-    await expect(liveStatus(op)).toContainText('Slide 3 of 8');
-    await op.getByTestId('output-status').click();
-    await op.getByTestId('output-toggle').click();
+    await expect(op.getByTestId('output-status')).toContainText('Closed');
+    await expect(liveStatus(op)).toContainText('Not showing');
+    await expect(liveStatus(op)).toContainText('The audience window is closed');
+    await expect(liveStatus(op)).toContainText(/slide 3 of 8/i);
+    await op.getByTestId('live-open-window').click();
     const out = await chancel.audience();
     await out.shows(THIRD);
     expect(await out.slideId()).toBe(id);
+    await expect(liveStatus(op)).toContainText('On air');
   });
 
   test('R3 the operator window reloads, then crashes, while live: the audience notices nothing and control returns', async ({ chancel }) => {

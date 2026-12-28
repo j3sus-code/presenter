@@ -13,6 +13,7 @@ import { act, api, attempt } from '@/lib/api';
 import { cn } from '@/lib/cn';
 import { commands } from '@/lib/commands';
 import { ago, plural } from '@/lib/format';
+import { once } from '@/lib/once';
 import { useDebounced, useQuery } from '@/lib/query';
 import { findTheme, updateSettings, useData } from '@/stores/data';
 import { confirm } from '@/stores/dialogs';
@@ -96,7 +97,7 @@ export function BiblePage() {
   const refInput = useRef<HTMLInputElement>(null);
   const versesBox = useRef<HTMLOListElement>(null);
   const [text, setText] = useState('');
-  const [bad, setBad] = useState(false);
+  const [bad, setBad] = useState<string | null>(null);
   const [themeId, setThemeId] = useState<string | null>(null);
   const [custom, setCustom] = useState<Partial<BibleOptions>>({});
   const left = useResizable('bible', 230, 190, 340, 'right');
@@ -112,10 +113,11 @@ export function BiblePage() {
   const saved = useQuery('saved', ['bible'], () => api.bible.saved());
 
   useEffect(() => {
-    if (intent === 'reference') { refInput.current?.focus(); refInput.current?.select(); useNav.setState({ intent: null }); }
+    // On the first start the field only appears once the included Bibles are installed; the request waits for it.
+    if (intent === 'reference' && refInput.current) { refInput.current.focus(); refInput.current.select(); useNav.setState({ intent: null }); }
     if (intent === 'search') setPlace({ tab: 'search' });
     if (intent === 'saved') { setPlace({ tab: 'saved' }); useNav.setState({ intent: null }); }
-  }, [intent]);
+  }, [intent, t]);
   const first = place.verses[0];
   // Bring the first chosen verse into view when a reference or search result opens.
   const [jump, setJump] = useState(place.verses.length ? 1 : 0);
@@ -123,11 +125,15 @@ export function BiblePage() {
 
   const show = (b: number, c: number, v: number[]) => { setPlace({ book: b, chapter: c, verses: v, anchor: v[0] ?? 1 }); setJump((n) => n + 1); };
   const lookup = async () => {
-    const r = parseReference(text, books.data ?? []);
-    setBad(!r);
-    if (!r || !t) return;
-    const all = r.verses ? null : await act(api.bible.chapter(t.id, r.book.number, r.chapter));
-    show(r.book.number, r.chapter, r.verses ?? all?.map((v) => v.verse) ?? []);
+    if (!t) return;
+    // The first look-up may come before the list of books has arrived.
+    const r = parseReference(text, books.data?.length ? books.data : ((await act(api.bible.books(t.id))) ?? []));
+    if (!r) { setBad('Not found in this Bible'); return; }
+    const all = (await act(api.bible.chapter(t.id, r.book.number, r.chapter)))?.map((v) => v.verse);
+    if (!all) return;
+    const found = r.verses?.filter((v) => all.includes(v)) ?? all;
+    setBad(r.verses && found.length < r.verses.length ? `${r.book.name} ${r.chapter} has ${plural(all.at(-1) ?? 0, 'verse')}` : null);
+    show(r.book.number, r.chapter, found);
   };
   const pick = (e: MouseEvent, v: number) => {
     const all = verses.data?.map((x) => x.verse) ?? [];
@@ -156,9 +162,9 @@ export function BiblePage() {
       <header className="flex h-13 shrink-0 items-center gap-2 border-b border-line px-5">
         <h1 className="mr-3 text-lg font-semibold">Bible</h1>
         <form className="flex items-center gap-2" onSubmit={(e) => { e.preventDefault(); void lookup(); }}>
-          <Input ref={refInput} aria-label="Go to a reference" aria-invalid={bad} placeholder="John 3:16-18" value={text} onFocus={(e) => e.target.select()} onChange={(e) => { setText(e.target.value); setBad(false); }} className="h-8 w-52" data-testid="bible-reference" />
+          <Input ref={refInput} aria-label="Go to a reference" aria-invalid={!!bad} placeholder="John 3:16-18" value={text} onFocus={(e) => e.target.select()} onChange={(e) => { setText(e.target.value); setBad(null); }} className="h-8 w-52" data-testid="bible-reference" />
           <Button type="submit" size="md" disabled={!text.trim()}>Go</Button>
-          {bad && <p role="alert" className="truncate text-warn">Not found in this Bible</p>}
+          {bad && <p role="alert" className="truncate text-warn">{bad}</p>}
         </form>
         <Select aria-label="Translation" wrapClass="ml-auto w-60" value={t?.id ?? ''} onChange={(translation) => { setPlace({ translation }); void updateSettings({ bible: { ...settings.bible, translationId: translation } }); }} options={(translations.data ?? []).map((x) => [x.id, `${x.name} (${x.code})`] as const)} data-testid="bible-translation" />
         <IconButton icon={BookPlus} label="Import a translation" onClick={commands.bibleImport.run} />
@@ -195,7 +201,7 @@ export function BiblePage() {
           <div className="flex shrink-0 flex-col gap-2 border-b border-line p-3">
             <Button variant="primary" size="md" disabled={!passage} onClick={() => passage && void loadRun(() => api.bible.toPlaylist(passage, make), true)} data-testid="bible-present"><Send size={15} aria-hidden />Present now</Button>
             <div className="grid grid-cols-2 gap-2"><Button disabled={!passage} onClick={() => passage && void loadRun(() => api.bible.toPlaylist(passage, make))} data-testid="bible-load">Load slides</Button>
-              <Button disabled={!passage} data-testid="bible-create-presentation" onClick={() => passage && void act(api.bible.createPresentation(passage, make), (d) => `Created the presentation "${d.name}".`).then((d) => d && openPresentation(d.id))}>Make presentation</Button></div>
+              <Button disabled={!passage} data-testid="bible-create-presentation" onClick={() => passage && void once('bible-presentation', async () => { const d = await act(api.bible.createPresentation(passage, make), (x) => `Created the presentation "${x.name}".`); if (d) await openPresentation(d.id); })}>Make presentation</Button></div>
           </div>
           <div className="min-h-0 flex-1 overflow-y-auto">
             <div className="flex flex-col gap-2.5 border-b border-line p-3">

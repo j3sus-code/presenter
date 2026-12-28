@@ -47,7 +47,6 @@ test('X8 a song without lyrics cannot be presented, and warns inside a service',
 });
 
 test('X16 more verses than a song may hold: the refusal is written for a person', async ({ chancel }) => {
-  test.fail(true, 'BUG-007: the message is the validator\'s own ("Too big: expected array to have <=100 items")');
   const { op } = chancel;
   await goTo(op, 'songs');
   await op.getByTestId('song-new').click();
@@ -62,7 +61,6 @@ test('X16 more verses than a song may hold: the refusal is written for a person'
 });
 
 test('X17 a service without current announcements starts without "could not be loaded"', async ({ chancel }) => {
-  test.fail(true, 'BUG-008: having no announcements this week is reported as an item that could not be loaded');
   const { op } = chancel;
   await goTo(op, 'services');
   await op.getByTestId('service-new').click();

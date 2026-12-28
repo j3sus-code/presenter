@@ -9,6 +9,7 @@ import { AlertAction, AlertCancel, AlertFrame, Dialog } from '@/components/ui/ov
 import { act, api } from '@/lib/api';
 import { appShortcutList } from '@/lib/commands';
 import { entries, shortDate, titles } from '@/lib/format';
+import { once } from '@/lib/once';
 import { useQuery } from '@/lib/query';
 import { findTheme, useData } from '@/stores/data';
 import { closeDialog, useDialogs, type ConfirmOptions, type DialogRequest, type PromptOptions } from '@/stores/dialogs';
@@ -59,10 +60,10 @@ function NewPresentation({ onClose }: { onClose: () => void }) {
   const [name, setName] = useState('');
   const [kind, setKind] = useState<(typeof presentationKinds)[number]>('general');
   const [themeId, setTheme] = useState(findTheme(themes, settings.defaultThemes.general)?.id ?? '');
-  const create = async () => {
+  const create = () => once('presentation', async () => {
     const doc = await act(api.presentations.create({ name: name.trim(), kind, themeId: themeId || null }));
     if (doc) { onClose(); await openPresentation(doc.id, 'edit'); }
-  };
+  });
   return (
     <Dialog open onClose={onClose} title="New presentation" width={440} footer={<><Button size="md" onClick={onClose}>Cancel</Button><Button size="md" variant="primary" type="submit" form="new-pres" disabled={!name.trim()} data-testid="new-presentation-create">Create presentation</Button></>}>
       <form id="new-pres" className="flex flex-col gap-3" onSubmit={(e) => { e.preventDefault(); if (name.trim()) void create(); }}>

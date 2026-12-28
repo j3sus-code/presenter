@@ -10,6 +10,7 @@ import { act, api } from '@/lib/api';
 import { cn } from '@/lib/cn';
 import { commands } from '@/lib/commands';
 import { parseDate, plural, shortDate } from '@/lib/format';
+import { once } from '@/lib/once';
 import { useQuery } from '@/lib/query';
 import { serviceDoc } from '@/stores/documents';
 import { go, useNav } from '@/stores/nav';
@@ -28,12 +29,12 @@ function NewService({ templates, onClose }: { templates: Service[]; onClose: () 
   const [time, setTime] = useState('10:00');
   const [template, setTemplate] = useState(templates[0]?.id ?? '');
   const when = date ? (time ? `${date}T${time}` : date) : null;
-  const create = async () => {
+  const create = () => once('service', async () => {
     const now = new Date().toISOString();
     const base = template ? await act(api.services.duplicate(template, { asTemplate: false, name: name.trim() })) : { id: uid(), name: name.trim(), date: null, isTemplate: false, notes: '', items: [], createdAt: now, updatedAt: now };
     const saved = base && (await act(api.services.save({ ...base, date: when })));
     if (saved) { onClose(); await go('services', saved.id); }
-  };
+  });
   return (
     <Dialog open onClose={onClose} title="New service" width={440} footer={<><Button size="md" onClick={onClose}>Cancel</Button><Button size="md" variant="primary" type="submit" form="new-service" disabled={!name.trim()} data-testid="new-service-create">Create service</Button></>}>
       <form id="new-service" className="flex flex-col gap-3" onSubmit={(e) => { e.preventDefault(); if (name.trim()) void create(); }}>

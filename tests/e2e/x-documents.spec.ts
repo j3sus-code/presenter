@@ -71,7 +71,6 @@ test('X6 a 200-slide presentation opens, steps and jumps without delay', async (
 });
 
 test('X9 a double click on a "create" button makes one document', async ({ chancel }) => {
-  test.fail(true, 'BUG-003: the create handlers have no in-flight guard, so a double click makes two documents');
   const { op } = chancel;
   await goTo(op, 'presentations');
   await op.getByTestId('presentation-new').click();

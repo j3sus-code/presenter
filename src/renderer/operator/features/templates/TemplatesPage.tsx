@@ -15,6 +15,7 @@ import { commands } from '@/lib/commands';
 import { useDraft } from '@/lib/draft';
 import { entries, titles } from '@/lib/format';
 import { exported } from '@/lib/importing';
+import { once } from '@/lib/once';
 import { useData } from '@/stores/data';
 import { confirm, prompt } from '@/stores/dialogs';
 import { go, useNav } from '@/stores/nav';
@@ -33,7 +34,7 @@ async function createTheme() {
   if (saved) await go('templates', saved.id);
 }
 async function duplicate(t: Theme) {
-  const copy = await act(api.themes.duplicate(t.id));
+  const copy = await once('theme-copy', () => act(api.themes.duplicate(t.id)));
   if (copy) await go('templates', copy.id);
 }
 async function remove(t: Theme) {

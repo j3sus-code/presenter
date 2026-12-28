@@ -55,12 +55,14 @@ test.describe('B. Bible', () => {
   });
 
   test('B3 a verse number that does not exist is refused, not silently ignored', async ({ chancel }) => {
-    test.fail(true, 'BUG-001: a verse beyond the end of the chapter opens the chapter with nothing selected and no message');
     const { op } = chancel;
     await openBible(op);
     await lookUp(op, 'John 3:99');
     await expect(op.locator('[data-testid="bible-chapter"][aria-current]')).toHaveText('3');
-    await expect(op.getByRole('alert')).toBeVisible();
+    await expect(op.getByRole('alert')).toHaveText('John 3 has 36 verses');
+    await lookUp(op, 'John 3:35-40');
+    await expect(op.getByRole('heading', { name: 'John 3:35–36', exact: true })).toBeVisible();
+    await expect(op.getByRole('alert')).toHaveText('John 3 has 36 verses');
   });
 
   test('B4 search words, make a presentation, edit it, present the edit', async ({ chancel }) => {

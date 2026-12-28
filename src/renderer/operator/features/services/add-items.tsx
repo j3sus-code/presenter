@@ -70,11 +70,14 @@ export function BiblePicker({ onPick, onClose, initial }: { onPick: (p: Passage,
   const reference = ref && nums.length ? formatReference(ref.book.name, ref.chapter, nums) : null;
   const passage = t && ref && nums.length ? { translationId: t.id, book: ref.book.number, chapter: ref.chapter, verses: nums } : null;
   const slides = passage && reference && t && ref && theme ? bibleSlides({ ...passage, bookName: ref.book.name, translationCode: t.code, copyright: t.copyright, reference, content }, theme, settings) : [];
+  const last = verses.data?.at(-1)?.verse ?? 0;
+  const beyond = !!ref?.verses && !verses.loading && last > 0 && ref.verses.some((v) => v > last);
+  const problem = text.trim().length <= 3 || verses.loading ? null : beyond ? `${ref.book.name} ${ref.chapter} has ${plural(last, 'verse')}.` : reference ? null : 'No such passage. Try "John 3:16-18".';
   const add = () => { if (passage && reference) onPick(passage, reference); };
   return (
     <Dialog open onClose={onClose} title="Add a Bible passage" width={560} testId="bible-picker" footer={<><Button size="md" onClick={onClose}>Cancel</Button><Button size="md" variant="primary" disabled={!passage} onClick={add} data-testid="bible-pick-add">Add passage</Button></>}>
       <form className="grid grid-cols-[1fr_220px] gap-3" onSubmit={(e) => { e.preventDefault(); add(); }}>
-        <Field label="Reference" error={text.trim().length > 3 && !verses.loading && !reference ? 'No such passage. Try "John 3:16-18".' : null}>{(id) => <Input id={id} autoFocus value={text} placeholder="John 3:16-18" onChange={(e) => setText(e.target.value)} data-testid="bible-pick-reference" />}</Field>
+        <Field label="Reference" error={problem}>{(id) => <Input id={id} autoFocus value={text} placeholder="John 3:16-18" onChange={(e) => setText(e.target.value)} data-testid="bible-pick-reference" />}</Field>
         <Field label="Translation">{(id) => <Select id={id} value={t?.id ?? ''} onChange={setChosen} options={(translations.data ?? []).map((x) => [x.id, x.name] as const)} />}</Field>
       </form>
       <div className="mt-4 h-56 overflow-y-auto">

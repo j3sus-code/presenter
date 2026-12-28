@@ -216,25 +216,6 @@ const following = (live: LiveState): number => Math.min(live.index + 1, (live.pl
 const fingerprint = (p: Playlist): string => JSON.stringify([p.width, p.height, p.slides], (_k, v: unknown) =>
   (v && typeof v === 'object' && !Array.isArray(v) ? Object.fromEntries(Object.entries(v).filter(([k]) => k !== 'id' && k !== 'notes').sort(([a], [b]) => (a < b ? -1 : 1))) : v));
 
-/** Generated slides get new ids each time. Keeping the id of an unchanged slide keeps the live position. */
-function carryIds(from: Playlist, to: Playlist): Playlist {
-  const slides = [...to.slides];
-  const key = (s: Slide) => JSON.stringify([s.label, s.elements.map((e) => (e.type === 'text' ? e.text : e.type))]);
-  for (const g of to.groups) {
-    const old = from.groups.find((x) => x.id === g.id) ?? (from.groups.length === to.groups.length ? from.groups[to.groups.indexOf(g)] : undefined);
-    if (!old) continue;
-    const pool = from.slides.slice(old.start, old.start + old.count);
-    for (let i = g.start; i < g.start + g.count; i++) {
-      const slide = slides[i];
-      if (!slide) continue;
-      const at = pool.findIndex((s) => key(s) === key(slide));
-      const match = at >= 0 ? pool.splice(at, 1)[0] : undefined;
-      if (match) slides[i] = { ...slide, id: match.id };
-    }
-  }
-  return { ...to, slides };
-}
-
 const relevant: Record<Playlist['source']['type'], Area[]> = {
   presentation: ['presentations'], song: ['songs', 'themes', 'settings'], service: ['services', 'songs', 'presentations', 'announcements', 'themes', 'settings'], bible: ['themes'], announcement: ['announcements', 'themes'], media: [],
 };
@@ -255,7 +236,7 @@ function checkPending(): void {
     try {
       const latest = await latestOf(live.playlist);
       const changed = latest?.slides.length && fingerprint(latest) !== fingerprint(live.playlist);
-      set({ pending: changed ? carryIds(live.playlist, latest) : null });
+      set({ pending: changed ? latest : null });
     } catch { set({ pending: null }); /* The source was deleted: what is on air stays as it is. */ }
   })(), 350);
 }
@@ -308,7 +289,7 @@ export function startWorkspace(): void {
     if (loaded === 'run' && run?.rebuild && !(live?.live && sameSource(run.playlist, live.playlist)) && areas.some((a) => relevant[run.playlist.source.type].includes(a))) {
       run.rebuild().then((fresh) => {
         if (ws().run !== run || fingerprint(fresh) === fingerprint(run.playlist)) return;
-        set((s) => ({ run: { ...run, playlist: carryIds(run.playlist, fresh) }, cursor: Math.min(s.cursor, fresh.slides.length - 1) }));
+        set((s) => ({ run: { ...run, playlist: fresh }, cursor: Math.min(s.cursor, fresh.slides.length - 1) }));
       }, () => undefined);
     }
   });

@@ -4,6 +4,14 @@ const inOverlay = (el: Element): boolean => !!el.closest('[role=menu], [role=dia
 
 document.addEventListener('focusin', (e) => { if (e.target instanceof HTMLElement && e.target.id !== 'main' && !inOverlay(e.target)) last = e.target; });
 
+/** Controls last used with the mouse. Focus given back by a closing menu or dialog does not change that; reaching the control with Tab does. */
+const clicked = new WeakSet<Element>();
+let tabbing = false;
+document.addEventListener('keydown', (e) => { tabbing = e.key === 'Tab'; }, true);
+document.addEventListener('pointerdown', (e) => { tabbing = false; for (let el = e.target instanceof Element ? e.target : null; el; el = el.parentElement) clicked.add(el); }, true);
+document.addEventListener('focusin', (e) => { if (tabbing && e.target instanceof Element) clicked.delete(e.target); });
+export const reachedByKeyboard = (el: Element): boolean => !clicked.has(el);
+
 const usable = (el: HTMLElement | null): el is HTMLElement => !!el?.isConnected && !el.matches(':disabled') && el.getClientRects().length > 0;
 
 /** Call while a dialog is being created: the control that opened it. Inside another dialog that is a control of that dialog. */

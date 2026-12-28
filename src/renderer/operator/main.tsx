@@ -6,7 +6,7 @@ import { App } from './App';
 import { Button } from './components/ui/button';
 import { errorText } from './lib/api';
 import { startImportProgress } from './lib/importing';
-import { handleKey } from './lib/keyboard';
+import { handleKey, handleKeyFirst } from './lib/keyboard';
 import { startData } from './stores/data';
 import { confirm } from './stores/dialogs';
 import { presentationDoc, serviceDoc } from './stores/documents';
@@ -46,6 +46,7 @@ window.addEventListener('beforeunload', (e) => {
   })();
 });
 
+window.addEventListener('keydown', handleKeyFirst, true);
 window.addEventListener('keydown', handleKey);
 startImportProgress();
 await Promise.all([startData(), startLive()]);

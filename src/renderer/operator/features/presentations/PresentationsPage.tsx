@@ -10,6 +10,7 @@ import { api, attempt, act } from '@/lib/api';
 import { commands } from '@/lib/commands';
 import { ago, entries, plural, titles } from '@/lib/format';
 import { exported } from '@/lib/importing';
+import { once } from '@/lib/once';
 import { useDebounced, useQuery } from '@/lib/query';
 import { confirm, openDialog, prompt } from '@/stores/dialogs';
 import { presentationDoc } from '@/stores/documents';
@@ -36,7 +37,7 @@ export function PresentationsPage() {
   const openId = presentationDoc.use((s) => s.doc?.id);
   const menu = (p: PresentationSummary): MenuEntry[] => [
     { label: 'Edit', onSelect: () => void openPresentation(p.id, 'edit') }, { label: 'Present now', disabled: !p.slideCount, onSelect: () => void loadRun(() => api.presentations.toPlaylist(p.id), true).then((ok) => ok && openPresentation(p.id)) }, null,
-    { label: 'Rename…', onSelect: () => void rename(p) }, { label: 'Duplicate', onSelect: () => void act(api.presentations.duplicate(p.id), (d) => `Created "${d.name}".`) }, { label: 'Export…', onSelect: () => void exported(api.presentations.export(p.id)) }, null,
+    { label: 'Rename…', onSelect: () => void rename(p) }, { label: 'Duplicate', onSelect: () => void once('presentation-copy', () => act(api.presentations.duplicate(p.id), (d) => `Created "${d.name}".`)) }, { label: 'Export…', onSelect: () => void exported(api.presentations.export(p.id)) }, null,
     { label: 'Delete…', danger: true, onSelect: () => void remove(p) },
   ];
   return (

@@ -18,9 +18,9 @@ test.describe('C. Presentations', () => {
     });
     await test.step('two more slides', async () => {
       await op.getByTestId('slide-add').click();
-      await retype(op, 'Title', 'Second point');
+      await retype(op, 'empty', 'Second point');
       await op.getByTestId('slide-add').click();
-      await retype(op, 'Title', 'Third point');
+      await retype(op, 'empty', 'Third point');
       await expect(thumbs(op)).toHaveCount(3);
     });
     await test.step('a plain colour background on the third slide', async () => {

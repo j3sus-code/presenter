@@ -1,7 +1,7 @@
 import { ChevronDown, Send } from 'lucide-react';
 import { useDeferredValue, useMemo, useState } from 'react';
 import type { Playlist } from '@shared/live';
-import { songSlides } from '@shared/generate';
+import { songSlides, stableSongSlides } from '@shared/generate';
 import type { Background, LyricOptions, Song } from '@shared/model';
 import { ShrinkWatch } from '@/components/shrink';
 import { LazySlide } from '@/components/slides';
@@ -11,6 +11,7 @@ import { Field, NumberInput, Select } from '@/components/ui/input';
 import { Segmented, Switch } from '@/components/ui/toggle';
 import { act, api } from '@/lib/api';
 import { cn } from '@/lib/cn';
+import { once } from '@/lib/once';
 import { plural } from '@/lib/format';
 import { findTheme, themeFor, updateSettings, useData } from '@/stores/data';
 import { loadRun, openPresentation } from '@/stores/workspace';
@@ -39,7 +40,7 @@ export function LyricOptionsEditor({ options: o, onChange, themeSize }: { option
 export function songPlaylist(song: Song, options: LyricOptions, pick: { arrangementId: string | null; sectionIds: string[] | null }): Playlist | null {
   const theme = themeFor('song', song.themeId);
   if (!theme) return null;
-  const slides = songSlides(song, theme, options, pick);
+  const slides = stableSongSlides(song, theme, options, pick);
   return { source: { type: 'song', id: song.id }, title: song.title, width: theme.width, height: theme.height, slides, warnings: [], groups: [{ id: song.id, title: song.title, kind: 'song', segment: null, notes: '', start: 0, count: Math.max(1, slides.length) }] };
 }
 
@@ -57,16 +58,16 @@ export function SongPreview({ song, width, arrangementId, onArrangement, onTheme
   const slides = useMemo(() => (theme ? songSlides(latest, theme, options, { arrangementId, sectionIds: key === null ? null : key.split(',').filter(Boolean) }) : []), [latest, theme, options, arrangementId, key]);
   const changed = Object.keys(custom).length > 0;
   const pick = { arrangementId, sectionIds };
-  const present = async (live: boolean) => {
+  const present = (live: boolean) => once('present', async () => {
     const saved = await save();
     if (!saved) return;
     await loadRun(async () => { const p = songPlaylist(await api.songs.get(saved.id), options, pick); if (!p?.slides.length) throw new Error('This song has no lyrics to show.'); return p; }, live);
-  };
-  const create = async () => {
+  });
+  const create = () => once('song-presentation', async () => {
     const saved = await save();
     const doc = saved && (await act(api.songs.createPresentation(saved.id, { ...pick, themeId: saved.themeId, options }), (d) => `Created the presentation "${d.name}".`));
     if (doc) await openPresentation(doc.id);
-  };
+  });
   return (
     <aside aria-label="Song slides" className="flex shrink-0 flex-col bg-panel" style={{ width }}>
       <div className="flex shrink-0 flex-col gap-2 border-b border-line p-3">

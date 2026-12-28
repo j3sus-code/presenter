@@ -12,6 +12,7 @@ import { Switch } from '@/components/ui/toggle';
 import { act, api, attempt } from '@/lib/api';
 import { cn } from '@/lib/cn';
 import { clock, entries, parseClock, parseDate, plural, timeOf, titles } from '@/lib/format';
+import { once } from '@/lib/once';
 import { exported } from '@/lib/importing';
 import { confirm, pickMedia, prompt } from '@/stores/dialogs';
 import { serviceDoc } from '@/stores/documents';
@@ -130,7 +131,7 @@ export function ServiceEditor({ service: s }: { service: Service }) {
   const copy = async (asTemplate: boolean) => {
     const name = await prompt({ title: asTemplate ? 'Save as template' : 'Duplicate service', label: 'Name', initial: asTemplate ? s.name : `${s.name} (copy)`, confirm: asTemplate ? 'Save template' : 'Duplicate' });
     if (!name || !(await serviceDoc.flush())) return;
-    const made = await act(api.services.duplicate(s.id, { asTemplate, name }), asTemplate ? `"${name}" is now in Templates.` : undefined);
+    const made = await once('service-copy', () => act(api.services.duplicate(s.id, { asTemplate, name }), asTemplate ? `"${name}" is now in Templates.` : undefined));
     if (made && !asTemplate) await go('services', made.id);
   };
   const remove = async () => {
