@@ -197,3 +197,16 @@ describe('PowerPoint', () => {
     await expect(a.call('presentations.import')).rejects.toThrow(/not a PowerPoint/);
   });
 });
+
+test('a PowerPoint file written by other software (python-pptx, default template)', async () => {
+  const a = openApp();
+  a.dialogs.open = [join(__dirname, 'files/python-pptx.pptx')];
+  const r = (await a.call('presentations.import'))!;
+  const p = a.core.presentations.get(r.ids[0]!);
+  expect(r.warnings).toEqual(['Not imported: 1 table.']);
+  expect([p.width, p.height]).toEqual([1440, 1080]);
+  const texts = p.slides.map((x) => x.elements.map((e) => (e.type === 'text' ? `${e.role}: ${e.text}` : e.type)));
+  expect(texts).toEqual([['title: Гэгээн ирээдүй', 'body: Sermon, part one'], ['title: Three points', 'body: Faith\nHope\nLove'], ['body: Styled', 'image']]);
+  expect(p.slides[1]!.notes).toBe('Pause here');
+  expect(p.slides[2]!.elements[0]).toMatchObject({ x: 144, y: 144, width: 864, style: { bold: true, fontSize: 80, color: '#FF0000' } });
+});

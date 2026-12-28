@@ -308,3 +308,7 @@ Same method as Round 1, with a new data folder and new content (38 songs to star
 - A real screen reader, a real clicker, Windows display scaling, macOS and Linux.
 - Video smoothness, sound and transitions.
 - The installer. Only the unpackaged build was run.
+
+## Architect's note after round 2
+
+UI-019 to UI-024 were fixed in `464aa44`. The judge has not re-examined them, so the score stays 90.

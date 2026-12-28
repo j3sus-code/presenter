@@ -1,5 +1,9 @@
 # E2E test report
 
+> **Final run, 28 December 2026, commit `464aa44`, packaged Windows app: 59 passed, 0 failed, 0 skipped, 0 retried (7.7 min, 2 workers).** All eight defects below are fixed and their tests now pass without markers. One test was added (X19). The rest of this report describes the first run, on `c9dcb0b`.
+>
+> To repeat it on a packaged app, set `CHANCEL_EXE` to the path of `Chancel.exe`.
+
 Independent operator simulation and E2E test, 2026-12-28.
 
 ## Result

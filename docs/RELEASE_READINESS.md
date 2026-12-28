@@ -1,0 +1,48 @@
+# Release readiness: 0.1.0
+
+**Decision (28 December 2026): ready for a supervised trial, not yet for an unattended Sunday service.** No critical, high or medium defect is open. What blocks a full release is that nobody has run it on a real projector yet.
+
+Tested build: commit `464aa44`, packaged for Windows x64. Later commits change only tests and documents.
+
+| Gate | Result |
+|---|---|
+| TypeScript, ESLint | Clean |
+| Unit tests | 130 passed |
+| Integration tests (real SQLite, FFmpeg, files) | 126 passed |
+| E2E, run against the packaged app | 59 passed, 0 failed, 0 skipped, 0 retried |
+| UI judge | 90/100, no critical or high finding. Two medium and four low findings were fixed afterwards and are **not** re-scored |
+| `npm audit`, runtime dependencies | 0 known vulnerabilities |
+
+## Acceptance criteria
+
+| ID | Status | Evidence |
+|---|---|---|
+| A1–A4 | Pass | E2E A, B, C, X |
+| A5 | Pass | E2E E1, E2; integration media tests |
+| A6–A9 | Pass | E2E D1–D6, R1–R5 |
+| **A10** | **Partly** | Display logic tested with simulated displays only; one physical display was available |
+| A11 | Pass | E2E F1 |
+| A12 | Pass | E2E H1, H2; rollback in integration tests |
+| A13 | Pass | E2E G1, G2 |
+| A14 | Pass | E2E I1, X10–X12 |
+| A15 | Pass | Table above |
+| A16 | Pass, narrowly | `UI_AUDIT_REPORT.md` |
+| **A17** | **Partly** | The packaged app passes the full suite. The installer was built from it but has not been run |
+
+## Do these before relying on it
+
+1. Connect a real projector. Check fullscreen on the right screen, then unplug and reconnect it while live.
+2. Install from the installer on the computer the church will use.
+3. Play your own videos through your own sound system. Tests confirm that video plays, not how it looks or sounds.
+4. Rehearse a complete service, at full length, with the clicker you will use.
+
+## Never tested
+
+A second physical display · a frozen (not crashed) audience window · sessions of several hours · native file dialogs and dragging files from Explorer · a screen reader · macOS and Linux · PowerPoint files saved by PowerPoint itself (one written by python-pptx is tested) · OSIS and Zefania files other than small hand-made samples.
+
+## Before distributing to others
+
+- The installer is unsigned: Windows will warn. Needs a code-signing certificate.
+- The bundled FFmpeg is GPL-3.0; meet its terms or use an LGPL build.
+- "Chancel" has had no trademark search.
+- Electron marks `node:sqlite` as experimental; re-run the integration tests with every Electron upgrade.
