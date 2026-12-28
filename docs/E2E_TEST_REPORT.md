@@ -1,6 +1,8 @@
 # E2E test report
 
-> **Final run, 28 December 2026, commit `464aa44`, packaged Windows app: 59 passed, 0 failed, 0 skipped, 0 retried (7.7 min, 2 workers).** All eight defects below are fixed and their tests now pass without markers. One test was added (X19). The rest of this report describes the first run, on `c9dcb0b`.
+> **Release run, 28 December 2026, commit `ef571a4`, packaged Windows app: 59 passed, 0 failed, 0 skipped, 0 retried (7.7 min, 2 workers).** All eight defects below are fixed and their tests now pass without markers. One test was added (X19). The rest of this report describes the first run, on `3d88b16`.
+>
+> A later run on `ca4e269`, after OpenLP import and vertical Mongolian text were added: 58 of 59 passed; X12 failed once, then passed 10 of 10 repeats.
 >
 > To repeat it on a packaged app, set `CHANCEL_EXE` to the path of `Chancel.exe`.
 
@@ -18,7 +20,7 @@ Independent operator simulation and E2E test, 2026-12-28.
 
 Playwright prints "58 passed" because an expected failure counts as expected. **The true figure is 50 passed, 8 failing.** When a defect is fixed its test reports "Expected to fail, but passed": remove the `test.fail()` line then.
 
-**The build tested is not the current source.** `out/` was built at 13:27:22 and matches commit `c9dcb0b`. While testing went on, the source moved to `b3c6842` (UI audit fixes, 29 files under `src`), and `out/` was not rebuilt. Nothing here is evidence about `b3c6842`. Rebuild and run the suite again before using it for release; some selectors and texts may need to follow the new interface.
+**The build tested is not the current source.** `out/` was built at 13:27:22 and matches commit `3d88b16`. While testing went on, the source moved to `db5855d` (UI audit fixes, 29 files under `src`), and `out/` was not rebuilt. Nothing here is evidence about `db5855d`. Rebuild and run the suite again before using it for release; some selectors and texts may need to follow the new interface.
 
 ## Environment
 
@@ -140,7 +142,7 @@ Each test starts the real app with its own data folder in the temp directory (`C
 
 ## Defects
 
-Line numbers are for `c9dcb0b`. Causes are from reading the code; no fix was tried. The lines at fault are unchanged in `b3c6842`, except as noted under BUG-008.
+Line numbers are for `3d88b16`. Causes are from reading the code; no fix was tried. The lines at fault are unchanged in `db5855d`, except as noted under BUG-008.
 
 ### BUG-002 "Present now" on edited words asks "Save changes?" instead of going live
 - **Severity:** High. **Priority:** P1
@@ -191,7 +193,7 @@ Line numbers are for `c9dcb0b`. Causes are from reading the code; no fix was tri
 - **Severity:** Low. **Priority:** P3
 - **Steps:** New service from the supplied template, no announcements, Start service.
 - **Expected:** Nothing alarming. **Actual:** "Some items could not be loaded" and "1 item could not be loaded", every week a church has none. It teaches operators to ignore a warning that matters.
-- **Probable cause:** `main/modules/playlists.ts:167` puts it among the load warnings; heading in `WorkspacePage.tsx:120`, toast in `stores/workspace.ts:97`. In `b3c6842` that toast text is gone from `workspace.ts`; the heading remains.
+- **Probable cause:** `main/modules/playlists.ts:167` puts it among the load warnings; heading in `WorkspacePage.tsx:120`, toast in `stores/workspace.ts:97`. In `db5855d` that toast text is gone from `workspace.ts`; the heading remains.
 
 ## Reliability of the suite
 
@@ -202,7 +204,7 @@ Line numbers are for `c9dcb0b`. Causes are from reading the code; no fix was tri
 ## NOT TESTED
 
 - **A second physical display:** automatic full screen on a projector, unplugging and reconnecting, resolution or scaling changes, output never covering the controls (criterion A10). Only unit tests cover the rules
-- Anything in `b3c6842`; the packaged and installed app (criterion A17); macOS and Linux
+- Anything in `db5855d`; the packaged and installed app (criterion A17); macOS and Linux
 - A real power cut or a hung (rather than killed) audience renderer; full disk; damaged library at startup; upgrade from an older library
 - Sound actually heard, picture quality, dropped frames, and how smooth transitions look. Only playback state was checked
 - Formats that need conversion (MOV, MKV, AVI, HEVC, WMV, BMP, TIFF, WMA), large or long files, dropping files onto the window, collections, media missing from disk

@@ -2,16 +2,18 @@
 
 **Decision (28 December 2026): ready for a supervised trial, not yet for an unattended Sunday service.** No critical, high or medium defect is open. What blocks a full release is that nobody has run it on a real projector yet.
 
-Tested build: commit `464aa44`, packaged for Windows x64. Later commits change only tests and documents.
+Tested build: commit `ca4e269`, packaged for Windows x64. Later commits change only documents.
 
 | Gate | Result |
 |---|---|
 | TypeScript, ESLint | Clean |
 | Unit tests | 130 passed |
-| Integration tests (real SQLite, FFmpeg, files) | 126 passed |
-| E2E, run against the packaged app | 59 passed, 0 failed, 0 skipped, 0 retried |
+| Integration tests (real SQLite, FFmpeg, files) | 129 passed |
+| E2E, run against the packaged app | 58 of 59 passed. X12 failed once and then passed 10 of 10 repeats; see below |
 | UI judge | 90/100, no critical or high finding. Two medium and four low findings were fixed afterwards and are **not** re-scored |
 | `npm audit`, runtime dependencies | 0 known vulnerabilities |
+
+**X12 (jump to another service item, then use the clicker):** the native drop-down closed without taking the choice, before the part of the test that uses the clicker. The likely cause is the second test app taking window focus; this is not proven. The previous full run, before OpenLP import and vertical Mongolian were added, passed 59 of 59.
 
 ## Acceptance criteria
 
@@ -38,7 +40,7 @@ Tested build: commit `464aa44`, packaged for Windows x64. Later commits change o
 
 ## Never tested
 
-A second physical display · a frozen (not crashed) audience window · sessions of several hours · native file dialogs and dragging files from Explorer · a screen reader · macOS and Linux · PowerPoint files saved by PowerPoint itself (one written by python-pptx is tested) · OSIS and Zefania files other than small hand-made samples.
+A second physical display · a frozen (not crashed) audience window · sessions of several hours · editing traditional Mongolian text on the canvas (it displays vertically, but is typed horizontally) · native file dialogs and dragging files from Explorer · a screen reader · macOS and Linux · PowerPoint files saved by PowerPoint itself (one written by python-pptx is tested) · OSIS and Zefania files other than small hand-made samples.
 
 ## Before distributing to others
 

@@ -5,7 +5,7 @@ Independent review by Agent 03 (UI Judge). The reviewer did not build the app an
 ## Round 1
 
 - **Date:** 2026-12-28
-- **Build:** commit `c9dcb0b`, using the existing `out/` folder (built 13:27, not rebuilt by the reviewer). `HEAD` was `b32cef2` when the report was written; that commit adds guides, a README and a guide script only, and no file under `src/` changed.
+- **Build:** commit `3d88b16`, using the existing `out/` folder (built 13:27, not rebuilt by the reviewer). `HEAD` was `8112430` when the report was written; that commit adds guides, a README and a guide script only, and no file under `src/` changed.
 - **Verdict: NOT PASSED, 76/100.** Four high findings are open. Pass needs 90 or more and no open critical or high finding.
 
 ### Method
@@ -202,7 +202,7 @@ The built app was driven with Playwright `_electron` against a fresh data folder
 ## Round 2
 
 - **Date:** 2026-12-28
-- **Build:** commit `3b317ff`, the existing `out/` folder (built 16:43, not rebuilt by the reviewer, unchanged during the audit). `HEAD` moved on while this was written; the only later change under `src/` is one line in `BiblePage.tsx` about focus on first start. That line was not tested.
+- **Build:** commit `dda3ba2`, the existing `out/` folder (built 16:43, not rebuilt by the reviewer, unchanged during the audit). `HEAD` moved on while this was written; the only later change under `src/` is one line in `BiblePage.tsx` about focus on first start. That line was not tested.
 - **Verdict: PASSED, narrowly, 90/100.** No critical or high finding is open. Two new medium findings are open and should be fixed before release, because the congregation can see both. The score covers one display only: a second display has still not been tested.
 
 ### Method
@@ -311,4 +311,4 @@ Same method as Round 1, with a new data folder and new content (38 songs to star
 
 ## Architect's note after round 2
 
-UI-019 to UI-024 were fixed in `464aa44`. The judge has not re-examined them, so the score stays 90.
+UI-019 to UI-024 were fixed in `ef571a4`. The judge has not re-examined them, so the score stays 90.
