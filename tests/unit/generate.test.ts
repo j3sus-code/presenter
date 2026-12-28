@@ -108,3 +108,15 @@ describe('titles and text never overlap, in any built-in theme', () => {
     expect(overlaps(applyThemeToSlide(titleSlide(BUILT_IN_THEMES[0]!, 'Hope', 'Part one'), t))).toBe(false);
   });
 });
+
+describe('song headings in Cyrillic', () => {
+  it('recognises Mongolian and Russian headings and keeps the author\'s wording', () => {
+    const got = parseLyrics('1-р бадаг\nӨглөө бүр\n\nДахилт:\nМагтъя\n\n[2 куплет]\nТекст\n\nПрипев\nСлава');
+    expect(got.map((s) => [s.kind, s.label, s.text])).toEqual([
+      ['verse', '1-р бадаг', 'Өглөө бүр'], ['chorus', 'Дахилт', 'Магтъя'], ['verse', '2 куплет', 'Текст'], ['chorus', 'Припев', 'Слава'],
+    ]);
+  });
+  it('does not mistake lyrics for headings', () => {
+    expect(parseLyrics('Bridge over water\nVerse of my heart\nмост любви').map((s) => s.text)).toEqual(['Bridge over water\nVerse of my heart\nмост любви']);
+  });
+});

@@ -182,25 +182,40 @@ export function applyThemeToSlide(slide: Slide, theme: Theme): Slide {
   }, theme);
 }
 
-const SECTION_RE = /^\s*\[?\s*(verse|v|pre[- ]?chorus|chorus|refrain|bridge|outro|ending|tag|intro|interlude|vamp)\s*(\d*)\s*\]?\s*:?\s*$/i;
-/** Parses pasted lyrics with headings such as "Verse 1", "[Chorus]" or "Bridge:". Without headings, blank lines separate verses. */
+type SectionKind = SongSection['kind'];
+/** Headings in English, Russian and Mongolian. The whole line must be a heading, so a lyric that merely contains the word is safe. */
+const SECTION_WORDS: [RegExp, SectionKind, string | null][] = [
+  [/^(verse|v)$/, 'verse', 'Verse'], [/^(куплет|бадаг)$/, 'verse', null],
+  [/^pre[- ]?chorus$/, 'pre-chorus', 'Pre-Chorus'], [/^(предприпев|пред-припев)$/, 'pre-chorus', null],
+  [/^(chorus|refrain)$/, 'chorus', 'Chorus'], [/^(припев|дахилт|дахилга)$/, 'chorus', null],
+  [/^bridge$/, 'bridge', 'Bridge'], [/^(бридж|мост|гүүр)$/, 'bridge', null],
+  [/^(outro|ending)$/, 'outro', 'Outro'], [/^(концовка|төгсгөл)$/, 'outro', null],
+  [/^(tag|intro|interlude|vamp)$/, 'custom', null], [/^(вступление|проигрыш|оршил)$/, 'custom', null],
+];
+function parseHeading(line: string): Pick<SongSection, 'kind' | 'label'> | null {
+  const text = line.trim().replace(/^\[\s*(.*?)\s*\]\s*:?$/, '$1').replace(/\s*:$/, '').normalize('NFC');
+  // "Verse 2", "V2", "2 куплет", "1-р бадаг"
+  const m = /^(?:(\d{1,2})(?:-?(?:р|й|ый|ой))?\s+)?([\p{L}]+(?:[- ][\p{L}]+)?)\s*(\d{1,2})?$/u.exec(text);
+  if (!m || (m[1] && m[3])) return null;
+  const hit = SECTION_WORDS.find(([re]) => re.test(m[2]!.toLowerCase()));
+  if (!hit) return null;
+  const number = m[1] ?? m[3];
+  return { kind: hit[1], label: hit[2] ? `${hit[2]}${number ? ` ${number}` : ''}` : text[0]!.toUpperCase() + text.slice(1) };
+}
+
+/** Parses pasted lyrics with headings such as "Verse 1", "[Chorus]", "Bridge:" or "1-р бадаг". Without headings, blank lines separate verses. */
 export function parseLyrics(text: string): SongSection[] {
   const lines = text.replace(/\r\n?/g, '\n').split('\n');
-  const out: SongSection[] = [];
-  if (!lines.some((l) => SECTION_RE.test(l))) {
-    return text.replace(/\r\n?/g, '\n').split(/\n\s*\n/).map((s) => s.trim()).filter(Boolean)
+  if (!lines.some(parseHeading)) {
+    return lines.join('\n').split(/\n\s*\n/).map((s) => s.trim()).filter(Boolean)
       .map((s, i) => ({ id: uid(), kind: 'verse', label: `Verse ${i + 1}`, text: s }));
   }
+  const out: SongSection[] = [];
   let current: SongSection | null = null;
   for (const line of lines) {
-    const m = SECTION_RE.exec(line);
-    if (m) {
-      const word = m[1]!.toLowerCase().replace(' ', '-').replace('prechorus', 'pre-chorus');
-      const kind = word === 'v' || word === 'verse' ? 'verse' : word === 'refrain' || word === 'chorus' ? 'chorus' : word === 'ending' || word === 'outro' ? 'outro' : word === 'bridge' || word === 'pre-chorus' ? word : 'custom';
-      const base = { verse: 'Verse', 'pre-chorus': 'Pre-Chorus', chorus: 'Chorus', bridge: 'Bridge', outro: 'Outro', custom: word[0]!.toUpperCase() + word.slice(1) }[kind];
-      current = { id: uid(), kind, label: m[2] ? `${base} ${m[2]}` : base, text: '' };
-      out.push(current);
-    } else if (current) current.text += `${line}\n`;
+    const heading = parseHeading(line);
+    if (heading) out.push((current = { id: uid(), ...heading, text: '' }));
+    else if (current) current.text += `${line}\n`;
     else if (line.trim()) out.push((current = { id: uid(), kind: 'verse', label: 'Verse 1', text: `${line}\n` }));
   }
   return out.map((s) => ({ ...s, text: s.text.trim() }));
