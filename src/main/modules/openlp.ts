@@ -36,19 +36,34 @@ export function withoutChords(line: string): string {
   return certain && foreign ? words.split(' ').filter((t) => !BARE.test(t)).join(' ') : words;
 }
 
+const MONGOLIAN = /[\p{Script=Cyrillic}\p{Script=Mongolian}]/u;
+/** Translated songs often start with the original's title, in its own language, typed as if it were lyrics. */
+function withoutForeignTitle(texts: string[]): string[] {
+  if (!texts.some((t) => MONGOLIAN.test(t))) return texts;
+  const lines = texts[0]!.split('\n');
+  const from = lines.findIndex((l) => MONGOLIAN.test(l));
+  return [from < 0 ? '' : lines.slice(from).join('\n'), ...texts.slice(1)];
+}
+
 function sectionsOf(source: string): { sections: SongSection[]; byName: Map<string, string> } {
   const byName = new Map<string, string>();
   const verses = childrenOf(child(parseXml(source), 'lyrics'), 'verse');
   const typeOf = (type: string | undefined) => (type ?? 'v').charAt(0).toLowerCase();
   const counts = new Map<string, Set<string>>();
   for (const v of verses) counts.set(typeOf(v.attrs.type), (counts.get(typeOf(v.attrs.type)) ?? new Set()).add(v.attrs.label ?? '1'));
-  const sections = verses.flatMap((v): SongSection[] => {
+  // A line left with punctuation only held nothing but chords.
+  const texts = withoutForeignTitle(verses.map((v) => textOf(v).split(/\r?\n/).map((l) => (l.trim() === '[---]' ? '' : withoutChords(l) || null))
+    .filter((l) => l === '' || (l !== null && /[\p{L}\p{N}]/u.test(l))).join('\n').trim()));
+  const numbers = new Map<string, number>();
+  const sections = verses.flatMap((v, i): SongSection[] => {
+    const text = texts[i];
+    if (!text) return [];
     const type = typeOf(v.attrs.type);
     const [kind, base] = KINDS[type] ?? KINDS.o!;
-    // A line left with punctuation only held nothing but chords.
-    const text = textOf(v).split(/\r?\n/).map((l) => (l.trim() === '[---]' ? '' : withoutChords(l) || null)).filter((l) => l === '' || (l !== null && /[\p{L}\p{N}]/u.test(l))).join('\n').trim();
-    if (!text) return [];
-    const section: SongSection = { id: uid(), kind, label: type === 'v' || counts.get(type)!.size > 1 ? `${base} ${v.attrs.label ?? '1'}`.slice(0, 80) : base, text };
+    // Counted afresh, so a song never starts at "Verse 2".
+    const n = (numbers.get(type) ?? 0) + 1;
+    numbers.set(type, n);
+    const section: SongSection = { id: uid(), kind, label: type === 'v' || counts.get(type)!.size > 1 ? `${base} ${n}` : base, text };
     byName.set(`${type}${v.attrs.label ?? '1'}`, section.id);
     return [section];
   });

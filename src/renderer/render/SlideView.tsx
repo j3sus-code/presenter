@@ -52,12 +52,15 @@ export function BackgroundLayer({ background: b, mode }: { background: Backgroun
 }
 
 const MIN_SHRINK = 0.35;
+/** Traditional Mongolian is written top to bottom, in columns from left to right. */
+const isVertical = (text: string): boolean => (text.match(/\p{Script=Mongolian}/gu)?.length ?? 0) > text.replace(/\s/g, '').length / 2;
 
 /** Renders text at its set size and shrinks it only when it would overflow its box. */
 export function TextContent({ el }: { el: TextElement }) {
   const { style: s } = el;
   const ref = useRef<HTMLDivElement>(null);
   const [shrink, setShrink] = useState(1);
+  const vertical = isVertical(el.text);
   const key = `${el.text}|${el.width}|${el.height}|${JSON.stringify(s)}`;
   useLayoutEffect(() => {
     const node = ref.current!;
@@ -85,17 +88,20 @@ export function TextContent({ el }: { el: TextElement }) {
     return () => { cancelled = true; };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- key covers every input that affects layout
   }, [key]);
+  const place = { left: 'flex-start', center: 'center', right: 'flex-end', justify: 'center', top: 'flex-start', middle: 'center', bottom: 'flex-end' } as const;
+  // In columns the two alignments swap roles: "left" places the columns, "top" starts each one.
+  const columns: CSSProperties = vertical ? { writingMode: 'vertical-lr', height: '100%', flexShrink: 0, textAlign: ({ top: 'start', middle: 'center', bottom: 'end' } as const)[s.vAlign] } : {};
   return (
-    <div style={{ ...fill, display: 'flex', flexDirection: 'column', justifyContent: { top: 'flex-start', middle: 'center', bottom: 'flex-end' }[s.vAlign] }}>
+    <div style={{ ...fill, display: 'flex', flexDirection: vertical ? 'row' : 'column', justifyContent: place[vertical ? s.align : s.vAlign] }}>
       <div
         ref={ref}
         data-shrink={shrink < 1 ? shrink.toFixed(2) : undefined}
         style={{
-          fontFamily: `"${s.fontFamily}", "Noto Sans", sans-serif`, fontSize: s.fontSize * shrink, fontWeight: s.bold ? 700 : 400, fontStyle: s.italic ? 'italic' : 'normal',
+          fontFamily: `"${s.fontFamily}", "Noto Sans", "Mongolian Baiti", "Noto Sans Mongolian", sans-serif`, fontSize: s.fontSize * shrink, fontWeight: s.bold ? 700 : 400, fontStyle: s.italic ? 'italic' : 'normal',
           textDecoration: s.underline ? 'underline' : 'none', textTransform: s.uppercase ? 'uppercase' : 'none', color: s.color, textAlign: s.align, lineHeight: s.lineHeight,
           letterSpacing: s.letterSpacing, whiteSpace: 'pre-wrap', overflowWrap: 'break-word',
           textShadow: s.shadow.enabled ? `${s.shadow.x}px ${s.shadow.y}px ${s.shadow.blur}px ${s.shadow.color}` : undefined,
-          WebkitTextStroke: s.outline.enabled ? `${s.outline.width * 2}px ${s.outline.color}` : undefined, paintOrder: 'stroke fill',
+          WebkitTextStroke: s.outline.enabled ? `${s.outline.width * 2}px ${s.outline.color}` : undefined, paintOrder: 'stroke fill', ...columns,
         }}
       >
         {el.text}

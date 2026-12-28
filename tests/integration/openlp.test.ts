@@ -18,6 +18,7 @@ function openLpFile(): string {
   const add = db.prepare('INSERT INTO songs VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)');
   add.run(1, 1, 'Өглөөний туршилт', 'Morning test', xml(['v', 1, 'Нэ[F#m]гдүгээр [С]мөр\n[G] - [D/F#]\nХоёр[Am7 D]дугаар мөр [Дахилт]'], ['c', 1, 'Дахил[E]тын мөр'], ['v', 2, 'Гурав']), 'v1 c1 v2 c1', '© Тест', null, '12');
   add.run(2, null, '', '', xml(['v', 1, 'Нэргүй дуу\nхоёр']), '', null, null, null);
+  add.run(5, null, 'Орчуулга', 'Test Song', xml(['v', 1, 'Test Song - 시험'], ['v', 2, 'Нэг\nHallelujah'], ['v', 3, 'Хоёр']), 'v1 v3 v2', null, null, null);
   add.run(3, null, 'Only chords', null, xml(['v', 1, '[G] [C]']), '', null, null, null);
   add.run(4, null, 'Broken', null, '<song><lyrics>', '', null, null, null);
   db.close();
@@ -38,7 +39,9 @@ test('chords and cues go, words and other notes stay', () => {
 test('an OpenLP database becomes songs with book, number, authors and sung order', () => {
   const { songs, skipped } = songsFromOpenLp(openLpFile());
   expect(skipped).toBe(2);
-  expect(songs.map((s) => s.title)).toEqual(['Өглөөний туршилт (12) · Morning test', 'Нэргүй дуу']);
+  expect(songs.map((s) => s.title)).toEqual(['Өглөөний туршилт (12) · Morning test', 'Нэргүй дуу', 'Орчуулга · Test Song']);
+  expect(songs[2]!.sections.map((x) => [x.label, x.text])).toEqual([['Verse 1', 'Нэг\nHallelujah'], ['Verse 2', 'Хоёр']]);
+  expect(songs[2]!.arrangements[0]!.sectionIds).toHaveLength(2);
   const s = songs[0]!;
   expect(s).toMatchObject({ category: 'Туршилтын дуу', copyright: '© Тест', author: 'А. Зохиогч, B. Writer' });
   expect(s.sections.map((x) => [x.kind, x.label, x.text])).toEqual([['verse', 'Verse 1', 'Нэгдүгээр мөр\nХоёрдугаар мөр'], ['chorus', 'Chorus', 'Дахилтын мөр'], ['verse', 'Verse 2', 'Гурав']]);
@@ -50,11 +53,11 @@ test('importing through the app: found by number and original title, never added
   const a = openApp();
   const before = a.core.songs.list().length;
   a.dialogs.open = [openLpFile()];
-  expect(await a.call('songs.import')).toMatchObject({ imported: 2, warnings: ['2 without usable lyrics, left out.'] });
+  expect(await a.call('songs.import')).toMatchObject({ imported: 3, warnings: ['2 without usable lyrics, left out.'] });
   expect(a.core.songs.list({ query: '12' }).map((s) => s.author)).toEqual(['А. Зохиогч, B. Writer']);
   expect(a.core.songs.list({ query: 'morning ӨГЛӨӨ' })).toHaveLength(1);
-  await expect(a.call('songs.import')).rejects.toThrow('2 already in the library');
-  expect(a.core.songs.list()).toHaveLength(before + 2);
+  await expect(a.call('songs.import')).rejects.toThrow('3 already in the library');
+  expect(a.core.songs.list()).toHaveLength(before + 3);
 
   const other = join(tempDir(), 'other.sqlite');
   const db = new DatabaseSync(other); db.exec('CREATE TABLE t (x)'); db.close();
