@@ -19,8 +19,8 @@ export function tempDir(): string {
   cleanups.push(() => rmSync(dir, { recursive: true, force: true, maxRetries: 5 }));
   return dir;
 }
-export function openCore(dataDir = tempDir(), o: { emit?: Emit; ffmpeg?: boolean; onLibraryReplaced?: () => void } = {}): AppCore {
-  const core = createCore({ dataDir, ffmpegPath: o.ffmpeg === false ? null : ffmpegPath, emit: o.emit, onLibraryReplaced: o.onLibraryReplaced });
+export function openCore(dataDir = tempDir(), o: { emit?: Emit; ffmpeg?: boolean; locale?: string; onLibraryReplaced?: () => void } = {}): AppCore {
+  const core = createCore({ dataDir, ffmpegPath: o.ffmpeg === false ? null : ffmpegPath, emit: o.emit, locale: o.locale, onLibraryReplaced: o.onLibraryReplaced });
   cleanups.push(() => core.shutdown());
   return core;
 }

@@ -56,7 +56,7 @@ describe('songs', () => {
 test('scripture playlists are stable and named', async () => {
   const { bible, playlists } = core();
   const { id } = await bible.importTranslation(smallBible());
-  const p = { translationId: id, book: 1, chapter: 1, verses: [1, 2] };
+  const p = { translationId: id, book: 1, chapter: 1, verses: [1, 2], to: null };
   const a = sound(playlists.bible(p, { themeId: null, options: { ...defaultSettings.bible, versesPerSlide: 1 } }));
   expect(a).toMatchObject({ title: 'Эхлэл 1:1–2 (TST)', source: { type: 'bible' } });
   expect(a.slides.map(text)).toEqual(['1 Эхэндээ Бурхан тэнгэр, газрыг бүтээжээ. | Эхлэл 1:1 (TST)', '2 Байгаль ёс тогтов. | Эхлэл 1:2 (TST)']);
@@ -108,7 +108,7 @@ describe('services', () => {
     const saved = c.services.save(service([
       { type: 'segment', ...itemBase('Welcome', 'welcome'), showTitle: true }, { type: 'segment', ...itemBase('Silence', 'opening-prayer'), showTitle: false },
       { type: 'song', ...itemBase('A'), songId: s.id, arrangementId: 'gone' }, { type: 'song', ...itemBase('Again'), songId: s.id, arrangementId: null }, { type: 'song', ...itemBase('Lost song'), songId: 'gone', arrangementId: null },
-      { type: 'bible', ...itemBase('Reading', 'scripture'), passage: { translationId, book: 1, chapter: 1, verses: [1] } }, { type: 'bible', ...itemBase('Lost reading'), passage: { translationId: 'gone', book: 1, chapter: 1, verses: [1] } },
+      { type: 'bible', ...itemBase('Reading', 'scripture'), passage: { translationId, book: 1, chapter: 1, verses: [1], to: null } }, { type: 'bible', ...itemBase('Lost reading'), passage: { translationId: 'gone', book: 1, chapter: 1, verses: [1], to: null } },
       { type: 'presentation', ...itemBase('Talk', 'sermon'), presentationId: p.id }, { type: 'presentation', ...itemBase('Lost talk'), presentationId: 'gone' }, { type: 'media', ...itemBase('Lost media'), mediaId: 'gone' },
       { type: 'announcement', ...itemBase('News', 'announcements'), announcementId: null }, { type: 'announcement', ...itemBase('Lost news'), announcementId: 'gone' },
     ]));

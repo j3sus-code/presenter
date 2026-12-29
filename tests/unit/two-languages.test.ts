@@ -1,6 +1,6 @@
 import { BUILT_IN_THEMES } from '../../src/main/modules/builtin-themes';
 import { parseReference } from '../../src/shared/bible-ref';
-import { applyThemeToSlide, bibleSlides, referenceOf, songSlides, splitInto } from '../../src/shared/generate';
+import { applyThemeToSlide, bibleSlides, parseLyrics, referenceOf, songSlides, splitInto } from '../../src/shared/generate';
 import { defaultSettings, type ResolvedPassage, type Slide, type Song } from '../../src/shared/model';
 import { setLanguage, t, tn } from '../../src/shared/i18n';
 
@@ -63,4 +63,9 @@ test('translation: parameters, plurals and English as the fallback', () => {
   expect([t('Verse {n}', { n: 2 }), t('No such text {x}', { x: 1 })]).toEqual(['2-р бадаг', 'No such text 1']);
   setLanguage('en');
   expect([tn(1, '{n} slide', '{n} slides'), tn(3, '{n} slide', '{n} slides')]).toEqual(['1 slide', '3 slides']);
+});
+
+test('new section labels are written in the current language', () => {
+  setLanguage('mn');
+  try { expect(parseLyrics('Verse 2\na\nChorus 1\nb\nChorus\nc').map((s) => [s.kind, s.label])).toEqual([['verse', '2-р бадаг'], ['chorus', 'Дахилт 1'], ['chorus', 'Дахилт']]); } finally { setLanguage('en'); }
 });

@@ -3,6 +3,7 @@ html, body, #root { margin: 0; width: 100%; height: 100%; background: #000; over
 .cover { position: absolute; inset: 0; background: #000; opacity: 0; transition: opacity 200ms linear; pointer-events: none; }
 .cover[data-on='true'] { opacity: 1; }
 .cover img { position: absolute; inset: 20%; width: 60%; height: 60%; object-fit: contain; }
+.overlays { position: absolute; inset: 0; pointer-events: none; }
 .elements { position: absolute; inset: 0; transition: opacity 200ms linear; }
 .elements[data-hidden='true'] { opacity: 0; }
 

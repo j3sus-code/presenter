@@ -11,6 +11,7 @@ import { decodeText, fold, groupBy, nowIso, searchTerms } from '../core/text';
 import type { Ffmpeg, Probe } from './ffmpeg';
 import { checkSvg, FORMATS, identify, IMAGE_FAMILIES, jpegOrientation, webpSize, type Family, type Format } from './media-identify';
 import type { SettingsStore } from './settings';
+import { t } from '../../shared/i18n';
 
 type Stage = EventPayloads['media.importProgress']['stage'];
 interface Row {
@@ -79,7 +80,7 @@ export class Media {
   update(id: string, input: MediaPatch): MediaAsset {
     const patch = mediaPatchSchema.parse(input);
     const r = this.row(id);
-    if (!r) throw new UserError('That media file no longer exists.');
+    if (!r) throw new UserError(t('That media file no longer exists.'));
     this.db.tx(() => {
       const name = patch.name ?? r.name;
       this.db.run('UPDATE media_assets SET name = ?, category = ?, favorite = ?, search = ? WHERE id = ?', name, patch.category ?? r.category, Number(patch.favorite ?? !!r.favorite), fold(`${name} ${r.original_name}`), id);
@@ -103,13 +104,13 @@ export class Media {
     const names = (sql: string, kind: string) => this.db.all<{ name: string }>(sql, id).map((r) => `${r.name} (${kind})`);
     const s = this.settings.get();
     return [
-      ...names('SELECT DISTINCT p.name FROM presentations p JOIN slides s ON s.presentation_id = p.id LEFT JOIN slide_elements e ON e.presentation_id = s.presentation_id AND e.slide_id = s.id WHERE ?1 IN (e.media_id, json_extract(s.background, \'$.mediaId\')) ORDER BY p.name', 'presentation'),
-      ...names("SELECT name FROM themes WHERE json_extract(data, '$.background.mediaId') = ? ORDER BY name", 'theme'),
-      ...names('SELECT title AS name FROM announcements WHERE image_media_id = ? ORDER BY title', 'announcement'),
-      ...names("SELECT DISTINCT v.name FROM services v JOIN service_items i ON i.service_id = v.id WHERE i.type = 'media' AND i.ref_id = ? ORDER BY v.name", 'service'),
-      ...(s.logoMediaId === id ? ['Church logo (settings)'] : []),
-      ...(s.defaultBackgroundMediaId === id ? ['Default background (settings)'] : []),
-      ...(s.lyrics.background && 'mediaId' in s.lyrics.background && s.lyrics.background.mediaId === id ? ['Lyrics background (settings)'] : []),
+      ...names('SELECT DISTINCT p.name FROM presentations p JOIN slides s ON s.presentation_id = p.id LEFT JOIN slide_elements e ON e.presentation_id = s.presentation_id AND e.slide_id = s.id WHERE ?1 IN (e.media_id, json_extract(s.background, \'$.mediaId\')) ORDER BY p.name', t('presentation')),
+      ...names("SELECT name FROM themes WHERE json_extract(data, '$.background.mediaId') = ? ORDER BY name", t('theme')),
+      ...names('SELECT title AS name FROM announcements WHERE image_media_id = ? ORDER BY title', t('announcement')),
+      ...names("SELECT DISTINCT v.name FROM services v JOIN service_items i ON i.service_id = v.id WHERE (i.type = 'media' AND i.ref_id = ?1) OR EXISTS (SELECT 1 FROM json_each(i.data, '$.music.mediaIds') m WHERE m.value = ?1) ORDER BY v.name", t('service')),
+      ...(s.logoMediaId === id ? [t('Church logo (settings)')] : []),
+      ...(s.defaultBackgroundMediaId === id ? [t('Default background (settings)')] : []),
+      ...(s.lyrics.background && 'mediaId' in s.lyrics.background && s.lyrics.background.mediaId === id ? [t('Lyrics background (settings)')] : []),
     ];
   }
 
@@ -118,7 +119,7 @@ export class Media {
   }
   saveCollection(input: { id: string | null; name: string }): MediaCollection {
     const id = input.id ?? uid();
-    if (this.collections().some((c) => c.id !== id && fold(c.name) === fold(input.name))) throw new UserError('There is already a collection with that name.');
+    if (this.collections().some((c) => c.id !== id && fold(c.name) === fold(input.name))) throw new UserError(t('There is already a collection with that name.'));
     this.db.run('INSERT INTO media_collections (id, name) VALUES (?, ?) ON CONFLICT (id) DO UPDATE SET name = excluded.name', id, input.name);
     return this.collections().find((c) => c.id === id)!;
   }
@@ -145,8 +146,8 @@ export class Media {
   private async importOne(source: string, originalName: string, category: MediaAsset['category'], stage: (s: Stage) => void): Promise<MediaAsset> {
     stage('checking');
     const info = await stat(source);
-    if (!info.isFile()) throw new UserError('That is a folder, not a file. Drop the files inside it instead.');
-    if (!info.size) throw new UserError('The file is empty.');
+    if (!info.isFile()) throw new UserError(t('That is a folder, not a file. Drop the files inside it instead.'));
+    if (!info.size) throw new UserError(t('The file is empty.'));
     const head = await readHead(source, 256 * 1024);
     const family = identify(head);
     const sourceSha = await sha256(source);
@@ -174,7 +175,7 @@ export class Media {
       const size = (await stat(target)).size;
       const fileSha = plan.convert ? await sha256(target) : sourceSha;
       const id = known?.id ?? key;
-      const name = known?.name ?? (basename(originalName, extname(originalName)).trim().slice(0, 200) || 'Untitled');
+      const name = known?.name ?? (basename(originalName, extname(originalName)).trim().slice(0, 200) || t('Untitled'));
       this.db.tx(() => {
         // A known asset whose file went missing gets its file back under the same id.
         if (known) this.db.run('UPDATE media_assets SET file_name = ?, thumb_name = ?, mime = ?, size = ?, width = ?, height = ?, duration_sec = ?, converted = ?, file_sha = ? WHERE id = ?',
@@ -197,11 +198,11 @@ export class Media {
     if (IMAGE_FAMILIES.includes(family)) return this.planImage(source, family, head, size, input);
     const direct = family === 'mp4' ? FORMATS.mp4 : family === 'webm' ? FORMATS.webm : family === 'mp3' ? FORMATS.mp3 : family === 'wav' ? FORMATS.wav : family === 'ogg' ? FORMATS.ogg : family === 'flac' ? FORMATS.flac : family === 'aac' ? FORMATS.aac : null;
     if (!this.ffmpeg.available) {
-      if (!direct) throw new UserError('This file type needs the bundled converter, which is missing. Reinstall Chancel to repair it.');
+      if (!direct) throw new UserError(t('This file type needs the bundled converter, which is missing. Reinstall Chancel to repair it.'));
       return { type: direct.mime.startsWith('video') ? 'video' : 'audio', format: direct, convert: null, width: null, height: null, durationSec: null, thumbFilter: null };
     }
     const p = await this.ffmpeg.probe(source);
-    if (!p.video && !p.audio) throw new UserError('This file is damaged: no picture or sound could be read from it.');
+    if (!p.video && !p.audio) throw new UserError(t('This file is damaged: no picture or sound could be read from it.'));
     if (p.video) return this.planVideo(family, p, p.video, input);
     return this.planAudio(family, p, input, direct);
   }
@@ -209,7 +210,7 @@ export class Media {
   private async planImage(source: string, family: Family, head: Buffer, size: number, input: string[]): Promise<Plan> {
     const base = { type: 'image', convert: null, durationSec: null, thumbFilter: '' } as const;
     if (family === 'svg') {
-      if (size > MAX_SVG) throw new UserError('This SVG is too large. Save it as PNG instead.');
+      if (size > MAX_SVG) throw new UserError(t('This SVG is too large. Save it as PNG instead.'));
       return { ...base, format: FORMATS.svg, ...checkSvg(decodeText(await readFile(source))), thumbFilter: null };
     }
     if (family === 'bmp' || family === 'tiff') return { ...base, format: FORMATS.png, convert: [...input, '-frames:v', '1'], width: null, height: null };
@@ -254,7 +255,7 @@ export class Media {
     if (code === 0 && existsSync(out)) return thumb;
     // FFmpeg cannot read animated WebP; everything else that will not decode is broken.
     if (family === 'webp' && plan.width) return null;
-    throw new UserError('This file is damaged and cannot be shown.');
+    throw new UserError(t('This file is damaged and cannot be shown.'));
   }
 
   private row(id: string): Row | undefined { return this.db.get<Row>('SELECT * FROM media_assets WHERE id = ?', id); }

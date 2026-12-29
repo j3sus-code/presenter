@@ -93,7 +93,7 @@ describe('damaged backups are recognised and never replace anything', () => {
     ['a missing picture', (e) => { delete e[Object.keys(e).find((n) => n.startsWith('media/'))!]; }, /1 media file is missing/],
     ['a corrupt database', (e) => { const d = e['chancel.db']!; d.fill(0xff, 4096, Math.min(d.length, 40_000)); }, /library is damaged/],
     ['not a database', (e) => { e['chancel.db'] = Buffer.from('nope'); }, /library is damaged/],
-    ['orphaned rows', (e, w) => editDb(e, w, "INSERT INTO song_sections VALUES ('ghost', 'x', 0, 'verse', 'x', 'x')"), /library is damaged/],
+    ['orphaned rows', (e, w) => editDb(e, w, "INSERT INTO song_sections VALUES ('ghost', 'x', 0, 'verse', 'x', 'x', '')"), /library is damaged/],
     ['a newer version', (e, w) => editDb(e, w, 'PRAGMA user_version = 999'), /newer version/],
     ['no manifest', (e) => { delete e['manifest.json']; }, /incomplete/],
     ['a manifest with a path in it', (e) => { e['manifest.json'] = Buffer.from(e['manifest.json']!.toString().replace(/"name":"[^"]+"/, '"name":"../../evil.exe"')); }, /not a Chancel backup/],

@@ -51,8 +51,8 @@ describe('lyrics', () => {
 });
 
 describe('scripture', () => {
-  const passage = (content: [number, string][]): ResolvedPassage => ({ translationId: 't', book: 43, chapter: 3, verses: content.map(([v]) => v), bookName: 'John', translationCode: 'WEB', copyright: '', reference: '', content: content.map(([verse, text]) => ({ verse, text })) });
-  const o = { versesPerSlide: 2, maxChars: 100, showVerseNumbers: true, showReference: true };
+  const passage = (content: [number, string][]): ResolvedPassage => ({ translationId: 't', book: 43, chapter: 3, verses: content.map(([v]) => v), bookName: 'John', translationCode: 'WEB', copyright: '', reference: '', content: content.map(([verse, text]) => ({ chapter: 3, verse, text })), to: null, second: null });
+  const o = { versesPerSlide: 2, maxChars: 100, showVerseNumbers: true, showReference: true, secondTranslationId: null };
 
   test('references collapse runs and keep gaps', () => {
     expect(formatReference('John', 3, [18, 16, 17, 20])).toBe('John 3:16–18, 20');

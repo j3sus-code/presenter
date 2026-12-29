@@ -10,6 +10,7 @@ import { toUserMessage, UserError } from '../core/errors';
 import type { DataPaths } from '../core/paths';
 import { nowIso, parseJson } from '../core/text';
 import { writeZip, ZipReader, type ZipInput } from '../core/zip';
+import { t, tn } from '../../shared/i18n';
 
 const EXT = '.chancel-backup';
 /** Generated names only; doubles as the check that a listed file is safe to write. */
@@ -54,7 +55,7 @@ export class Backups {
 
   pathOf(id: string): string {
     const r = this.row(id);
-    if (!r || !existsSync(join(this.paths.backups, r.file_name))) throw new UserError('That backup file no longer exists.');
+    if (!r || !existsSync(join(this.paths.backups, r.file_name))) throw new UserError(t('That backup file no longer exists.'));
     return join(this.paths.backups, r.file_name);
   }
 
@@ -90,7 +91,7 @@ export class Backups {
       const added: string[] = [];
       try {
         const { check, manifest } = await this.unpackDatabase(file, work);
-        if (!check.valid || !manifest) throw new UserError(`This backup cannot be restored. ${check.problems.join(' ')}`);
+        if (!check.valid || !manifest) throw new UserError(t('This backup cannot be restored. {reason}', { reason: check.problems.join(' ') }));
         const staged = new Database(join(work, 'chancel.db'));
         staged.open();
         staged.close();
@@ -132,7 +133,7 @@ export class Backups {
         await rename(old, this.db.file);
       }
       this.db.open();
-      throw new UserError(`The backup could not be restored, so nothing was changed. ${toUserMessage(e)}`);
+      throw new UserError(t('The backup could not be restored, so nothing was changed. {reason}', { reason: toUserMessage(e) }));
     }
     await rm(old, { force: true }).catch(() => undefined);
   }
@@ -178,14 +179,14 @@ export class Backups {
       check.createdAt = manifest.createdAt;
       check.includesMedia = manifest.includesMedia;
       const lost = manifest.files.filter((f) => zip.size(`${f.dir}/${f.name}`) !== f.size).length;
-      if (lost) check.problems.push(`${lost} media ${lost === 1 ? 'file is' : 'files are'} missing or incomplete.`);
+      if (lost) check.problems.push(tn(lost, '{n} media file is missing or incomplete.', '{n} media files are missing or incomplete.'));
       const dbFile = join(work, 'chancel.db');
       await zip.extract('chancel.db', dbFile);
       check.problems.push(...this.inspect(dbFile, check.counts));
       check.valid = !check.problems.length;
       return { check, manifest };
     } catch (e) {
-      check.problems.push(e instanceof z.ZodError ? 'It is not a Chancel backup.' : toUserMessage(e));
+      check.problems.push(e instanceof z.ZodError ? t('It is not a Chancel backup.') : toUserMessage(e));
       return { check, manifest: null };
     } finally { zip.close(); }
   }
@@ -195,17 +196,17 @@ export class Backups {
     try {
       db = new DatabaseSync(file, { readOnly: true });
       const version = Number(db.prepare('PRAGMA user_version').get()?.user_version);
-      if (version > SCHEMA_VERSION) return ['It was made by a newer version of Chancel. Install the latest version to use it.'];
-      if (version < 1) return ['Its library is not a Chancel library.'];
-      if (Object.values(db.prepare('PRAGMA integrity_check').get() ?? {})[0] !== 'ok' || db.prepare('PRAGMA foreign_key_check').get()) return ['Its library is damaged.'];
+      if (version > SCHEMA_VERSION) return [t('It was made by a newer version of Chancel. Install the latest version to use it.')];
+      if (version < 1) return [t('Its library is not a Chancel library.')];
+      if (Object.values(db.prepare('PRAGMA integrity_check').get() ?? {})[0] !== 'ok' || db.prepare('PRAGMA foreign_key_check').get()) return [t('Its library is damaged.')];
       for (const [label, table] of Object.entries(COUNTED)) counts[label] = Number(db.prepare(`SELECT count(*) AS n FROM ${table}`).get()?.n);
       return [];
-    } catch { return ['Its library is damaged.']; } finally { db?.close(); }
+    } catch { return [t('Its library is damaged.')]; } finally { db?.close(); }
   }
 
   private async manifestOf(file: string): Promise<Manifest> {
     const zip = await ZipReader.open(file);
-    try { return manifestSchema.parse(parseJson((await zip.read('manifest.json', 64 * 1024 * 1024)).toString('utf8'), 'This backup')); } finally { zip.close(); }
+    try { return manifestSchema.parse(parseJson((await zip.read('manifest.json', 64 * 1024 * 1024)).toString('utf8'), t('This backup'))); } finally { zip.close(); }
   }
 
   private async workDir(): Promise<string> {
@@ -221,7 +222,7 @@ export class Backups {
   }
 
   private async exclusive<T>(work: () => Promise<T>): Promise<T> {
-    if (this.busy) throw new UserError('Another backup or restore is still running. Wait for it to finish.');
+    if (this.busy) throw new UserError(t('Another backup or restore is still running. Wait for it to finish.'));
     this.busy = true;
     try { return await work(); } finally { this.busy = false; }
   }

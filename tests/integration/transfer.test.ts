@@ -50,7 +50,7 @@ describe('.chancel files', () => {
     const s = a.core.songs.save(song({ arrangements: [{ id: 'arr', name: 'Full', sectionIds: ['c', 'v1'] }] }));
     const p = a.core.presentations.save(deck({ slides: [slide('1')] }));
     a.core.announcements.save(announcement({ title: 'News', imageMediaId: picture.id }));
-    const passage = (translationId: string) => ({ translationId, book: 1, chapter: 1, verses: [1] });
+    const passage = (translationId: string) => ({ translationId, book: 1, chapter: 1, verses: [1], to: null });
     const original = a.core.services.save(service([
       { type: 'song', ...itemBase('Song'), songId: s.id, arrangementId: 'arr' }, { type: 'presentation', ...itemBase('Talk'), presentationId: p.id }, { type: 'media', ...itemBase('Picture'), mediaId: picture.id },
       { type: 'bible', ...itemBase('Reading'), passage: passage(bibleA.id) }, { type: 'announcement', ...itemBase('News'), announcementId: null }, { type: 'song', ...itemBase('Gone'), songId: 'gone', arrangementId: null },

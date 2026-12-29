@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { t } from '../../shared/i18n';
 import { UserError } from './errors';
 
 /** Case-, accent- and punctuation-insensitive form used for searching. SQLite's own LIKE only folds ASCII. */
@@ -25,7 +26,7 @@ export function decodeText(buf: Uint8Array): string {
 }
 
 export function parseJson(text: string, what: string): unknown {
-  try { return JSON.parse(text.replace(/^\uFEFF/, '')); } catch { throw new UserError(`${what} is damaged or is not the right kind of file.`); }
+  try { return JSON.parse(text.replace(/^\uFEFF/, '')); } catch { throw new UserError(t('{file} is damaged or is not the right kind of file.', { file: what })); }
 }
 
 /** Lets timers, input and IPC run between batches of synchronous work. */

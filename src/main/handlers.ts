@@ -3,6 +3,7 @@ import { mkdir, open, readFile, rm } from 'node:fs/promises';
 import { basename, extname, join } from 'node:path';
 import type { Channel } from '../shared/channels';
 import { contract, type Args, type EventPayloads, type ImportSummary, type Result } from '../shared/contract';
+import { t, tn } from '../shared/i18n';
 import { uid } from '../shared/model';
 import type { AppCore } from './app-core';
 import { toUserMessage, UserError } from './core/errors';
@@ -10,9 +11,11 @@ import { decodeText } from './core/text';
 import { mediaIdsIn, type ArchiveType } from './modules/archive';
 import { parseBible } from './modules/bible-formats';
 import type { DisplayManager } from './modules/display';
+import { isShowing } from './modules/live';
 import { importPptx } from './modules/pptx';
 import { isSqlite, songsFromOpenLp } from './modules/openlp';
 import { songFromOpenLyrics, songFromText } from './modules/song-formats';
+
 
 export interface FileFilter { name: string; extensions: string[] }
 export interface Shell {
@@ -30,11 +33,11 @@ export interface Shell {
 export type Handlers = { [C in Channel]: (...args: Args<C>) => Result<C> | Promise<Result<C>> };
 type Area = EventPayloads['data.changed']['areas'][number];
 
-const CHANCEL: FileFilter = { name: 'Chancel file', extensions: ['chancel'] };
-const BACKUP: FileFilter = { name: 'Chancel backup', extensions: ['chancel-backup'] };
-const MEDIA_FILTERS: FileFilter[] = [
-  { name: 'Pictures, video and sound', extensions: ['png', 'jpg', 'jpeg', 'webp', 'gif', 'svg', 'bmp', 'tif', 'tiff', 'mp4', 'm4v', 'webm', 'mov', 'mkv', 'avi', 'wmv', 'mpg', 'mpeg', 'mp3', 'wav', 'm4a', 'aac', 'ogg', 'oga', 'flac', 'wma', 'aif', 'aiff'] },
-  { name: 'All files', extensions: ['*'] },
+const chancelFile = (): FileFilter => ({ name: t('Chancel file'), extensions: ['chancel'] });
+const backupFile = (): FileFilter => ({ name: t('Chancel backup'), extensions: ['chancel-backup'] });
+const mediaFilters = (): FileFilter[] => [
+  { name: t('Pictures, video and sound'), extensions: ['png', 'jpg', 'jpeg', 'webp', 'gif', 'svg', 'bmp', 'tif', 'tiff', 'mp4', 'm4v', 'webm', 'mov', 'mkv', 'avi', 'wmv', 'mpg', 'mpeg', 'mp3', 'wav', 'm4a', 'aac', 'ogg', 'oga', 'flac', 'wma', 'aif', 'aiff'] },
+  { name: t('All files'), extensions: ['*'] },
 ];
 
 /** Areas whose lists a window must fetch again after each successful call. */
@@ -59,9 +62,9 @@ async function headOf(path: string, bytes: number): Promise<Uint8Array> {
 const fileSafe = (name: string): string => name.replace(/[<>:"/\\|?*]+/g, ' ').replace(/\p{Cc}/gu, '').replace(/\s+/g, ' ').trim().replace(/\.+$/, '').slice(0, 100) || 'Chancel';
 
 export function createHandlers(core: AppCore, displays: DisplayManager, shell: Shell): Handlers {
-  const { songs, bible, presentations, themes, media, announcements, services, settings, live, playlists, archive, backups, recents } = core;
+  const { songs, bible, presentations, themes, media, announcements, services, settings, live, music, playlists, archive, backups, recents } = core;
 
-  const exportTo = async (title: string, name: string, write: (path: string) => Promise<void>, filter = CHANCEL) => {
+  const exportTo = async (title: string, name: string, write: (path: string) => Promise<void>, filter = chancelFile()) => {
     const path = await shell.saveFile({ title, defaultName: `${fileSafe(name)}.${filter.extensions[0]}`, filters: [filter] });
     if (path) await write(path);
     return path ? { path } : null;
@@ -84,7 +87,7 @@ export function createHandlers(core: AppCore, displays: DisplayManager, shell: S
     if (!total.imported && total.warnings.length) throw new UserError(total.warnings.slice(0, 3).join(' '));
     return total;
   };
-  const importArchive = (title: string, type: ArchiveType) => importFiles({ title, filters: [CHANCEL] }, (f) => archive.import(f, type));
+  const importArchive = (title: string, type: ArchiveType) => importFiles({ title, filters: [chancelFile()] }, (f) => archive.import(f, type));
 
   const importSongFile = async (path: string): Promise<ImportSummary> => {
     if (isSqlite(await headOf(path, 16))) {
@@ -93,12 +96,12 @@ export function createHandlers(core: AppCore, displays: DisplayManager, shell: S
       const left = found.skipped + failed;
       return {
         imported: added.length, names: added.map((s) => s.title), ids: added.map((s) => s.id),
-        warnings: [...(existing ? [`${existing} already in the library, left as they are.`] : []), ...(left ? [`${left} without usable lyrics, left out.`] : [])],
+        warnings: [...(existing ? [tn(existing, '{n} already in the library, left as it is.', '{n} already in the library, left as they are.')] : []), ...(left ? [t('{n} without usable lyrics, left out.', { n: left })] : [])],
       };
     }
     const data = await readFile(path);
     if (data.subarray(0, 2).toString('latin1') === 'PK') return archive.import(path, 'songs');
-    if (data.length > 5_000_000) throw new UserError('This file is too large to be a song.');
+    if (data.length > 5_000_000) throw new UserError(t('This file is too large to be a song.'));
     const text = decodeText(data);
     const title = basename(path, extname(path));
     const song = songs.save(/^\s*(\uFEFF)?</.test(text) ? songFromOpenLyrics(text, title) : songFromText(text, title));
@@ -115,9 +118,12 @@ export function createHandlers(core: AppCore, displays: DisplayManager, shell: S
     } finally { await rm(temp, { recursive: true, force: true }); }
   };
 
-  const mustNotBeLive = () => { if (live.state.live) throw new UserError('A presentation is live. Stop the live output before restoring a backup.'); };
+  const mustNotBeLive = () => { if (live.state.live) throw new UserError(t('A presentation is live. Stop the live output before restoring a backup.')); };
   const restore = async (file: string) => {
     mustNotBeLive();
+    // Ends a message, a countdown and the music as well: they use files of the library that is being replaced.
+    live.stop();
+    music.stop();
     displays.close();
     await backups.restore(file);
   };
@@ -135,6 +141,7 @@ export function createHandlers(core: AppCore, displays: DisplayManager, shell: S
     'settings.update': (patch) => {
       const saved = settings.update(patch);
       if ('logoMediaId' in patch) live.refresh();
+      if (patch.language || patch.music) core.settingsChanged();
       return saved;
     },
 
@@ -145,27 +152,28 @@ export function createHandlers(core: AppCore, displays: DisplayManager, shell: S
     'songs.setFavorite': (id, favorite) => songs.setFavorite(id, favorite),
     'songs.toPlaylist': (id, arrangementId) => playlists.song(id, arrangementId),
     'songs.createPresentation': (id, options) => playlists.createFromSong(id, options),
-    'songs.import': () => importFiles({ title: 'Import songs', multiple: true, filters: [{ name: 'Songs', extensions: ['txt', 'xml', 'chancel', 'sqlite'] }] }, importSongFile),
-    'songs.export': (ids) => exportTo('Export songs', ids.length === 1 ? songs.get(ids[0]!).title : 'Songs', (p) => archive.exportSongs(ids, p)),
+    'songs.import': () => importFiles({ title: t('Import songs'), multiple: true, filters: [{ name: t('Songs'), extensions: ['txt', 'xml', 'chancel', 'sqlite'] }] }, importSongFile),
+    'songs.export': (ids) => exportTo(t('Export songs'), ids.length === 1 ? songs.get(ids[0]!).title : t('Songs'), (p) => archive.exportSongs(ids, p)),
 
     'bible.translations': () => bible.translations(),
     'bible.books': (id) => bible.books(id),
     'bible.chapter': (id, book, chapter) => bible.chapter(id, book, chapter),
     'bible.search': (id, query) => bible.search(id, query),
-    'bible.resolve': (p) => bible.resolve(p),
+    'bible.resolve': (p) => bible.resolve(p, { second: settings.get().bible.secondTranslationId }),
     'bible.createPresentation': (p, o) => playlists.createFromPassage(p, o),
     'bible.toPlaylist': (p, o) => playlists.bible(p, o),
     'bible.saved': () => bible.saved(),
     'bible.setFavorite': (p, favorite) => bible.setFavorite(p, favorite),
     'bible.clearHistory': () => bible.clearHistory(),
     'bible.importTranslation': async () => {
-      const files = await shell.openFiles({ title: 'Import a Bible translation', filters: [{ name: 'Bible (Chancel JSON, OSIS, Zefania)', extensions: ['json', 'xml', 'osis'] }] });
+      const files = await shell.openFiles({ title: t('Import a Bible translation'), filters: [{ name: t('Bible (Chancel JSON, OSIS, Zefania)'), extensions: ['json', 'xml', 'osis'] }] });
       return files?.[0] ? bible.importTranslation(await parseBible(await readFile(files[0]), basename(files[0], extname(files[0])))) : null;
     },
     'bible.removeTranslation': (id) => {
       bible.removeTranslation(id);
       const { bible: options } = settings.get();
-      if (options.translationId === id) settings.update({ bible: { ...options, translationId: null } });
+      const [first, second] = [options.translationId, options.secondTranslationId].map((x) => (x === id ? null : x)) as [string | null, string | null];
+      if (first !== options.translationId || second !== options.secondTranslationId) { settings.update({ bible: { ...options, translationId: first, secondTranslationId: second } }); core.emit('data.changed', { areas: ['settings'] }); }
     },
 
     'presentations.list': (filter) => presentations.list(filter),
@@ -175,26 +183,27 @@ export function createHandlers(core: AppCore, displays: DisplayManager, shell: S
     'presentations.duplicate': (id) => presentations.duplicate(id),
     'presentations.remove': (id) => presentations.remove(id),
     'presentations.applyTheme': (id, themeId) => presentations.applyTheme(id, themeId),
-    'presentations.export': (id) => exportTo('Export presentation', presentations.get(id).name, (p) => archive.exportPresentation(id, p)),
-    'presentations.import': () => importFiles({ title: 'Import a presentation', multiple: true, filters: [{ name: 'Presentations', extensions: ['chancel', 'pptx'] }] }, importPresentationFile),
+    'presentations.export': (id) => exportTo(t('Export presentation'), presentations.get(id).name, (p) => archive.exportPresentation(id, p)),
+    'presentations.import': () => importFiles({ title: t('Import a presentation'), multiple: true, filters: [{ name: t('Presentations'), extensions: ['chancel', 'pptx'] }] }, importPresentationFile),
     'presentations.toPlaylist': (id) => playlists.presentation(id),
 
     'themes.list': () => themes.list(),
     'themes.save': (t) => themes.save(t),
     'themes.duplicate': (id) => themes.duplicate(id),
     'themes.remove': (id) => themes.remove(id),
-    'themes.export': (id) => exportTo('Export theme', themes.get(id).name, (p) => archive.exportTheme(id, p)),
-    'themes.import': () => importArchive('Import a theme', 'theme'),
+    'themes.export': (id) => exportTo(t('Export theme'), themes.get(id).name, (p) => archive.exportTheme(id, p)),
+    'themes.import': () => importArchive(t('Import a theme'), 'theme'),
 
     'media.list': (filter) => media.list(filter),
     'media.import': async () => {
-      const files = await shell.openFiles({ title: 'Import media', multiple: true, filters: MEDIA_FILTERS });
+      const files = await shell.openFiles({ title: t('Import media'), multiple: true, filters: mediaFilters() });
       return files?.length ? media.import(files.map((path) => ({ path }))) : null;
     },
     'media.importPaths': (paths) => media.import(paths.map((path) => ({ path }))),
     'media.update': (id, patch) => media.update(id, patch),
     'media.remove': (id) => {
-      if (live.state.live && mediaIdsIn(live.state.playlist).has(id)) throw new UserError('This file is part of what is live right now. Stop the live output before deleting it.');
+      if (isShowing(live.state) && mediaIdsIn([live.state.playlist, live.state.countdown]).has(id)) throw new UserError(t('This file is part of what is live right now. Stop the live output before deleting it.'));
+      if (music.uses(id)) throw new UserError(t('This file is in the background music right now. Stop the music before deleting it.'));
       const s = settings.get();
       const cleared = { ...(s.logoMediaId === id && { logoMediaId: null }), ...(s.defaultBackgroundMediaId === id && { defaultBackgroundMediaId: null }) };
       if (Object.keys(cleared).length) { settings.update(cleared); live.refresh(); }
@@ -216,8 +225,8 @@ export function createHandlers(core: AppCore, displays: DisplayManager, shell: S
     'services.save': (s) => services.save(s),
     'services.duplicate': (id, options) => services.duplicate(id, options),
     'services.remove': (id) => services.remove(id),
-    'services.export': (id) => exportTo('Export service', services.get(id).name, (p) => archive.exportService(id, p)),
-    'services.import': () => importArchive('Import a service', 'service'),
+    'services.export': (id) => exportTo(t('Export service'), services.get(id).name, (p) => archive.exportService(id, p)),
+    'services.import': () => importArchive(t('Import a service'), 'service'),
     'services.toPlaylist': (id) => playlists.service(id),
 
     'live.state': () => live.state,
@@ -238,12 +247,40 @@ export function createHandlers(core: AppCore, displays: DisplayManager, shell: S
     },
     'live.resumeSession': () => {
       const s = core.previousSession();
-      if (!s) throw new UserError('There is no earlier session to resume.');
-      live.start(s.playlist, s.index, s.screen);
+      if (!s) throw new UserError(t('There is no earlier session to resume.'));
+      live.resume(s);
       displays.open();
       return live.state;
     },
     'live.discardSession': () => core.discardSession(),
+
+    'overlay.showMessage': (m) => { live.showMessage(m); displays.open(); return live.state; },
+    'overlay.clearMessage': () => { live.clearMessage(); return live.state; },
+
+    'timers.start': ({ kind, themeId, ...o }) => {
+      if (kind === 'stage') live.startStageTimer(o);
+      else {
+        const { background, title, caption, width, height } = themes.forUse(themeId, 'song');
+        live.startCountdown({ ...o, look: { background, title, caption, width, height } });
+        displays.open();
+      }
+      return live.state;
+    },
+    'timers.pause': (kind) => { live.pauseTimerOf(kind); return live.state; },
+    'timers.resume': (kind) => { live.resumeTimerOf(kind); return live.state; },
+    'timers.add': (kind, sec) => { live.addTime(kind, sec); return live.state; },
+    'timers.stop': (kind) => { live.stopTimerOf(kind); return live.state; },
+
+    'music.state': () => music.state,
+    'music.play': ({ mediaIds, index }) => core.playMusic(mediaIds, index),
+    'music.toggle': () => { music.toggle(); return music.state; },
+    'music.next': () => { music.next(); return music.state; },
+    'music.previous': () => { music.previous(); return music.state; },
+    'music.seek': (sec) => { music.seek(sec); return music.state; },
+    'music.setVolume': (volume) => { music.setVolume(volume); return music.state; },
+    'music.setRepeat': (repeat) => { music.setRepeat(repeat); return music.state; },
+    'music.fadeOut': () => { music.fadeOut(); return music.state; },
+    'music.stop': () => { music.stop(); return music.state; },
 
     'backup.list': () => backups.list(),
     'backup.create': (o) => backups.create(o),
@@ -251,13 +288,13 @@ export function createHandlers(core: AppCore, displays: DisplayManager, shell: S
     'backup.restore': (id) => restore(backups.pathOf(id)),
     'backup.restoreFromFile': async () => {
       mustNotBeLive();
-      const files = await shell.openFiles({ title: 'Restore from a backup file', filters: [BACKUP] });
+      const files = await shell.openFiles({ title: t('Restore from a backup file'), filters: [backupFile()] });
       if (!files?.[0]) return null;
       await restore(files[0]);
       return { restored: true };
     },
     'backup.remove': (id) => backups.remove(id),
-    'backup.saveCopy': (id) => exportTo('Save a copy of the backup', basename(backups.pathOf(id), '.chancel-backup'), (p) => backups.saveCopy(id, p), BACKUP),
+    'backup.saveCopy': (id) => exportTo(t('Save a copy of the backup'), basename(backups.pathOf(id), '.chancel-backup'), (p) => backups.saveCopy(id, p), backupFile()),
   };
 }
 

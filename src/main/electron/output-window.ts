@@ -5,6 +5,7 @@ import { OUTPUT_CHANNELS } from '../../shared/channels';
 import type { DisplayInfo, MediaProgress, OutputFrame } from '../../shared/live';
 import type { OutputHost, Rect } from '../modules/display';
 import { APP_ORIGIN, DEV_URL, lockDown, SECURE_PREFERENCES } from './security';
+import { t } from '../../shared/i18n';
 
 const progressSchema = z.object({ mediaId: z.string().min(1).max(64), positionSec: z.number().min(0), durationSec: z.number().min(0), ended: z.boolean() });
 const OUTPUT_URL = `${DEV_URL ?? APP_ORIGIN}/output.html`;
@@ -31,7 +32,7 @@ export class OutputWindow implements OutputHost {
   open(bounds: Rect, fullscreen: boolean): void {
     this.closing = false;
     const w = new BrowserWindow({
-      ...bounds, show: false, title: 'Audience output', backgroundColor: '#000000', autoHideMenuBar: true, minWidth: 320, minHeight: 180, fullscreenable: true,
+      ...bounds, show: false, title: t('Audience window'), backgroundColor: '#000000', autoHideMenuBar: true, minWidth: 320, minHeight: 180, fullscreenable: true,
       webPreferences: { ...SECURE_PREFERENCES, preload: preload(), backgroundThrottling: false },
     });
     this.window = w;

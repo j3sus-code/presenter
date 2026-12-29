@@ -2,6 +2,7 @@ import { copyFileSync, existsSync, renameSync, rmSync } from 'node:fs';
 import { DatabaseSync, backup, type SQLInputValue, type StatementSync } from 'node:sqlite';
 import { UserError } from './errors';
 import { MIGRATIONS } from './migrations';
+import { t } from '../../shared/i18n';
 
 export const SCHEMA_VERSION = MIGRATIONS.length;
 
@@ -37,7 +38,7 @@ export class Database {
   }
 
   private get db(): DatabaseSync {
-    if (!this.handle) throw new UserError('The library is not open.');
+    if (!this.handle) throw new UserError(t('The library is not open.'));
     return this.handle;
   }
 
@@ -76,7 +77,7 @@ export class Database {
 
   private migrate(): void {
     const from = this.version;
-    if (from > SCHEMA_VERSION) throw new UserError('This library was made by a newer version of Chancel. Install the latest version to open it.');
+    if (from > SCHEMA_VERSION) throw new UserError(t('This library was made by a newer version of Chancel. Install the latest version to open it.'));
     if (from === SCHEMA_VERSION) return;
     if (from > 0) {
       this.db.exec('PRAGMA wal_checkpoint(TRUNCATE)');

@@ -4,9 +4,13 @@ import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { EventName } from '../shared/channels';
 import type { EventPayloads } from '../shared/contract';
+import { setLanguage, t } from '../shared/i18n';
+import type { MusicState } from '../shared/live';
+import type { Language } from '../shared/model';
 import { Database } from './core/database';
 import { Logger } from './core/logger';
 import { dataPaths } from './core/paths';
+import { toUserMessage, UserError } from './core/errors';
 import { breathe } from './core/text';
 import { Announcements } from './modules/announcements';
 import { Archive } from './modules/archive';
@@ -14,9 +18,10 @@ import { Backups } from './modules/backup';
 import { Bible } from './modules/bible';
 import { parseBible } from './modules/bible-formats';
 import { Ffmpeg } from './modules/ffmpeg';
-import { LiveController } from './modules/live';
+import { clipIsHeard, LiveController } from './modules/live';
 import { LiveSessionStore, type SavedSession } from './modules/live-session';
 import { Media } from './modules/media';
+import { MusicController, SILENT_HOST, type PlayerEvents, type PlayerHost } from './modules/music';
 import { Playlists } from './modules/playlists';
 import { Presentations } from './modules/presentations';
 import { Recents } from './modules/recents';
@@ -27,7 +32,14 @@ import { Songs } from './modules/songs';
 import { Themes } from './modules/themes';
 
 export type Emit = <E extends EventName>(event: E, payload: EventPayloads[E]) => void;
-export interface CoreOptions { dataDir: string; ffmpegPath: string | null; emit?: Emit; onLibraryReplaced?: () => void }
+export interface CoreOptions {
+  dataDir: string; ffmpegPath: string | null; emit?: Emit; onLibraryReplaced?: () => void;
+  /** Of the system, e.g. "mn-MN". Decides the language until the operator chooses one. */
+  locale?: string;
+  /** Makes the background music heard. Without one it plays in silence. */
+  player?: (events: PlayerEvents) => PlayerHost;
+}
+export const languageOf = (locale: string): Language => (/^mn\b/i.test(locale) ? 'mn' : 'en');
 export type AppCore = ReturnType<typeof createCore>;
 
 export function createCore(o: CoreOptions) {
@@ -39,7 +51,8 @@ export function createCore(o: CoreOptions) {
 
   const db = new Database(paths.db);
   db.open();
-  const settings = new SettingsStore(db);
+  const settings = new SettingsStore(db, languageOf(o.locale ?? 'en'));
+  setLanguage(settings.get().language);
   const ffmpeg = new Ffmpeg(o.ffmpegPath);
   const media = new Media(db, paths, ffmpeg, settings, (p) => emit('media.importProgress', p));
   const themes = new Themes(db, settings, (id) => media.typeOf(id));
@@ -53,6 +66,7 @@ export function createCore(o: CoreOptions) {
   const archive = new Archive({ db, paths, songs, presentations, themes, services, announcements, bible, media });
   const backups = new Backups(db, paths, () => {
     settings.reload();
+    settingsChanged();
     themes.installBuiltIns();
     live.refresh();
     o.onLibraryReplaced?.();
@@ -60,8 +74,32 @@ export function createCore(o: CoreOptions) {
   themes.installBuiltIns();
   if (db.created) seedLibrary(songs, services);
 
+  const timing = { now: () => performance.now(), setTimer: (fn: () => void, ms: number) => setTimeout(fn, ms), clearTimer: (h: unknown) => clearTimeout(h as NodeJS.Timeout) };
+  const player: PlayerHost = o.player?.({ onReady: () => music.onReady(), onReport: (r) => music.onReport(r), onGone: () => { log.warn('Music player ended unexpectedly'); music.onGone(); } }) ?? SILENT_HOST;
+  const music = new MusicController({
+    host: player, ...timing, settings: () => settings.get().music,
+    save: (patch) => { settings.update({ music: { ...settings.get().music, ...patch } }); emit('data.changed', { areas: ['settings'] }); },
+  });
+  music.onChange((s) => emit('music.state', s));
+  /** `index` counts in `ids`; files that are gone or are not sound are passed over. */
+  const playMusic = (ids: string[], index: number): MusicState => {
+    const tracksIn = (list: string[]): MusicState['tracks'] => list.flatMap((id) => {
+      const a = media.find(id);
+      return a?.type === 'audio' ? [{ mediaId: id, name: a.name, durationSec: a.durationSec }] : [];
+    });
+    const tracks = tracksIn(ids);
+    if (!tracks.length) throw new UserError(t('The background music is no longer in the media library.'));
+    music.play(tracks, tracksIn(ids.slice(0, index)).length);
+    return music.state;
+  };
+  const duck = () => music.setDucked(settings.get().music.duck && clipIsHeard(live.state));
+
   const live = new LiveController({
-    now: () => performance.now(), setTimer: (fn, ms) => setTimeout(fn, ms), clearTimer: (h) => clearTimeout(h as NodeJS.Timeout),
+    ...timing, clock: () => Date.now(), onMusic: (m) => {
+      if (m.action === 'stop') { music.fadeOut('stop'); return; }
+      // Must never stand in the way of the slide change that caused it.
+      try { playMusic(m.mediaIds, 0); } catch (e) { music.report(toUserMessage(e)); }
+    },
     guardMs: () => settings.get().doubleTriggerGuardMs, logoMediaId: () => settings.get().logoMediaId,
   });
   const sessions = new LiveSessionStore(paths.session, 250, (e) => log.error('Saving the live session failed', e));
@@ -72,12 +110,19 @@ export function createCore(o: CoreOptions) {
     if (s.live || wasLive) sessions.record(s);
     if (s.live) previous = null;
     wasLive = s.live;
+    duck();
     emit('live.state', s);
   });
 
+  const settingsChanged = () => {
+    setLanguage(settings.get().language);
+    music.settingsChanged();
+    duck();
+  };
+
   let closing = false;
   return {
-    paths, log, db, settings, ffmpeg, media, themes, songs, bible, presentations, announcements, services, recents, playlists, archive, backups, live, emit,
+    paths, log, db, settings, ffmpeg, media, themes, songs, bible, presentations, announcements, services, recents, playlists, archive, backups, live, music, emit, playMusic, settingsChanged,
     previousSession: () => (live.state.live ? null : previous),
     discardSession: () => { previous = null; sessions.clear(); },
 
@@ -98,6 +143,7 @@ export function createCore(o: CoreOptions) {
       if (closing) return;
       closing = true;
       live.stop();
+      music.dispose();
       ffmpeg.killAll();
       db.close();
     },

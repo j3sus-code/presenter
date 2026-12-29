@@ -2,6 +2,7 @@ import { announcementSchema, type Announcement } from '../../shared/model';
 import type { Database } from '../core/database';
 import { UserError } from '../core/errors';
 import { nowIso } from '../core/text';
+import { t } from '../../shared/i18n';
 
 interface Row { id: string; title: string; body: string; category: Announcement['category']; image_media_id: string | null; theme_id: string | null; display_sec: number; starts_at: string | null; expires_at: string | null; is_template: number; created_at: string; updated_at: string }
 
@@ -41,7 +42,7 @@ export class Announcements {
   save(input: Announcement): Announcement {
     const a = announcementSchema.parse(input);
     const [from, to] = [instant(a.startsAt, 'start'), instant(a.expiresAt, 'end')];
-    if (from !== null && to !== null && to < from) throw new UserError('The announcement ends before it starts. Check the dates.');
+    if (from !== null && to !== null && to < from) throw new UserError(t('The announcement ends before it starts. Check the dates.'));
     this.db.run(
       `INSERT INTO announcements (id, title, body, category, image_media_id, theme_id, display_sec, starts_at, expires_at, is_template, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
        ON CONFLICT (id) DO UPDATE SET title = excluded.title, body = excluded.body, category = excluded.category, image_media_id = excluded.image_media_id, theme_id = excluded.theme_id,

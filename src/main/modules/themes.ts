@@ -4,6 +4,7 @@ import { UserError } from '../core/errors';
 import { nowIso } from '../core/text';
 import { BUILT_IN_THEMES } from './builtin-themes';
 import type { SettingsStore } from './settings';
+import { t } from '../../shared/i18n';
 
 export type ThemeUse = keyof Settings['defaultThemes'];
 
@@ -29,9 +30,9 @@ export class Themes {
   }
 
   get(id: string): Theme {
-    const t = this.find(id);
-    if (!t) throw new UserError('That theme no longer exists.');
-    return t;
+    const theme = this.find(id);
+    if (!theme) throw new UserError(t('That theme no longer exists.'));
+    return theme;
   }
 
   /** The document's own theme, or the default for its kind with the church's default background applied. */
@@ -49,19 +50,19 @@ export class Themes {
 
   save(input: Theme): Theme {
     const theme = themeSchema.parse(input);
-    if (this.isBuiltIn(theme.id)) throw new UserError('Built-in themes cannot be changed. Duplicate it and edit the copy.');
+    if (this.isBuiltIn(theme.id)) throw new UserError(t('Built-in themes cannot be changed. Duplicate it and edit the copy.'));
     const saved = { ...theme, builtIn: false, updatedAt: nowIso() };
     this.write(saved);
     return saved;
   }
 
   duplicate(id: string): Theme {
-    const t = this.get(id);
-    return this.save({ ...t, id: uid(), name: `${t.name.slice(0, 190)} copy`, builtIn: false });
+    const theme = this.get(id);
+    return this.save({ ...theme, id: uid(), name: t('{name} copy', { name: theme.name.slice(0, 180) }), builtIn: false });
   }
 
   remove(id: string): void {
-    if (this.isBuiltIn(id)) throw new UserError('Built-in themes cannot be deleted.');
+    if (this.isBuiltIn(id)) throw new UserError(t('Built-in themes cannot be deleted.'));
     this.db.tx(() => {
       this.db.run('DELETE FROM themes WHERE id = ?', id);
       const { defaultThemes } = this.settings.get();

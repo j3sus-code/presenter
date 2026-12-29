@@ -3,9 +3,10 @@ import { songSchema, uid, type Song, type SongSection } from '../../shared/model
 import type { Database } from '../core/database';
 import { UserError } from '../core/errors';
 import { breathe, fold, groupBy, nowIso, searchTerms } from '../core/text';
+import { t } from '../../shared/i18n';
 
 interface SongRow { id: string; title: string; author: string; copyright: string; ccli: string; key: string; tempo: number | null; category: string; favorite: number; theme_id: string | null; created_at: string; updated_at: string }
-interface SectionRow { song_id: string; id: string; kind: SongSection['kind']; label: string; text: string }
+interface SectionRow { song_id: string; id: string; kind: SongSection['kind']; label: string; text: string; translation: string }
 interface ArrangementRow { song_id: string; id: string; name: string; section_ids: string }
 
 const idList = z.array(z.string());
@@ -30,7 +31,7 @@ export class Songs {
 
   get(id: string): Song {
     const song = this.find(id);
-    if (!song) throw new UserError('That song no longer exists.');
+    if (!song) throw new UserError(t('That song no longer exists.'));
     return song;
   }
 
@@ -41,13 +42,13 @@ export class Songs {
   save(input: Song): Song {
     const song = songSchema.parse(input);
     const ids = new Set(song.sections.map((s) => s.id));
-    if (ids.size !== song.sections.length) throw new UserError('Two sections of this song share the same id. Remove one and add it again.');
-    if (new Set(song.arrangements.map((a) => a.id)).size !== song.arrangements.length) throw new UserError('Two arrangements of this song share the same id. Remove one and add it again.');
+    if (ids.size !== song.sections.length) throw new UserError(t('Two sections of this song share the same id. Remove one and add it again.'));
+    if (new Set(song.arrangements.map((a) => a.id)).size !== song.arrangements.length) throw new UserError(t('Two arrangements of this song share the same id. Remove one and add it again.'));
     // A deleted section must not linger in an arrangement.
     for (const a of song.arrangements) a.sectionIds = a.sectionIds.filter((s) => ids.has(s));
     this.db.tx(() => {
       const existing = this.db.get<{ created_at: string }>('SELECT created_at FROM songs WHERE id = ?', song.id);
-      const search = fold([song.title, song.author, song.ccli, song.category, ...song.sections.map((s) => s.text)].join(' '));
+      const search = fold([song.title, song.author, song.ccli, song.category, ...song.sections.map((s) => s.text), ...song.sections.map((s) => s.translation)].join(' '));
       this.db.run(
         `INSERT INTO songs (${COLUMNS}, search_title, search) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
          ON CONFLICT (id) DO UPDATE SET title = excluded.title, author = excluded.author, copyright = excluded.copyright, ccli = excluded.ccli, key = excluded.key, tempo = excluded.tempo,
@@ -57,7 +58,7 @@ export class Songs {
       );
       this.db.run('DELETE FROM song_sections WHERE song_id = ?', song.id);
       this.db.run('DELETE FROM song_arrangements WHERE song_id = ?', song.id);
-      song.sections.forEach((s, i) => this.db.run('INSERT INTO song_sections (song_id, id, position, kind, label, text) VALUES (?, ?, ?, ?, ?, ?)', song.id, s.id, i, s.kind, s.label, s.text));
+      song.sections.forEach((s, i) => this.db.run('INSERT INTO song_sections (song_id, id, position, kind, label, text, translation) VALUES (?, ?, ?, ?, ?, ?, ?)', song.id, s.id, i, s.kind, s.label, s.text, s.translation));
       song.arrangements.forEach((a, i) => this.db.run('INSERT INTO song_arrangements (song_id, id, position, name, section_ids) VALUES (?, ?, ?, ?, ?)', song.id, a.id, i, a.name, JSON.stringify(a.sectionIds)));
     });
     return this.get(song.id);
@@ -82,7 +83,7 @@ export class Songs {
   }
 
   setFavorite(id: string, favorite: boolean): void {
-    if (!this.db.run('UPDATE songs SET favorite = ? WHERE id = ?', Number(favorite), id)) throw new UserError('That song no longer exists.');
+    if (!this.db.run('UPDATE songs SET favorite = ? WHERE id = ?', Number(favorite), id)) throw new UserError(t('That song no longer exists.'));
   }
 
   remove(id: string): void { this.db.run('DELETE FROM songs WHERE id = ?', id); }
@@ -91,11 +92,11 @@ export class Songs {
     if (!rows.length) return [];
     const one = rows.length === 1 ? rows[0]!.id : null;
     const [clause, params] = one ? ['WHERE song_id = ?', [one]] : ['', []];
-    const sections = groupBy(this.db.all<SectionRow>(`SELECT song_id, id, kind, label, text FROM song_sections ${clause} ORDER BY song_id, position`, ...params), (s) => s.song_id);
+    const sections = groupBy(this.db.all<SectionRow>(`SELECT song_id, id, kind, label, text, translation FROM song_sections ${clause} ORDER BY song_id, position`, ...params), (s) => s.song_id);
     const arrangements = groupBy(this.db.all<ArrangementRow>(`SELECT song_id, id, name, section_ids FROM song_arrangements ${clause} ORDER BY song_id, position`, ...params), (a) => a.song_id);
     return rows.map((r) => ({
       id: r.id, title: r.title, author: r.author, copyright: r.copyright, ccli: r.ccli, key: r.key, tempo: r.tempo, category: r.category, favorite: !!r.favorite, themeId: r.theme_id,
-      sections: (sections.get(r.id) ?? []).map(({ id, kind, label, text }) => ({ id, kind, label, text })),
+      sections: (sections.get(r.id) ?? []).map(({ id, kind, label, text, translation }) => ({ id, kind, label, text, translation })),
       arrangements: (arrangements.get(r.id) ?? []).map((a) => ({ id: a.id, name: a.name, sectionIds: idList.parse(JSON.parse(a.section_ids)) })),
       createdAt: r.created_at, updatedAt: r.updated_at,
     }));

@@ -1,9 +1,10 @@
 import { z } from 'zod';
-import { formatReference } from '../../shared/generate';
-import { uid, type BibleBook, type BibleSearchHit, type BibleTranslation, type BibleVerse, type Passage, type ResolvedPassage, type SavedPassage } from '../../shared/model';
+import { formatReference, referenceOf } from '../../shared/generate';
+import { MAX_PASSAGE_VERSES, uid, type BibleBook, type BibleSearchHit, type BibleTranslation, type BibleVerse, type Passage, type ResolvedPassage, type SavedPassage } from '../../shared/model';
 import type { Database } from '../core/database';
 import { UserError } from '../core/errors';
 import { breathe, nowIso } from '../core/text';
+import { t } from '../../shared/i18n';
 
 export const bibleFileSchema = z.object({
   format: z.literal('chancel-bible'), version: z.literal(1),
@@ -13,7 +14,13 @@ export const bibleFileSchema = z.object({
 export type BibleFile = z.infer<typeof bibleFileSchema>;
 
 const HISTORY_LIMIT = 60;
-interface PassageRow { id: string; translation_id: string; book: number; chapter: number; verses: string; favorite: number; used_at: string; code: string; book_name: string }
+/** The end of a reading as stored: '4:3', or '' when it stays in its chapter. */
+const untilOf = (p: Passage): string => (p.to ? `${p.to.chapter}:${p.to.verse}` : '');
+function toOf(until: string): Passage['to'] {
+  const [chapter, verse] = until.split(':').map(Number);
+  return chapter && verse ? { chapter, verse } : null;
+}
+interface PassageRow { id: string; translation_id: string; book: number; chapter: number; verses: string; until: string; favorite: number; used_at: string; code: string; book_name: string }
 
 export class Bible {
   constructor(private readonly db: Database) {}
@@ -21,7 +28,7 @@ export class Bible {
   translations(): BibleTranslation[] {
     return this.db.all<{ id: string; code: string; name: string; language: string; copyright: string; bundled: number; verse_count: number }>(
       'SELECT id, code, name, language, copyright, bundled, verse_count FROM bible_translations WHERE complete = 1 ORDER BY bundled DESC, name',
-    ).map((t) => ({ id: t.id, code: t.code, name: t.name, language: t.language, copyright: t.copyright, bundled: !!t.bundled, verseCount: t.verse_count }));
+    ).map((r) => ({ id: r.id, code: r.code, name: r.name, language: r.language, copyright: r.copyright, bundled: !!r.bundled, verseCount: r.verse_count }));
   }
 
   books(translationId: string): BibleBook[] {
@@ -31,7 +38,7 @@ export class Bible {
   }
 
   chapter(translationId: string, book: number, chapter: number): BibleVerse[] {
-    return this.db.all<BibleVerse>('SELECT verse, text FROM bible_verses WHERE translation_id = ? AND book = ? AND chapter = ? ORDER BY verse', translationId, book, chapter).map((v) => ({ ...v }));
+    return this.db.all<BibleVerse>('SELECT chapter, verse, text FROM bible_verses WHERE translation_id = ? AND book = ? AND chapter = ? ORDER BY verse', translationId, book, chapter).map((v) => ({ ...v }));
   }
 
   /** Every word must appear; the last one may be unfinished. */
@@ -39,7 +46,7 @@ export class Bible {
     // Same splitting as the index's tokenizer, which then folds case and accents itself.
     const terms = (query.match(/[\p{L}\p{N}\p{M}]+/gu) ?? []).slice(0, 12);
     if (!terms.length || terms.join('').length < 2) return [];
-    const match = terms.map((t, i) => `"${t}"${i === terms.length - 1 ? '*' : ''}`).join(' ');
+    const match = terms.map((term, i) => `"${term}"${i === terms.length - 1 ? '*' : ''}`).join(' ');
     // CROSS JOIN fixes the order: index first. SQLite would otherwise scan the whole translation.
     return this.db.all<BibleSearchHit>(
       `SELECT v.book, b.name AS bookName, v.chapter, v.verse, v.text FROM bible_fts f CROSS JOIN bible_verses v ON v.id = f.rowid
@@ -48,18 +55,50 @@ export class Bible {
     ).map((h) => ({ ...h }));
   }
 
-  resolve(p: Passage, record = true): ResolvedPassage {
-    const t = this.translations().find((x) => x.id === p.translationId);
-    if (!t) throw new UserError('That Bible translation is not installed.');
+  /** `second`: also returns the same verses in another translation, or null when it is the same one, not installed or lacks them. */
+  resolve(p: Passage, o: { record?: boolean; second?: string | null } = {}): ResolvedPassage {
+    const translation = this.translations().find((x) => x.id === p.translationId);
+    if (!translation) throw new UserError(t('That Bible translation is not installed.'));
     const book = this.books(p.translationId).find((b) => b.number === p.book);
-    if (!book) throw new UserError(`That book is not in ${t.name}.`);
-    const wanted = new Set(p.verses);
-    const content = this.chapter(p.translationId, p.book, p.chapter).filter((v) => wanted.has(v.verse));
-    if (!content.length) throw new UserError(`${formatReference(book.name, p.chapter, p.verses)} is not in ${t.name}.`);
-    const verses = content.map((v) => v.verse);
-    const passage: Passage = { translationId: p.translationId, book: p.book, chapter: p.chapter, verses };
-    if (record) this.touch(passage);
-    return { ...passage, bookName: book.name, translationCode: t.code, copyright: t.copyright, reference: formatReference(book.name, p.chapter, verses), content };
+    if (!book) throw new UserError(t('That book is not in {translation}.', { translation: translation.name }));
+    const content = this.versesOf(p, book);
+    const [first, last] = [content[0], content.at(-1)];
+    if (!first || !last) throw new UserError(t('{reference} is not in {translation}.', { reference: formatReference(book.name, p.chapter, p.verses), translation: translation.name }));
+    // What is really there, so a verse the translation lacks is never promised.
+    const across = first.chapter !== last.chapter;
+    const passage: Passage = {
+      translationId: p.translationId, book: p.book, chapter: first.chapter, verses: across ? [first.verse] : content.map((v) => v.verse), to: across ? { chapter: last.chapter, verse: last.verse } : null,
+    };
+    if (o.record ?? true) this.touch(passage);
+    return { ...passage, bookName: book.name, translationCode: translation.code, copyright: translation.copyright, reference: referenceOf(book.name, content), content, second: this.second(o.second ?? null, p, content) };
+  }
+
+  private versesOf(p: Passage, book: BibleBook): BibleVerse[] {
+    if (!p.to) {
+      const wanted = new Set(p.verses);
+      return this.chapter(p.translationId, p.book, p.chapter).filter((v) => wanted.has(v.verse));
+    }
+    const from = p.verses[0]!;
+    if (p.to.chapter < p.chapter || (p.to.chapter === p.chapter && p.to.verse < from)) throw new UserError(t('The reading ends before it starts. Check the chapters and verses.'));
+    if (p.to.chapter > book.chapterCount) throw new UserError(t('{book} has only {n} chapters.', { book: book.name, n: book.chapterCount }));
+    const content = this.range(p.translationId, p.book, p.chapter, from, p.to.chapter, p.to.verse);
+    if (content.length > MAX_PASSAGE_VERSES) throw new UserError(t('This reading is longer than {n} verses. Split it into shorter ones.', { n: MAX_PASSAGE_VERSES }));
+    return content;
+  }
+
+  private range(translationId: string, book: number, chapter: number, verse: number, toChapter: number, toVerse: number): BibleVerse[] {
+    return this.db.all<BibleVerse>(
+      'SELECT chapter, verse, text FROM bible_verses WHERE translation_id = ? AND book = ? AND (chapter, verse) >= (?, ?) AND (chapter, verse) <= (?, ?) ORDER BY chapter, verse LIMIT ?',
+      translationId, book, chapter, verse, toChapter, toVerse, MAX_PASSAGE_VERSES + 1).map((v) => ({ ...v }));
+  }
+
+  private second(id: string | null, p: Passage, content: BibleVerse[]): ResolvedPassage['second'] {
+    const other = id && id !== p.translationId ? this.translations().find((x) => x.id === id) : undefined;
+    if (!other) return null;
+    const wanted = new Set(content.map((v) => `${v.chapter}:${v.verse}`));
+    const [first, last] = [content[0]!, content.at(-1)!];
+    const same = this.range(other.id, p.book, first.chapter, first.verse, last.chapter, last.verse).filter((v) => wanted.has(`${v.chapter}:${v.verse}`));
+    return same.length ? { translationCode: other.code, copyright: other.copyright, content: same } : null;
   }
 
   /** Favourites, and the most recent passages. */
@@ -69,15 +108,17 @@ export class Bible {
        JOIN bible_books b ON b.translation_id = p.translation_id AND b.number = p.book ORDER BY p.used_at DESC, p.rowid DESC`,
     ).map((r) => {
       const verses = z.array(z.number()).parse(JSON.parse(r.verses));
-      return { id: r.id, passage: { translationId: r.translation_id, book: r.book, chapter: r.chapter, verses }, reference: formatReference(r.book_name, r.chapter, verses), translationCode: r.code, favorite: !!r.favorite, usedAt: r.used_at };
+      const to = toOf(r.until);
+      const ends = verses.map((verse) => ({ chapter: r.chapter, verse }));
+      return { id: r.id, passage: { translationId: r.translation_id, book: r.book, chapter: r.chapter, verses, to }, reference: referenceOf(r.book_name, to ? [...ends, to] : ends), translationCode: r.code, favorite: !!r.favorite, usedAt: r.used_at };
     });
   }
 
   setFavorite(p: Passage, favorite: boolean): void {
-    const { translationId, book, chapter, verses } = this.resolve(p, false);
+    const passage = this.resolve(p, { record: false });
     this.db.run(
-      `INSERT INTO bible_passages (id, translation_id, book, chapter, verses, favorite, in_history, used_at) VALUES (?, ?, ?, ?, ?, ?, 0, ?)
-       ON CONFLICT (translation_id, book, chapter, verses) DO UPDATE SET favorite = excluded.favorite`, uid(), translationId, book, chapter, JSON.stringify(verses), Number(favorite), nowIso());
+      `INSERT INTO bible_passages (id, translation_id, book, chapter, verses, until, favorite, in_history, used_at) VALUES (?, ?, ?, ?, ?, ?, ?, 0, ?)
+       ON CONFLICT (translation_id, book, chapter, verses, until) DO UPDATE SET favorite = excluded.favorite`, uid(), passage.translationId, passage.book, passage.chapter, JSON.stringify(passage.verses), untilOf(passage), Number(favorite), nowIso());
     this.db.run('DELETE FROM bible_passages WHERE favorite = 0 AND in_history = 0');
   }
 
@@ -89,12 +130,12 @@ export class Bible {
   }
 
   removeTranslation(id: string): void {
-    const t = this.db.get<{ code: string; bundled: number }>('SELECT code, bundled FROM bible_translations WHERE id = ?', id);
-    if (!t) return;
+    const found = this.db.get<{ code: string; bundled: number }>('SELECT code, bundled FROM bible_translations WHERE id = ?', id);
+    if (!found) return;
     this.db.tx(() => {
       this.db.run('DELETE FROM bible_translations WHERE id = ?', id);
       // Otherwise the next start would bring a bundled translation back.
-      if (t.bundled) this.db.run("INSERT OR REPLACE INTO meta (key, value) VALUES (?, 'removed')", `bible:${id}`);
+      if (found.bundled) this.db.run("INSERT OR REPLACE INTO meta (key, value) VALUES (?, 'removed')", `bible:${id}`);
     });
   }
 
@@ -109,13 +150,13 @@ export class Bible {
    */
   async importTranslation(file: BibleFile, opts: { id?: string; bundled?: boolean; cancelled?: () => boolean } = {}): Promise<BibleTranslation> {
     const id = opts.id ?? uid();
-    if (!opts.id && this.translations().some((t) => t.code.toLowerCase() === file.code.toLowerCase())) throw new UserError(`${file.code} is already installed. Remove it first to import it again.`);
-    if (new Set(file.books.map((b) => b.number)).size !== file.books.length) throw new UserError('That Bible file lists the same book twice.');
+    if (!opts.id && this.translations().some((x) => x.code.toLowerCase() === file.code.toLowerCase())) throw new UserError(t('{code} is already installed. Remove it first to import it again.', { code: file.code }));
+    if (new Set(file.books.map((b) => b.number)).size !== file.books.length) throw new UserError(t('That Bible file lists the same book twice.'));
     this.db.run('INSERT OR IGNORE INTO bible_translations (id, code, name, language, copyright, bundled) VALUES (?, ?, ?, ?, ?, ?)', id, file.code, file.name, file.language, file.copyright, Number(!!opts.bundled));
     try {
       const done = new Set(this.db.all<{ number: number }>('SELECT number FROM bible_books WHERE translation_id = ?', id).map((b) => b.number));
       for (const book of file.books) {
-        if (opts.cancelled?.()) throw new UserError('The Bible import was interrupted.');
+        if (opts.cancelled?.()) throw new UserError(t('The Bible import was interrupted.'));
         if (done.has(book.number)) continue;
         this.db.tx(() => {
           this.db.run('INSERT INTO bible_books (translation_id, number, name) VALUES (?, ?, ?)', id, book.number, book.name);
@@ -127,19 +168,19 @@ export class Bible {
         await breathe();
       }
       const count = this.db.get<{ n: number }>('SELECT count(*) AS n FROM bible_verses WHERE translation_id = ?', id)!.n;
-      if (!count) throw new UserError('No verses were found in that file.');
+      if (!count) throw new UserError(t('No verses were found in that file.'));
       this.db.run('UPDATE bible_translations SET complete = 1, verse_count = ? WHERE id = ?', count, id);
     } catch (e) {
       if (!opts.bundled) this.db.run('DELETE FROM bible_translations WHERE id = ?', id);
       throw e;
     }
-    return this.translations().find((t) => t.id === id)!;
+    return this.translations().find((x) => x.id === id)!;
   }
 
   private touch(p: Passage): void {
     this.db.run(
-      `INSERT INTO bible_passages (id, translation_id, book, chapter, verses, used_at) VALUES (?, ?, ?, ?, ?, ?)
-       ON CONFLICT (translation_id, book, chapter, verses) DO UPDATE SET used_at = excluded.used_at, in_history = 1`, uid(), p.translationId, p.book, p.chapter, JSON.stringify(p.verses), nowIso());
+      `INSERT INTO bible_passages (id, translation_id, book, chapter, verses, until, used_at) VALUES (?, ?, ?, ?, ?, ?, ?)
+       ON CONFLICT (translation_id, book, chapter, verses, until) DO UPDATE SET used_at = excluded.used_at, in_history = 1`, uid(), p.translationId, p.book, p.chapter, JSON.stringify(p.verses), untilOf(p), nowIso());
     this.db.run('DELETE FROM bible_passages WHERE favorite = 0 AND rowid NOT IN (SELECT rowid FROM bible_passages ORDER BY used_at DESC, rowid DESC LIMIT ?)', HISTORY_LIMIT);
   }
 }

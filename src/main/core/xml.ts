@@ -1,5 +1,6 @@
 import { XMLParser } from 'fast-xml-parser';
 import { UserError } from './errors';
+import { t } from '../../shared/i18n';
 
 export interface XmlNode { name: string; attrs: Record<string, string>; children: (XmlNode | string)[] }
 
@@ -12,7 +13,7 @@ export const decodeEntities = (s: string): string => s.replace(/&(?:#(\d+)|#x([0
 
 /** Custom entities are refused outright, which rules out expansion attacks and external files. */
 export function refuseEntities(source: string): void {
-  if (/<!ENTITY/i.test(source)) throw new UserError('This file defines XML entities, which is not allowed for safety reasons.');
+  if (/<!ENTITY/i.test(source)) throw new UserError(t('This file defines XML entities, which is not allowed for safety reasons.'));
 }
 
 type Raw = Record<string, unknown>;
@@ -21,7 +22,7 @@ export function parseXml(source: string): XmlNode {
   refuseEntities(source);
   let raw: Raw[];
   try { raw = new XMLParser({ preserveOrder: true, ignoreAttributes: false, attributeNamePrefix: '', removeNSPrefix: false, processEntities: false, trimValues: false, parseTagValue: false, parseAttributeValue: false }).parse(source, true) as Raw[]; } catch {
-    throw new UserError('This file is damaged: its XML cannot be read.');
+    throw new UserError(t('This file is damaged: its XML cannot be read.'));
   }
   const local = (n: string) => n.slice(n.indexOf(':') + 1);
   const convert = (list: Raw[]): (XmlNode | string)[] => list.flatMap((item): (XmlNode | string)[] => {
@@ -33,7 +34,7 @@ export function parseXml(source: string): XmlNode {
     return [{ name: local(name), attrs, children: convert(item[name] as Raw[]) }];
   });
   const root = convert(raw).find((n): n is XmlNode => typeof n !== 'string');
-  if (!root) throw new UserError('This file is damaged: its XML cannot be read.');
+  if (!root) throw new UserError(t('This file is damaged: its XML cannot be read.'));
   return root;
 }
 

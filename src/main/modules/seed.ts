@@ -2,6 +2,7 @@ import { uid, type Service, type ServiceItem, type SongSection } from '../../sha
 import { nowIso } from '../core/text';
 import type { Services } from './services';
 import { blankSong, type Songs } from './songs';
+import { t } from '../../shared/i18n';
 
 type Part = [SongSection['kind'], string, string];
 /* Texts published before 1890 whose authors died more than a century ago. */
@@ -35,22 +36,22 @@ const SONGS: { title: string; author: string; key: string; tempo: number; parts:
   },
 ];
 
-const SEGMENTS: [ServiceItem['segment'], string, number][] = [
-  ['opening', 'Opening', 2], ['welcome', 'Welcome', 5], ['opening-prayer', 'Opening prayer', 5], ['worship', 'Worship', 25], ['scripture', 'Scripture reading', 5],
-  ['announcements', 'Announcements', 5], ['sermon', 'Sermon', 35], ['closing-prayer', 'Closing prayer', 5], ['benediction', 'Benediction', 3],
+const segments = (): [ServiceItem['segment'], string, number][] => [
+  ['opening', t('Opening'), 2], ['welcome', t('Welcome'), 5], ['opening-prayer', t('Opening prayer'), 5], ['worship', t('Worship'), 25], ['scripture', t('Scripture reading'), 5],
+  ['announcements', t('Announcements'), 5], ['sermon', t('Sermon'), 35], ['closing-prayer', t('Closing prayer'), 5], ['benediction', t('Benediction'), 3],
 ];
 
-/** Something to start from. Called once, for a library that has just been created. */
+/** Something to start from, in the language of the moment. Called once, for a library that has just been created. */
 export function seedLibrary(songs: Songs, services: Services): void {
   for (const s of SONGS) {
-    const sections = s.parts.map(([kind, label, text]) => ({ id: uid(), kind, label, text }));
-    songs.save(blankSong({ title: s.title, author: s.author, copyright: 'Public domain', key: s.key, tempo: s.tempo, category: 'Hymn', sections, arrangements: s.order ? [{ id: uid(), name: 'Sung order', sectionIds: s.order.map((i) => sections[i]!.id) }] : [] }));
+    const sections = s.parts.map(([kind, label, text]) => ({ id: uid(), kind, label, text, translation: '' }));
+    songs.save(blankSong({ title: s.title, author: s.author, copyright: 'Public domain', key: s.key, tempo: s.tempo, category: 'Hymn', sections, arrangements: s.order ? [{ id: uid(), name: t('Sung order'), sectionIds: s.order.map((i) => sections[i]!.id) }] : [] }));
   }
   const template: Service = {
-    id: uid(), name: 'Sunday service', date: null, isTemplate: true, notes: '', createdAt: nowIso(), updatedAt: nowIso(),
-    items: SEGMENTS.map(([segment, title, minutes]) => (segment === 'announcements'
-      ? { type: 'announcement', id: uid(), title, segment, durationSec: minutes * 60, notes: '', announcementId: null }
-      : { type: 'segment', id: uid(), title, segment, durationSec: minutes * 60, notes: '', showTitle: true })),
+    id: uid(), name: t('Sunday service'), date: null, isTemplate: true, notes: '', createdAt: nowIso(), updatedAt: nowIso(),
+    items: segments().map(([segment, title, minutes]) => (segment === 'announcements'
+      ? { type: 'announcement', id: uid(), title, segment, durationSec: minutes * 60, notes: '', music: null, announcementId: null }
+      : { type: 'segment', id: uid(), title, segment, durationSec: minutes * 60, notes: '', music: null, showTitle: true })),
   };
   services.save(template);
 }

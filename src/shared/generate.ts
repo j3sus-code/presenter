@@ -1,4 +1,5 @@
 /** Pure slide generation: the same input always yields the same slide content (ids excepted). */
+import { t } from './i18n';
 import {
   newSlide, newTextElement, uid,
   type Announcement, type BibleOptions, type BibleVerse, type Box, type LyricOptions, type ResolvedPassage, type Slide, type Song, type SongSection, type TextStyle, type Theme,
@@ -267,6 +268,15 @@ export function applyThemeToSlide(slide: Slide, theme: Theme): Slide {
 }
 
 type SectionKind = SongSection['kind'];
+/** Headings in English, Russian and Mongolian. The whole line must be a heading, so a lyric that merely contains the word is safe. An English one is renamed in the app's language. */
+const SECTION_WORDS: [RegExp, SectionKind, ((n: string) => string) | null][] = [
+  [/^(verse|v)$/, 'verse', (n) => (n ? t('Verse {n}', { n }) : t('Verse'))], [/^(куплет|бадаг)$/, 'verse', null],
+  [/^pre[- ]?chorus$/, 'pre-chorus', () => t('Pre-Chorus')], [/^(предприпев|пред-припев)$/, 'pre-chorus', null],
+  [/^(chorus|refrain)$/, 'chorus', () => t('Chorus')], [/^(припев|дахилт|дахилга)$/, 'chorus', null],
+  [/^bridge$/, 'bridge', () => t('Bridge')], [/^(бридж|мост|гүүр)$/, 'bridge', null],
+  [/^(outro|ending)$/, 'outro', () => t('Outro')], [/^(концовка|төгсгөл)$/, 'outro', null],
+  [/^(tag|intro|interlude|vamp)$/, 'custom', null], [/^(вступление|проигрыш|оршил)$/, 'custom', null],
+];
 /** Headings in English, Russian and Mongolian. The whole line must be a heading, so a lyric that merely contains the word is safe. */
 const SECTION_WORDS: [RegExp, SectionKind, string | null][] = [
   [/^(verse|v)$/, 'verse', 'Verse'], [/^(куплет|бадаг)$/, 'verse', null],
@@ -284,7 +294,8 @@ function parseHeading(line: string): Pick<SongSection, 'kind' | 'label'> | null 
   const hit = SECTION_WORDS.find(([re]) => re.test(m[2]!.toLowerCase()));
   if (!hit) return null;
   const number = m[1] ?? m[3];
-  return { kind: hit[1], label: hit[2] ? `${hit[2]}${number ? ` ${number}` : ''}` : text[0]!.toUpperCase() + text.slice(1) };
+  const own = hit[2]?.(number ?? '');
+  return { kind: hit[1], label: own ? (number && !own.includes(number) ? `${own} ${number}` : own) : text[0]!.toUpperCase() + text.slice(1) };
 }
 
 /** What a section's name says it is, in any language Chancel knows. */
@@ -295,7 +306,7 @@ export function parseLyrics(text: string): SongSection[] {
   const lines = text.replace(/\r\n?/g, '\n').split('\n');
   if (!lines.some(parseHeading)) {
     return lines.join('\n').split(/\n\s*\n/).map((s) => s.trim()).filter(Boolean)
-      .map((s, i) => ({ id: uid(), kind: 'verse', label: `Verse ${i + 1}`, text: s, translation: '' }));
+      .map((s, i) => ({ id: uid(), kind: 'verse', label: t('Verse {n}', { n: i + 1 }), text: s, translation: '' }));
   }
   const out: SongSection[] = [];
   let current: SongSection | null = null;
@@ -303,7 +314,7 @@ export function parseLyrics(text: string): SongSection[] {
     const heading = parseHeading(line);
     if (heading) out.push((current = { id: uid(), ...heading, text: '', translation: '' }));
     else if (current) current.text += `${line}\n`;
-    else if (line.trim()) out.push((current = { id: uid(), kind: 'verse', label: 'Verse 1', text: `${line}\n`, translation: '' }));
+    else if (line.trim()) out.push((current = { id: uid(), kind: 'verse', label: t('Verse {n}', { n: 1 }), text: `${line}\n`, translation: '' }));
   }
   return out.map((s) => ({ ...s, text: s.text.trim() }));
 }

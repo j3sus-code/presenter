@@ -2,16 +2,20 @@ import { existsSync, mkdirSync, renameSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import ffmpegPath from 'ffmpeg-static';
 import { app, BrowserWindow, dialog, Menu, powerSaveBlocker, screen, type Input } from 'electron';
+import { language, setLanguage, t } from '../shared/i18n';
 import type { LiveState } from '../shared/live';
 import { matchShortcut } from '../shared/shortcuts';
-import { createCore, type AppCore, type Emit } from './app-core';
+import { createCore, languageOf, type AppCore, type Emit } from './app-core';
 import { toUserMessage, UserError } from './core/errors';
 import { registerIpc } from './electron/ipc';
 import { identifyDisplays, OutputWindow } from './electron/output-window';
+import { PlayerWindow } from './electron/player-window';
 import { handleSchemes, registerSchemes } from './electron/protocols';
 import { APP_ORIGIN, DEV_URL, lockDown, SECURE_PREFERENCES, secureSession } from './electron/security';
 import { createHandlers, type Shell } from './handlers';
 import { DisplayManager, type RawDisplay } from './modules/display';
+import { isShowing } from './modules/live';
+
 
 const mac = process.platform === 'darwin';
 const resources = app.isPackaged ? process.resourcesPath : join(app.getAppPath(), 'resources');
@@ -44,15 +48,17 @@ app.on('will-quit', () => core?.shutdown());
 const emit: Emit = (event, payload) => { if (operator && !operator.isDestroyed()) operator.webContents.send(event, payload); };
 
 function openCore(): AppCore {
+  // For anything that goes wrong before the settings can be read.
+  setLanguage(languageOf(app.getLocale()));
   const dataDir = app.getPath('userData');
-  const make = () => createCore({ dataDir, ffmpegPath, emit, onLibraryReplaced: () => operator?.webContents.reload() });
+  const make = () => createCore({ dataDir, ffmpegPath, emit, locale: app.getLocale(), player: (events) => new PlayerWindow(events), onLibraryReplaced: () => operator?.webContents.reload() });
   try { return make(); } catch (e) {
     if (e instanceof UserError) throw e;
     // A damaged library must not lock a church out on Sunday; the file itself is always kept.
     const file = join(dataDir, 'chancel.db');
     const choice = dialog.showMessageBoxSync({
-      type: 'error', title: 'Chancel', message: 'The library could not be opened.', detail: `${toUserMessage(e)}\n\nYou can start with an empty library and then restore a backup. The damaged file is kept in the data folder.`,
-      buttons: ['Quit', 'Start with an empty library'], defaultId: 0, cancelId: 0, noLink: true,
+      type: 'error', title: 'Chancel', message: t('The library could not be opened.'), detail: `${toUserMessage(e)}\n\n${t('You can start with an empty library and then restore a backup. The damaged file is kept in the data folder.')}`,
+      buttons: [t('Quit'), t('Start with an empty library')], defaultId: 0, cancelId: 0, noLink: true,
     });
     if (choice !== 1) { app.exit(1); throw e; }
     const stamp = new Date().toISOString().replace(/[:.]/g, '-');
@@ -72,7 +78,7 @@ function start(): void {
     onReady: () => { if (c.live.state.output.health === 'recovering') c.live.resumeMedia(); displays.rendererReady(); },
     onProgress: (p) => { c.live.progress(p); emit('live.mediaProgress', p); },
     onCrash: () => { c.log.warn('Audience renderer ended unexpectedly'); displays.crashed(); },
-    onClosedByUser: () => displays.windowClosed(c.live.state.live),
+    onClosedByUser: () => displays.windowClosed(isShowing(c.live.state)),
     onKey: (input) => onOutputKey(c, displays, input),
   });
   const displays: DisplayManager = new DisplayManager({
@@ -90,8 +96,13 @@ function start(): void {
   let awake: number | null = null;
   c.live.onChange((s: LiveState) => {
     output.send(c.live.frame());
-    if (s.live && awake === null) awake = powerSaveBlocker.start('prevent-display-sleep');
-    if (!s.live && awake !== null) { powerSaveBlocker.stop(awake); awake = null; }
+    if (isShowing(s) && awake === null) awake = powerSaveBlocker.start('prevent-display-sleep');
+    if (!isShowing(s) && awake !== null) { powerSaveBlocker.stop(awake); awake = null; }
+  });
+  let playing: number | null = null;
+  c.music.onChange((s) => {
+    if (s.playing && playing === null) playing = powerSaveBlocker.start('prevent-app-suspension');
+    if (!s.playing && playing !== null) { powerSaveBlocker.stop(playing); playing = null; }
   });
   app.on('will-quit', () => output.close());
 
@@ -117,8 +128,8 @@ function createOperatorWindow(c: AppCore): BrowserWindow {
     if (quitting || !c.live.state.live) return;
     e.preventDefault();
     void dialog.showMessageBox(w, {
-      type: 'warning', title: 'Chancel', message: 'A presentation is live.', detail: 'Closing Chancel will end it and the audience screen will go dark.',
-      buttons: ['Keep presenting', 'End and close'], defaultId: 0, cancelId: 0, noLink: true,
+      type: 'warning', title: 'Chancel', message: t('A presentation is live.'), detail: t('Closing Chancel will end it and the audience screen will go dark.'),
+      buttons: [t('Keep presenting'), t('End and close')], defaultId: 0, cancelId: 0, noLink: true,
     }).then(({ response }) => { if (response === 1) { quitting = true; app.quit(); } });
   });
   w.on('closed', () => { operator = null; quitting = true; app.quit(); });
@@ -159,13 +170,14 @@ function createShell(list: () => ReturnType<DisplayManager['list']>): Shell {
       return r.canceled || !r.filePath ? null : r.filePath;
     },
     openUserGuide: () => {
-      if (!existsSync(join(resources, 'guide', 'user-guide.html'))) throw new UserError('The user guide is not included in this version.');
+      const page = [`user-guide.${language()}.html`, 'user-guide.html'].find((name) => existsSync(join(resources, 'guide', name)));
+      if (!page) throw new UserError(t('The user guide is not included in this version.'));
       if (guide && !guide.isDestroyed()) { guide.focus(); return; }
-      guide = new BrowserWindow({ width: 980, height: 820, title: 'Chancel user guide', backgroundColor: '#ffffff', autoHideMenuBar: true, webPreferences: SECURE_PREFERENCES });
+      guide = new BrowserWindow({ width: 980, height: 820, title: t('Chancel user guide'), backgroundColor: '#ffffff', autoHideMenuBar: true, webPreferences: SECURE_PREFERENCES });
       guide.removeMenu();
       lockDown(guide.webContents);
       guide.on('closed', () => { guide = null; });
-      void guide.loadURL('app://guide/user-guide.html').catch(() => undefined);
+      void guide.loadURL(`app://guide/${page}`).catch(() => undefined);
     },
     toggleFullscreen: () => operator?.setFullScreen(!operator.isFullScreen()),
     zoom: (direction) => {
@@ -184,6 +196,6 @@ function setMenu(): void {
 }
 
 function fatal(e: unknown): void {
-  dialog.showErrorBox('Chancel could not start', toUserMessage(e));
+  dialog.showErrorBox(t('Chancel could not start'), toUserMessage(e));
   app.exit(1);
 }

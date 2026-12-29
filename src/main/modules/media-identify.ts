@@ -1,6 +1,7 @@
 /** Recognises media by its bytes. File extensions are never trusted. */
 import { XMLParser } from 'fast-xml-parser';
 import { UserError } from '../core/errors';
+import { t } from '../../shared/i18n';
 
 export type Family = 'png' | 'jpeg' | 'webp' | 'gif' | 'svg' | 'bmp' | 'tiff' | 'mp4' | 'mov' | 'webm' | 'matroska' | 'avi' | 'asf' | 'mpeg' | 'mp3' | 'aac' | 'wav' | 'ogg' | 'flac' | 'aiff';
 export const IMAGE_FAMILIES: readonly Family[] = ['png', 'jpeg', 'webp', 'gif', 'svg', 'bmp', 'tiff'];
@@ -29,8 +30,8 @@ export function identify(head: Buffer): Family {
   if (u32 === 0x49492a00 || u32 === 0x4d4d002a) return 'tiff';
   if (ascii(4, 8) === 'ftyp') {
     const brand = ascii(8, 12);
-    if (/^(hei|hev|mif1|msf1)/.test(brand)) throw new UserError('HEIC photos are not supported. Save the photo as JPEG and import that.');
-    if (brand === 'avif' || brand === 'avis') throw new UserError('AVIF pictures are not supported. Save the picture as PNG or JPEG.');
+    if (/^(hei|hev|mif1|msf1)/.test(brand)) throw new UserError(t('HEIC photos are not supported. Save the photo as JPEG and import that.'));
+    if (brand === 'avif' || brand === 'avis') throw new UserError(t('AVIF pictures are not supported. Save the picture as PNG or JPEG.'));
     return brand === 'qt  ' ? 'mov' : 'mp4';
   }
   if (/^(moov|mdat|wide|free|skip)$/.test(ascii(4, 8))) return 'mov';
@@ -44,7 +45,7 @@ export function identify(head: Buffer): Family {
   if (head[0] === 0xff && (head[1]! & 0xf6) === 0xf0) return 'aac';
   if (head[0] === 0xff && (head[1]! & 0xe0) === 0xe0 && (head[1]! & 0x06) !== 0) return 'mp3';
   if (/<svg[\s>]/i.test(head.toString('utf8')) && /^[\uFEFF\s]*</.test(head.toString('utf8'))) return 'svg';
-  throw new UserError('This is not a picture, video or sound file that Chancel can use.');
+  throw new UserError(t('This is not a picture, video or sound file that Chancel can use.'));
 }
 
 const SVG_FORBIDDEN = new Set(['script', 'foreignobject', 'iframe', 'object', 'embed', 'handler', 'listener']);
@@ -54,37 +55,37 @@ const cssIsSafe = (css: string): boolean => !/@import|expression\s*\(|javascript
 
 /** Accepts only a static, self-contained SVG. Returns its size. */
 export function checkSvg(source: string): { width: number | null; height: number | null } {
-  const refuse = (what: string) => new UserError(`This SVG contains ${what}, which could be unsafe. Save it as a plain SVG or PNG.`);
-  if (/<!ENTITY|<!DOCTYPE[^>]*\[/i.test(source)) throw refuse('entity definitions');
-  if (/<\?xml-stylesheet/i.test(source)) throw refuse('an external style sheet');
+  const refuse = (what: string) => new UserError(t('This SVG contains {what}, which could be unsafe. Save it as a plain SVG or PNG.', { what }));
+  if (/<!ENTITY|<!DOCTYPE[^>]*\[/i.test(source)) throw refuse(t('entity definitions'));
+  if (/<\?xml-stylesheet/i.test(source)) throw refuse(t('an external style sheet'));
   type Node = { [key: string]: Node[] | Record<string, string> | string };
   let nodes: Node[];
-  try { nodes = new XMLParser({ preserveOrder: true, ignoreAttributes: false, attributeNamePrefix: '', processEntities: false, trimValues: false, parseTagValue: false }).parse(source, true) as Node[]; } catch { throw new UserError('This SVG file is damaged.'); }
+  try { nodes = new XMLParser({ preserveOrder: true, ignoreAttributes: false, attributeNamePrefix: '', processEntities: false, trimValues: false, parseTagValue: false }).parse(source, true) as Node[]; } catch { throw new UserError(t('This SVG file is damaged.')); }
   let root: Record<string, string> | null = null;
   const walk = (list: Node[], inStyle: boolean): void => {
     for (const node of list) {
       const attrs = (node[':@'] ?? {}) as Record<string, string>;
       for (const [tag, children] of Object.entries(node)) {
         if (tag === ':@') continue;
-        if (tag === '#text' || tag === '#cdata') { if (inStyle && !cssIsSafe(String(children))) throw refuse('external styles'); continue; }
+        if (tag === '#text' || tag === '#cdata') { if (inStyle && !cssIsSafe(String(children))) throw refuse(t('external styles')); continue; }
         const local = tag.replace(/^.*:/, '').toLowerCase();
         if (tag.startsWith('?')) continue;
-        if (SVG_FORBIDDEN.has(local)) throw refuse(local === 'script' ? 'a script' : `a “${local}” element`);
+        if (SVG_FORBIDDEN.has(local)) throw refuse(local === 'script' ? t('a script') : t('a “{name}” element', { name: local }));
         if (local === 'svg') root ??= attrs;
         for (const [key, value] of Object.entries(attrs)) {
           const attr = key.replace(/^.*:/, '').toLowerCase();
-          if (attr.startsWith('on')) throw refuse('an event handler');
-          if ((attr === 'href' || attr === 'src') && !SAFE_HREF.test(String(value).trim())) throw refuse('a link to another file');
-          if (attr === 'attributename' && /href|^on/i.test(String(value))) throw refuse('an animated link');
-          if (!key.startsWith('xmlns') && /url\s*\(|[\\]|javascript:/i.test(String(value)) && !cssIsSafe(String(value))) throw refuse('a link to another file');
-          if (attr === 'style' && !cssIsSafe(String(value))) throw refuse('external styles');
+          if (attr.startsWith('on')) throw refuse(t('an event handler'));
+          if ((attr === 'href' || attr === 'src') && !SAFE_HREF.test(String(value).trim())) throw refuse(t('a link to another file'));
+          if (attr === 'attributename' && /href|^on/i.test(String(value))) throw refuse(t('an animated link'));
+          if (!key.startsWith('xmlns') && /url\s*\(|[\\]|javascript:/i.test(String(value)) && !cssIsSafe(String(value))) throw refuse(t('a link to another file'));
+          if (attr === 'style' && !cssIsSafe(String(value))) throw refuse(t('external styles'));
         }
         if (Array.isArray(children)) walk(children, local === 'style');
       }
     }
   };
   walk(nodes, false);
-  if (!root) throw new UserError('This SVG file is damaged.');
+  if (!root) throw new UserError(t('This SVG file is damaged.'));
   const r: Record<string, string> = root;
   const px = (v: string | undefined) => (v && /^\s*[\d.]+(px)?\s*$/.test(v) ? Math.round(parseFloat(v)) || null : null);
   const view = r.viewBox?.trim().split(/[\s,]+/).map(Number);

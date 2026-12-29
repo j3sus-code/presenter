@@ -15,6 +15,7 @@ import type { SettingsStore } from './settings';
 import type { Songs } from './songs';
 import { fitSlide } from './stage';
 import type { Themes } from './themes';
+import { t, tn } from '../../shared/i18n';
 
 interface Section { title: string; kind: LiveGroup['kind']; slides: Slide[]; width: number; height: number; warnings: string[] }
 export interface PlaylistDeps { songs: Songs; bible: Bible; presentations: Presentations; themes: Themes; media: Media; announcements: Announcements; services: Services; settings: SettingsStore; now?: () => Date }
@@ -37,17 +38,17 @@ export class Playlists {
     return this.single('song', id, this.songSection(this.d.songs.get(id), arrangementId));
   }
   bible(p: Passage, o: { themeId: string | null; options: BibleOptions | null }): Playlist {
-    return this.single('bible', `${p.translationId}:${p.book}:${p.chapter}:${stableId(p.verses.join(','))}`, this.bibleSection(p, o));
+    return this.single('bible', `${p.translationId}:${p.book}:${p.chapter}:${stableId(p.verses.join(','), ...(p.to ? [p.to.chapter, p.to.verse] : []))}`, this.bibleSection(p, o));
   }
   presentation(id: string): Playlist { return this.single('presentation', id, this.presentationSection(this.d.presentations.get(id))); }
   mediaAsset(id: string): Playlist {
-    if (!this.d.media.find(id)) throw new UserError('That media file no longer exists.');
+    if (!this.d.media.find(id)) throw new UserError(t('That media file no longer exists.'));
     return this.single('media', id, this.mediaSection(id));
   }
   announcement(id: string | null): Playlist {
     const items = id ? [this.d.announcements.find(id)].filter((a) => !!a) : this.d.announcements.active(this.now());
-    if (id && !items.length) throw new UserError('That announcement no longer exists.');
-    return this.single('announcement', id ?? 'active', this.announcementSection(items, id ? items[0]!.title : 'Announcements'));
+    if (id && !items.length) throw new UserError(t('That announcement no longer exists.'));
+    return this.single('announcement', id ?? 'active', this.announcementSection(items, id ? items[0]!.title : t('Announcements')));
   }
 
   service(id: string): Playlist {
@@ -60,13 +61,14 @@ export class Playlists {
         const slideId = stableId(item.id, slide.id);
         return fitSlide({ ...slide, id: slideId, elements: slide.elements.map((e, n) => ({ ...e, id: `${slideId}-${n}` })) }, s, stage);
       });
-      playlist.groups.push({ id: item.id, title: item.title, kind: s.kind, segment: item.segment, notes: item.notes, start: playlist.slides.length, count: slides.length });
+      playlist.groups.push({ id: item.id, title: item.title, kind: s.kind, segment: item.segment, notes: item.notes, start: playlist.slides.length, count: slides.length, music: item.music });
       playlist.slides.push(...slides);
+      s.warnings.push(...this.musicWarnings(item));
       playlist.warnings.push(...s.warnings.map((w) => `${item.title}: ${w}`));
     }
     if (!playlist.groups.length) {
-      const blank = this.blank('service', id, 'segment', 'This service has no items yet.');
-      playlist.groups.push({ id, title: service.name, kind: 'segment', segment: null, notes: '', start: 0, count: 1 });
+      const blank = this.blank('service', id, 'segment', t('This service has no items yet.'));
+      playlist.groups.push({ id, title: service.name, kind: 'segment', segment: null, notes: '', start: 0, count: 1, music: null });
       playlist.slides.push(...blank.slides);
       playlist.warnings.push(...blank.warnings);
     }
@@ -80,44 +82,45 @@ export class Playlists {
     const song = this.d.songs.get(id);
     const theme = this.d.themes.forUse(o.themeId ?? song.themeId, 'song');
     const slides = songSlides(song, theme, o.options ?? this.d.settings.get().lyrics, o);
-    if (!slides.length) throw new UserError('This song has no lyrics to put on slides yet.');
+    if (!slides.length) throw new UserError(t('This song has no lyrics to put on slides yet.'));
     return this.d.presentations.save(blankPresentation({ name: song.title, kind: 'song', songId: song.id, themeId: theme.id, width: theme.width, height: theme.height, slides }));
   }
 
   createFromPassage(p: Passage, o: { themeId: string | null; options: BibleOptions | null }): Presentation {
-    const passage = this.d.bible.resolve(p);
+    const options = o.options ?? this.d.settings.get().bible;
+    const passage = this.d.bible.resolve(p, { second: options.secondTranslationId });
     const theme = this.d.themes.forUse(o.themeId, 'bible');
-    const slides = bibleSlides(passage, theme, o.options ?? this.d.settings.get().bible);
+    const slides = bibleSlides(passage, theme, options);
     return this.d.presentations.save(blankPresentation({ name: `${passage.reference} (${passage.translationCode})`, kind: 'bible', themeId: theme.id, width: theme.width, height: theme.height, slides }));
   }
 
   /* ---------- Sections ---------- */
 
   private itemSection(item: ServiceItem, service: Service): Section {
-    const missing = (kind: LiveGroup['kind'], what: string) => this.blank('missing', item.id, kind, `the ${what} has been deleted. A blank slide will be shown.`);
+    const missing = (kind: LiveGroup['kind'], warning: string) => this.blank('missing', item.id, kind, warning);
     switch (item.type) {
       case 'segment': return this.segmentSection(item);
       case 'song': {
         const song = this.d.songs.find(item.songId);
-        if (!song) return missing('song', 'song');
+        if (!song) return missing('song', t('the song has been deleted. A blank slide will be shown.'));
         const s = this.songSection(song, item.arrangementId);
-        if (item.arrangementId && !song.arrangements.some((a) => a.id === item.arrangementId)) s.warnings.push('the chosen arrangement was deleted, so the song is shown in its written order.');
+        if (item.arrangementId && !song.arrangements.some((a) => a.id === item.arrangementId)) s.warnings.push(t('the chosen arrangement was deleted, so the song is shown in its written order.'));
         return s;
       }
       case 'bible':
         try { return this.bibleSection(item.passage, { themeId: null, options: null }, false); } catch (e) {
-          if (e instanceof UserError) return this.blank('missing', item.id, 'bible', `${e.message} A blank slide will be shown.`);
+          if (e instanceof UserError) return this.blank('missing', item.id, 'bible', `${e.message} ${t('A blank slide will be shown.')}`);
           throw e;
         }
       case 'presentation': {
         const p = this.d.presentations.find(item.presentationId);
-        return p ? this.presentationSection(p) : missing('presentation', 'presentation');
+        return p ? this.presentationSection(p) : missing('presentation', t('the presentation has been deleted. A blank slide will be shown.'));
       }
-      case 'media': return this.d.media.find(item.mediaId) ? this.mediaSection(item.mediaId) : missing('media', 'media file');
+      case 'media': return this.d.media.find(item.mediaId) ? this.mediaSection(item.mediaId) : missing('media', t('the media file has been deleted. A blank slide will be shown.'));
       case 'announcement': {
         if (item.announcementId === null) return this.announcementSection(this.d.announcements.active(this.now(), service.date), item.title);
         const a = this.d.announcements.find(item.announcementId);
-        return a ? this.announcementSection([a], a.title) : missing('announcement', 'announcement');
+        return a ? this.announcementSection([a], a.title) : missing('announcement', t('the announcement has been deleted. A blank slide will be shown.'));
       }
     }
   }
@@ -132,18 +135,22 @@ export class Playlists {
   private songSection(song: Song, arrangementId: string | null): Section {
     const theme = this.d.themes.forUse(song.themeId, 'song');
     const slides = stableSongSlides(song, theme, this.d.settings.get().lyrics, { arrangementId });
-    return this.section(song.title, 'song', theme, slides, 'this song has no lyrics yet.', song.id);
+    return this.section(song.title, 'song', theme, slides, t('this song has no lyrics yet.'), song.id);
   }
 
   private bibleSection(p: Passage, o: { themeId: string | null; options: BibleOptions | null }, record = true): Section {
-    const passage = this.d.bible.resolve(p, record);
+    const options = o.options ?? this.d.settings.get().bible;
+    const second = options.secondTranslationId;
+    const passage = this.d.bible.resolve(p, { record, second });
     const theme = this.d.themes.forUse(o.themeId, 'bible');
-    const slides = bibleSlides(passage, theme, o.options ?? this.d.settings.get().bible);
-    return this.section(`${passage.reference} (${passage.translationCode})`, 'bible', theme, withStableIds(slides, (_, i) => `${p.book}:${p.chapter}:${passage.verses[0]}:${i}`), 'this passage is empty.');
+    const slides = bibleSlides(passage, theme, options);
+    const s = this.section(`${passage.reference} (${passage.translationCode})`, 'bible', theme, withStableIds(slides, (_, i) => `${p.book}:${p.chapter}:${passage.verses[0]}:${i}`), t('this passage is empty.'));
+    if (second && second !== p.translationId && !passage.second) s.warnings.push(t('the second Bible translation is not installed or does not have this passage, so only the first is shown.'));
+    return s;
   }
 
   private presentationSection(p: Presentation): Section {
-    return this.section(p.name, 'presentation', p, p.slides, 'this presentation has no slides yet.', p.id);
+    return this.section(p.name, 'presentation', p, p.slides, t('this presentation has no slides yet.'), p.id);
   }
 
   private announcementSection(items: Announcement[], title: string): Section {
@@ -152,7 +159,7 @@ export class Playlists {
       const usable = a.imageMediaId && !this.d.media.find(a.imageMediaId) ? { ...a, imageMediaId: null } : a;
       return fitSlide(withStableIds([announcementSlide(usable, theme)], () => `announcement:${a.id}`)[0]!, theme, DEFAULT_STAGE);
     });
-    return this.section(title, 'announcement', DEFAULT_STAGE, slides, 'no announcements are active on this date.');
+    return this.section(title, 'announcement', DEFAULT_STAGE, slides, t('no announcements are active on this date.'));
   }
 
   private mediaSection(id: string): Section {
@@ -167,7 +174,7 @@ export class Playlists {
       slide.elements.push(newTextElement(asset.name, theme.title, 'title'), { ...base, type: 'video', fit: 'contain', loop: false, muted: false, width: 1, height: 1, opacity: 0 });
     }
     const s = this.section(asset.name, 'media', theme, withStableIds([slide], () => `media:${id}`), '');
-    if (!asset.available) s.warnings.push('the file is missing from the media folder. Restore it from a backup or import it again.');
+    if (!asset.available) s.warnings.push(t('the file is missing from the media folder. Restore it from a backup or import it again.'));
     return s;
   }
 
@@ -184,13 +191,18 @@ export class Playlists {
   private missingMedia(slides: Slide[]): string[] {
     const ids = new Set(slides.flatMap((s) => [...('mediaId' in s.background ? [s.background.mediaId] : []), ...s.elements.flatMap((e) => ('mediaId' in e ? [e.mediaId] : []))]));
     const lost = [...ids].filter((id) => !this.d.media.find(id)).length;
-    return lost ? [`${lost === 1 ? 'a picture or video has' : `${lost} pictures or videos have`} been deleted from the library.`] : [];
+    return lost ? [tn(lost, 'a picture or video has been deleted from the library.', '{n} pictures or videos have been deleted from the library.')] : [];
+  }
+
+  private musicWarnings({ music }: ServiceItem): string[] {
+    const lost = music?.action === 'play' ? music.mediaIds.filter((id) => !this.d.media.find(id)?.available).length : 0;
+    return lost ? [tn(lost, 'a piece of its background music has been deleted.', '{n} pieces of its background music have been deleted.')] : [];
   }
 
   private single(type: Playlist['source']['type'], id: string, s: Section): Playlist {
     return {
       source: { type, id }, title: s.title, width: s.width, height: s.height, slides: s.slides,
-      groups: [{ id: stableId(type, id), title: s.title, kind: s.kind, segment: null, notes: '', start: 0, count: s.slides.length }],
+      groups: [{ id: stableId(type, id), title: s.title, kind: s.kind, segment: null, notes: '', start: 0, count: s.slides.length, music: null }],
       warnings: s.warnings.map((w) => w[0]!.toUpperCase() + w.slice(1)),
     };
   }

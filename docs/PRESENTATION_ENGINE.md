@@ -29,7 +29,7 @@ State: `live`, `screen` (`slides | black | logo | clear`), `playlist`, `index`, 
 
 ## Messages, timers and music (0.2)
 
-- **Order on the audience screen, bottom to top:** slide · corner countdown · message · full countdown · logo · black. **Black hides everything**, messages included. Logo and clear do not hide a message.
+- **Order on the audience screen, bottom to top:** slide · countdown · logo · message · black. **Black hides everything**, messages included. The logo covers a countdown; nothing else covers a message, so an urgent one is seen before the service too.
 - A message or audience countdown can be shown while nothing is live. The screen behind it is then black (message) or the countdown's theme (full). Starting one opens the audience window; ending it does not close the window. Going live ends a full countdown, and keeps a corner one.
 - Timers are kept as an end time, so every window counts by itself and a slow window cannot drift. The display updates on whole seconds. The engine clears a finished countdown whose `doneText` is empty, and a message whose time is up.
 - Pressing End stops slides, message and audience countdown. The sermon timer and the music go on.

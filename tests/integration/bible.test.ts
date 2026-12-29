@@ -26,7 +26,7 @@ describe('library', () => {
   test('resolving drops verses that do not exist, records history, and keeps favourites when it is cleared', async () => {
     const { bible } = core();
     const { id } = await bible.importTranslation(smallBible());
-    const p = { translationId: id, book: 1, chapter: 1, verses: [1, 2, 3, 99] };
+    const p = { translationId: id, book: 1, chapter: 1, verses: [1, 2, 3, 99], to: null };
     expect(bible.resolve(p)).toMatchObject({ reference: 'Эхлэл 1:1–2', verses: [1, 2], translationCode: 'TST' });
     bible.resolve(p); bible.resolve({ ...p, book: 43, verses: [1] });
     bible.setFavorite(p, true);
@@ -40,10 +40,10 @@ describe('library', () => {
   test('removing a translation removes its verses, index and saved passages', async () => {
     const { bible, db } = core();
     const { id } = await bible.importTranslation(smallBible());
-    bible.resolve({ translationId: id, book: 1, chapter: 1, verses: [1] });
+    bible.resolve({ translationId: id, book: 1, chapter: 1, verses: [1], to: null });
     bible.removeTranslation(id);
     expect([bible.translations(), bible.saved(), db.all('SELECT rowid FROM bible_fts WHERE bible_fts MATCH ?', 'Бурхан')]).toEqual([[], [], []]);
-    expect(() => bible.resolve({ translationId: id, book: 1, chapter: 1, verses: [1] })).toThrow(/not installed/);
+    expect(() => bible.resolve({ translationId: id, book: 1, chapter: 1, verses: [1], to: null })).toThrow(/not installed/);
   });
   test('an interrupted bundled import is hidden, resumes without duplicates, and a removed one stays removed', async () => {
     const { bible, db } = core();

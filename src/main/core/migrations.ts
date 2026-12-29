@@ -93,4 +93,18 @@ export const MIGRATIONS: readonly string[] = [
     id TEXT PRIMARY KEY, file_name TEXT NOT NULL UNIQUE, created_at TEXT NOT NULL, size INTEGER NOT NULL, includes_media INTEGER NOT NULL, valid INTEGER, reason TEXT NOT NULL
   );
   `,
+  // 0.2: second language in songs, readings that run into a later chapter ('' or '4:3').
+  `
+  ALTER TABLE song_sections ADD COLUMN translation TEXT NOT NULL DEFAULT '';
+
+  CREATE TABLE bible_passages_new (
+    id TEXT PRIMARY KEY, translation_id TEXT NOT NULL REFERENCES bible_translations(id) ON DELETE CASCADE, book INTEGER NOT NULL, chapter INTEGER NOT NULL,
+    verses TEXT NOT NULL, until TEXT NOT NULL DEFAULT '', favorite INTEGER NOT NULL DEFAULT 0, in_history INTEGER NOT NULL DEFAULT 1, used_at TEXT NOT NULL,
+    UNIQUE (translation_id, book, chapter, verses, until)
+  );
+  INSERT INTO bible_passages_new (rowid, id, translation_id, book, chapter, verses, favorite, in_history, used_at)
+    SELECT rowid, id, translation_id, book, chapter, verses, favorite, in_history, used_at FROM bible_passages;
+  DROP TABLE bible_passages;
+  ALTER TABLE bible_passages_new RENAME TO bible_passages;
+  `,
 ];

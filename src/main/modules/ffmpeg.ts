@@ -2,6 +2,7 @@ import { spawn, type ChildProcess } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { constants, setPriority } from 'node:os';
 import { UserError } from '../core/errors';
+import { t } from '../../shared/i18n';
 
 export interface Probe { durationSec: number | null; video: { codec: string; pixelFormat: string; width: number; height: number } | null; audio: { codec: string } | null }
 
@@ -36,7 +37,7 @@ export class Ffmpeg {
 
   /** Arguments are always an array, never a shell string. */
   async run(args: string[], timeoutMs: number, allowFailure = false): Promise<{ code: number; log: string }> {
-    if (!this.path) throw new UserError('This file type needs the bundled converter, which is missing. Reinstall Chancel to repair it.');
+    if (!this.path) throw new UserError(t('This file type needs the bundled converter, which is missing. Reinstall Chancel to repair it.'));
     const child = spawn(this.path, ['-hide_banner', '-nostdin', '-y', '-protocol_whitelist', 'file,pipe', ...args], { windowsHide: true, stdio: ['ignore', 'ignore', 'pipe'] });
     this.running.add(child);
     // Conversions may run during a service, so they yield to the live output.
@@ -47,8 +48,8 @@ export class Ffmpeg {
     const timer = setTimeout(() => { timedOut = true; child.kill('SIGKILL'); }, timeoutMs);
     try {
       const code = await new Promise<number>((resolve, reject) => { child.once('error', reject); child.once('close', (c) => resolve(c ?? 1)); });
-      if (timedOut) throw new UserError('Converting this file took too long and was stopped.');
-      if (code !== 0 && !allowFailure) throw new UserError('This file is damaged or uses a format that cannot be converted.');
+      if (timedOut) throw new UserError(t('Converting this file took too long and was stopped.'));
+      if (code !== 0 && !allowFailure) throw new UserError(t('This file is damaged or uses a format that cannot be converted.'));
       return { code, log };
     } finally {
       clearTimeout(timer);

@@ -3,8 +3,9 @@ import { playlist, slide, textElement, videoElement } from '../fixtures';
 
 function setup(guard = 150) {
   let logo: string | null = null;
-  const c = new LiveController({ now: () => Date.now(), setTimer: (fn, ms) => setTimeout(fn, ms), clearTimer: (h) => clearTimeout(h as NodeJS.Timeout), guardMs: () => guard, logoMediaId: () => logo });
-  return { c, setLogo: (id: string) => { logo = id; }, wait: (ms: number) => jest.advanceTimersByTime(ms) };
+  const music: unknown[] = [];
+  const c = new LiveController({ now: () => Date.now(), clock: () => Date.now(), onMusic: (m) => { music.push(m); }, setTimer: (fn, ms) => setTimeout(fn, ms), clearTimer: (h) => clearTimeout(h as NodeJS.Timeout), guardMs: () => guard, logoMediaId: () => logo });
+  return { c, music, setLogo: (id: string) => { logo = id; }, wait: (ms: number) => jest.advanceTimersByTime(ms) };
 }
 const three = () => playlist([slide('a'), slide('b'), slide('c')]);
 beforeEach(() => jest.useFakeTimers());

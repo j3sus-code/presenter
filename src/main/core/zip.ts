@@ -5,6 +5,7 @@ import { pipeline } from 'node:stream/promises';
 import { openPromise, type Entry, type ZipFile } from 'yauzl';
 import { ZipFile as ZipWriter } from 'yazl';
 import { codeOf, UserError } from './errors';
+import { t } from '../../shared/i18n';
 
 const GB = 1024 ** 3;
 export const ZIP_LIMITS = { entries: 20_000, total: 64 * GB, entry: 8 * GB, ratio: 200, ratioFloor: 50 * 1024 * 1024 };
@@ -18,7 +19,7 @@ export class ZipReader {
     let zip: ZipFile;
     try { zip = await openPromise(file, { lazyEntries: true, autoClose: false, validateEntrySizes: true, strictFileNames: true }); } catch (e) {
       if (codeOf(e)) throw e;
-      throw new UserError('This file is damaged or is not the right kind of file.');
+      throw new UserError(t('This file is damaged or is not the right kind of file.'));
     }
     const entries = new Map<string, Entry>();
     try {
@@ -27,13 +28,13 @@ export class ZipReader {
         if (entry.fileName.endsWith('/')) continue;
         total += entry.uncompressedSize;
         const bomb = entry.uncompressedSize > max.ratioFloor && entry.uncompressedSize > entry.compressedSize * max.ratio;
-        if (entries.size >= max.entries || total > max.total || entry.uncompressedSize > max.entry || bomb) throw new UserError('This file is too large or has been tampered with, so it was not opened.');
-        if (entries.has(entry.fileName)) throw new UserError('This file is damaged: it contains the same entry twice.');
+        if (entries.size >= max.entries || total > max.total || entry.uncompressedSize > max.entry || bomb) throw new UserError(t('This file is too large or has been tampered with, so it was not opened.'));
+        if (entries.has(entry.fileName)) throw new UserError(t('This file is damaged: it contains the same entry twice.'));
         entries.set(entry.fileName, entry);
       }
     } catch (e) {
       zip.close();
-      throw e instanceof UserError ? e : new UserError('This file is damaged or has been tampered with, so it was not opened.');
+      throw e instanceof UserError ? e : new UserError(t('This file is damaged or has been tampered with, so it was not opened.'));
     }
     return new ZipReader(zip, entries);
   }
@@ -43,13 +44,13 @@ export class ZipReader {
 
   async stream(name: string): Promise<Readable> {
     const entry = this.entries.get(name);
-    if (!entry) throw new UserError('This file is incomplete: part of its contents is missing.');
-    if (entry.isEncrypted()) throw new UserError('This file is password protected. Remove the password first.');
+    if (!entry) throw new UserError(t('This file is incomplete: part of its contents is missing.'));
+    if (entry.isEncrypted()) throw new UserError(t('This file is password protected. Remove the password first.'));
     return this.zip.openReadStreamPromise(entry);
   }
 
   async read(name: string, maxBytes: number): Promise<Buffer> {
-    if ((this.size(name) ?? 0) > maxBytes) throw new UserError('This file is too large or has been tampered with, so it was not opened.');
+    if ((this.size(name) ?? 0) > maxBytes) throw new UserError(t('This file is too large or has been tampered with, so it was not opened.'));
     const chunks: Buffer[] = [];
     try { for await (const c of await this.stream(name)) chunks.push(c as Buffer); } catch (e) { throw this.damaged(e); }
     return Buffer.concat(chunks);
@@ -64,7 +65,7 @@ export class ZipReader {
 
   private damaged(e: unknown): unknown {
     const system = /^(ENOSPC|EACCES|EPERM|EBUSY)$/.test(codeOf(e) ?? '');
-    return e instanceof UserError || system ? e : new UserError('This file is damaged: part of its contents cannot be read.');
+    return e instanceof UserError || system ? e : new UserError(t('This file is damaged: part of its contents cannot be read.'));
   }
 }
 

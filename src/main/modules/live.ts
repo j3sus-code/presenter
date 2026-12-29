@@ -1,18 +1,37 @@
-import type { LiveCommand, LiveScreen, LiveState, MediaProgress, OutputFrame, OutputStatus, Playlist } from '../../shared/live';
-import type { Slide } from '../../shared/model';
+import type { Countdown, LiveCommand, LiveGroup, LiveMessage, LiveScreen, LiveState, MediaProgress, OutputFrame, OutputStatus, Playlist, StageTimer, TimerKind } from '../../shared/live';
+import { uid, type Slide } from '../../shared/model';
+import { extended, newTimer, paused, remainingOf, resumed } from './timers';
 
 export interface LiveDeps {
+  /** Steady clock, for intervals. */
   now(): number;
+  /** Time of day (epoch ms), for messages and timers. */
+  clock(): number;
   setTimer(fn: () => void, ms: number): unknown;
   clearTimer(handle: unknown): void;
   guardMs(): number;
   logoMediaId(): string | null;
+  /** The show moved into a service item that starts or stops the background music. */
+  onMusic(music: NonNullable<LiveGroup['music']>): void;
 }
+type TimerInput = { label: string; durationSec: number | null; endsAt: string | null };
+export type Resumable = Pick<LiveState, 'index' | 'screen' | 'message' | 'countdown' | 'stageTimer'> & { playlist: Playlist };
 
 export const CLOSED_OUTPUT: OutputStatus = { open: false, health: 'ok', fullscreen: false, displayId: null, displayLabel: null, width: 0, height: 0, message: null };
 
 const withoutNotes = (s: Slide | undefined): Slide | null => (s ? { ...s, notes: '' } : null);
 const mediaOf = (s: Slide | null | undefined): string[] => (s ? s.elements.flatMap((e) => (e.type === 'video' ? [e.mediaId] : [])) : []);
+
+const groupAt = (p: Playlist | null, index: number): LiveGroup | undefined => p?.groups.find((g) => index >= g.start && index < g.start + g.count);
+
+/** Something is on the audience screen, or would be if its window were open. */
+export const isShowing = (s: LiveState): boolean => s.live || !!s.message || !!s.countdown;
+
+/** The slide on air has a clip that can be heard right now. Clips made only for sound (one pixel) play on behind a cover. */
+export function clipIsHeard({ live, output, screen, playlist, index, transport }: LiveState): boolean {
+  if (!live || !output.open || !transport.playing || transport.muted || transport.volume === 0) return false;
+  return !!playlist?.slides[index]?.elements.some((e) => e.type === 'video' && !e.muted && (screen === 'slides' || e.width <= 2));
+}
 
 const wordsOf = (s: Slide): string => s.elements.flatMap((e) => (e.type === 'text' && e.role !== 'reference' && e.role !== 'label' ? [e.text] : [])).join('\n');
 
@@ -33,12 +52,14 @@ export function findAgain(current: Slide, index: number, { slides, groups }: Pla
 
 /** The live state machine. Owned by the main process; knows nothing about windows. */
 export class LiveController {
-  private s: LiveState = { revision: 0, live: false, screen: 'slides', playlist: null, index: 0, transport: { playing: true, muted: false, volume: 1, seek: null }, output: CLOSED_OUTPUT };
+  private s: LiveState = { revision: 0, live: false, screen: 'slides', playlist: null, index: 0, transport: { playing: true, muted: false, volume: 1, seek: null }, output: CLOSED_OUTPUT, message: null, countdown: null, stageTimer: null };
   private lastStep = -Infinity;
   private timer: unknown = null;
   private timerStarted = 0;
   private remainingMs: number | null = null;
   private lastProgress: MediaProgress | null = null;
+  /** Ends the message or the countdown when its time is up. */
+  private expiry: unknown = null;
   private readonly listeners = new Set<(s: LiveState) => void>();
 
   constructor(private readonly d: LiveDeps) {}
@@ -53,11 +74,11 @@ export class LiveController {
 
   command(c: LiveCommand): LiveState {
     switch (c.type) {
-      case 'goLive': this.start(c.playlist, c.index, 'slides'); break;
+      case 'goLive': this.start(c.playlist, c.index); break;
       case 'next': this.step(1); break;
       case 'previous': this.step(-1); break;
       case 'select': if (this.s.live) this.moveTo(c.index); break;
-      case 'screen': if (this.s.live) this.cover(c.screen); break;
+      case 'screen': if (isShowing(this.s)) this.cover(c.screen); break;
       case 'update': this.update(c.playlist); break;
       case 'transport': this.transport(c.patch); break;
       case 'stop': this.stop(); break;
@@ -65,18 +86,86 @@ export class LiveController {
     return this.s;
   }
 
-  start(playlist: Playlist, index: number, screen: LiveScreen): void {
+  private start(playlist: Playlist, index: number): void {
+    const { countdown } = this.s;
+    this.enter({ playlist, index, screen: 'slides', countdown: countdown?.mode === 'full' ? null : countdown });
+    this.enterGroup(undefined);
+  }
+
+  /** Carries on after a crash. Music stays off, and what has run out in the meantime is dropped. */
+  resume({ playlist, index, screen, message, countdown, stageTimer }: Resumable): void {
+    const now = this.d.clock();
+    const left = <T extends Countdown | StageTimer>(timer: T | null): T | null => (timer && remainingOf(timer, now) > 0 ? timer : null);
+    this.enter({ playlist, index, screen, message: message && (message.until === null || message.until > now) ? message : null, countdown: left(countdown), stageTimer: left(stageTimer) });
+  }
+
+  private enter(patch: Partial<LiveState> & { playlist: Playlist; index: number }): void {
     this.lastStep = -Infinity;
     this.enterSlide();
-    this.set({ live: true, screen, playlist, index: Math.min(Math.max(0, index), playlist.slides.length - 1), transport: { ...this.s.transport, playing: true, seek: null } });
+    this.set({ ...patch, live: true, index: Math.min(Math.max(0, patch.index), patch.playlist.slides.length - 1), transport: { ...this.s.transport, playing: true, seek: null } });
     this.restartTimer();
   }
 
+  /** Ends everything the congregation sees. The speaker's timer goes on. */
   stop(): void {
     this.cancelTimer();
     this.remainingMs = null;
     this.lastProgress = null;
-    if (this.s.live) this.set({ live: false, screen: 'slides', playlist: null, index: 0, transport: { ...this.s.transport, playing: true, seek: null } });
+    if (isShowing(this.s)) this.set({ live: false, screen: 'slides', playlist: null, index: 0, message: null, countdown: null, transport: { ...this.s.transport, playing: true, seek: null } });
+  }
+
+  /* ---------- Messages and timers ---------- */
+
+  showMessage(m: Omit<LiveMessage, 'id' | 'until'> & { durationSec: number | null }): void {
+    const { durationSec, ...rest } = m;
+    this.set({ message: { ...rest, id: uid(), until: durationSec === null ? null : this.d.clock() + durationSec * 1000 } });
+  }
+  clearMessage(): void { if (this.s.message) this.set({ message: null }); }
+
+  startCountdown(o: TimerInput & Pick<Countdown, 'mode' | 'doneText' | 'look'>): void {
+    const { mode, doneText, look } = o;
+    this.set({ countdown: { ...newTimer(o, this.d.clock()), mode, doneText: doneText.trim(), look } });
+  }
+  startStageTimer(o: TimerInput & { warnSec: number }): void { this.set({ stageTimer: { ...newTimer(o, this.d.clock()), warnMs: o.warnSec * 1000 } }); }
+
+  pauseTimerOf(kind: TimerKind): void {
+    // A finished countdown is showing its closing text; there is nothing left to pause.
+    this.changeTimer(kind, (timer, now) => (kind === 'audience' && remainingOf(timer, now) <= 0 ? timer : paused(timer, now)));
+  }
+  resumeTimerOf(kind: TimerKind): void { this.changeTimer(kind, resumed); }
+  addTime(kind: TimerKind, sec: number): void { this.changeTimer(kind, (timer, now) => extended(timer, sec * 1000, now, kind === 'stage')); }
+  stopTimerOf(kind: TimerKind): void {
+    if (kind === 'stage' ? this.s.stageTimer : this.s.countdown) this.set(kind === 'stage' ? { stageTimer: null } : { countdown: null });
+  }
+
+  private changeTimer(kind: TimerKind, change: <T extends Countdown | StageTimer>(timer: T, now: number) => T): void {
+    const { countdown, stageTimer } = this.s;
+    const now = this.d.clock();
+    if (kind === 'stage' && stageTimer) {
+      const next = change(stageTimer, now);
+      if (next !== stageTimer) this.set({ stageTimer: next });
+    } else if (kind === 'audience' && countdown) {
+      const next = change(countdown, now);
+      if (next !== countdown) this.set({ countdown: this.isOver(next, now) ? null : next });
+    }
+  }
+
+  private isOver(c: Countdown, now: number): boolean { return !c.doneText && remainingOf(c, now) <= 0; }
+
+  private scheduleExpiry(): void {
+    if (this.expiry !== null) this.d.clearTimer(this.expiry);
+    this.expiry = null;
+    const { message, countdown } = this.s;
+    const ends = [message?.until, countdown?.doneText ? null : countdown?.endsAt].filter((x) => typeof x === 'number');
+    if (ends.length) this.expiry = this.d.setTimer(() => { this.expiry = null; this.expire(); }, Math.max(0, Math.min(...ends) - this.d.clock()));
+  }
+  private expire(): void {
+    const now = this.d.clock();
+    const { message, countdown } = this.s;
+    const patch = { ...(message?.until && message.until <= now && { message: null }), ...(countdown && this.isOver(countdown, now) && { countdown: null }) };
+    // The two clocks can differ by a millisecond.
+    if (Object.keys(patch).length) this.set(patch);
+    else this.scheduleExpiry();
   }
 
   setOutput(output: OutputStatus): void {
@@ -88,9 +177,9 @@ export class LiveController {
 
   /** Everything the audience window is told; operator notes stop here. */
   frame(): OutputFrame {
-    const { revision, live, screen, playlist, index, transport } = this.s;
+    const { revision, live, screen, playlist, index, transport, message, countdown } = this.s;
     return {
-      revision, live, screen, transport, width: playlist?.width ?? 1920, height: playlist?.height ?? 1080, logoMediaId: this.d.logoMediaId(),
+      revision, live, screen, transport, message, countdown, width: playlist?.width ?? countdown?.look.width ?? 1920, height: playlist?.height ?? countdown?.look.height ?? 1080, logoMediaId: this.d.logoMediaId(),
       slide: live ? withoutNotes(playlist?.slides[index]) : null, next: live ? withoutNotes(playlist?.slides[index + 1]) : null,
     };
   }
@@ -109,7 +198,10 @@ export class LiveController {
   }
 
   private set(patch: Partial<LiveState>): void {
-    this.s = { ...this.s, ...patch, revision: this.s.revision + 1 };
+    const next = { ...this.s, ...patch, revision: this.s.revision + 1 };
+    // A cover ends with what it covered, so the next message is not hidden by it.
+    this.s = isShowing(next) ? next : { ...next, screen: 'slides' };
+    if ('message' in patch || 'countdown' in patch) this.scheduleExpiry();
     for (const l of this.listeners) l(this.s);
   }
 
@@ -124,8 +216,10 @@ export class LiveController {
     const { playlist } = this.s;
     if (!playlist || index < 0 || index >= playlist.slides.length || index === this.s.index) return false;
     this.enterSlide();
+    const from = groupAt(playlist, this.s.index);
     this.set({ index, transport: { ...this.s.transport, playing: true, seek: null } });
     this.restartTimer();
+    this.enterGroup(from);
     return true;
   }
 
@@ -162,6 +256,10 @@ export class LiveController {
   }
 
   private enterSlide(): void { this.lastProgress = null; }
+  private enterGroup(from: LiveGroup | undefined): void {
+    const to = groupAt(this.s.playlist, this.s.index);
+    if (to?.music && to.id !== from?.id) this.d.onMusic(to.music);
+  }
 
   /* ---------- Auto-advance: the time left is kept while the slide is covered ---------- */
 

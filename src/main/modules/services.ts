@@ -2,6 +2,7 @@ import { serviceItemSchema, serviceSchema, uid, type Service, type ServiceItem }
 import type { Database } from '../core/database';
 import { UserError } from '../core/errors';
 import { nowIso } from '../core/text';
+import { t } from '../../shared/i18n';
 
 interface Row { id: string; name: string; date: string | null; is_template: number; notes: string; created_at: string; updated_at: string }
 
@@ -15,13 +16,13 @@ export class Services {
   find(id: string): Service | null { return this.hydrate(this.db.all<Row>('SELECT * FROM services WHERE id = ?', id))[0] ?? null; }
   get(id: string): Service {
     const s = this.find(id);
-    if (!s) throw new UserError('That service no longer exists.');
+    if (!s) throw new UserError(t('That service no longer exists.'));
     return s;
   }
 
   save(input: Service): Service {
     const s = serviceSchema.parse(input);
-    if (new Set(s.items.map((i) => i.id)).size !== s.items.length) throw new UserError('Two items in this service share the same id. Remove one and add it again.');
+    if (new Set(s.items.map((i) => i.id)).size !== s.items.length) throw new UserError(t('Two items in this service share the same id. Remove one and add it again.'));
     this.db.tx(() => {
       this.db.run(
         `INSERT INTO services (id, name, date, is_template, notes, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)

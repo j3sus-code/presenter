@@ -1,19 +1,21 @@
-import { defaultSettings, settingsSchema, type Settings } from '../../shared/model';
+import { defaultSettings, settingsSchema, type Language, type Settings, type ShortcutAction } from '../../shared/model';
 import { describeAccelerator, shortcutConflicts } from '../../shared/shortcuts';
 import type { Database } from '../core/database';
 import { UserError } from '../core/errors';
+import { t } from '../../shared/i18n';
 
-const ACTION_NAMES = { next: 'Next', previous: 'Previous', goLive: 'Go live', black: 'Black', clear: 'Clear', logo: 'Logo', restore: 'Restore', exitFullscreen: 'Leave full screen' } as const;
+const actionNames = (): Record<ShortcutAction, string> => ({ next: t('Next'), previous: t('Previous'), goLive: t('Go live'), black: t('Black'), clear: t('Clear'), logo: t('Logo'), restore: t('Restore'), exitFullscreen: t('Leave full screen') });
 const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
 
 export class SettingsStore {
   private cache: Settings | null = null;
-  constructor(private readonly db: Database) {}
+  /** `language` applies until one has been chosen. */
+  constructor(private readonly db: Database, private readonly language: Language = 'en') {}
 
   /** Stored values over defaults, field by field, so a new or damaged field falls back alone. */
   get(): Settings {
     if (this.cache) return structuredClone(this.cache);
-    const merged: Record<string, unknown> = structuredClone(defaultSettings);
+    const merged: Record<string, unknown> = { ...structuredClone(defaultSettings), language: this.language };
     for (const { key, value } of this.db.all<{ key: string; value: string }>('SELECT key, value FROM settings')) {
       if (!(key in settingsSchema.shape)) continue;
       let stored: unknown;
@@ -29,7 +31,7 @@ export class SettingsStore {
   update(patch: Partial<Settings>): Settings {
     if (patch.shortcuts) {
       const conflict = shortcutConflicts(patch.shortcuts)[0];
-      if (conflict) throw new UserError(`${describeAccelerator(conflict.accelerator)} is already used for ${conflict.actions.map((a) => ACTION_NAMES[a]).join(' and ')}. Choose another key.`);
+      if (conflict) throw new UserError(t('{key} is already used for {actions}. Choose another key.', { key: describeAccelerator(conflict.accelerator), actions: conflict.actions.map((a) => actionNames()[a]).join(t(' and ')) }));
     }
     const next = settingsSchema.parse({ ...this.get(), ...patch });
     this.db.tx(() => {

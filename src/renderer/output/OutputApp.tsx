@@ -2,6 +2,7 @@ import { Component, useEffect, useLayoutEffect, useReducer, useRef, useState, ty
 import type { OutputFrame } from '../../shared/live';
 import { FONT_FAMILIES, type Slide } from '../../shared/model';
 import { mediaUrl } from '../../shared/contract';
+import { Overlays } from '../render/Overlays';
 import { BackgroundLayer, ElementsLayer, StageBox } from '../render/SlideView';
 import { EMPTY_STAGE, isMoving, present, settled, type Layer, type Stage } from './layers';
 import { applyTransport, type Applied } from './playback';
@@ -96,6 +97,7 @@ export function OutputApp() {
   usePreload(frame?.next ?? null);
   useMediaProgress(root);
 
+  // While the logo is up it covers the countdown, yet a message still shows: hence the logo below and no countdown.
   if (label !== null) return <div className="identify">{label}</div>;
   return (
     <div ref={root} data-testid="output" data-live={live} data-screen={screen} style={{ position: 'absolute', inset: 0 }}>
@@ -106,7 +108,16 @@ export function OutputApp() {
         </div>
       </StageBox>
       <div className="cover" data-on={!live || screen === 'black' || screen === 'logo'} />
-      <div className="cover" data-on={live && screen === 'logo'} data-testid="logo">{logo && <img alt="" src={mediaUrl(logo)} />}</div>
+      <div className="cover" data-on={screen === 'logo'} data-testid="logo">{logo && <img alt="" src={mediaUrl(logo)} />}</div>
+      {frame && (
+        <div className="overlays">
+          <Quiet>
+            <StageBox width={frame.width} height={frame.height}>
+              <Overlays message={frame.message} countdown={screen === 'logo' ? null : frame.countdown} width={frame.width} height={frame.height} hidden={screen === 'black'} />
+            </StageBox>
+          </Quiet>
+        </div>
+      )}
     </div>
   );
 }

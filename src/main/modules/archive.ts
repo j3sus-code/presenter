@@ -18,9 +18,17 @@ import { withNewIds, type Presentations } from './presentations';
 import type { Services } from './services';
 import type { Songs } from './songs';
 import type { Themes } from './themes';
+import { t, tn } from '../../shared/i18n';
 
 export type ArchiveType = 'presentation' | 'songs' | 'theme' | 'service';
-const TYPE_NAMES: Record<ArchiveType, string> = { presentation: 'a presentation. Import it from Presentations', songs: 'songs. Import it from Songs', theme: 'a theme. Import it from Templates', service: 'a service. Import it from the Service Planner' };
+function wrongPlace(type: ArchiveType): string {
+  switch (type) {
+    case 'presentation': return t('This file contains a presentation. Import it from Presentations.');
+    case 'songs': return t('This file contains songs. Import it from Songs.');
+    case 'theme': return t('This file contains a theme. Import it from Templates.');
+    case 'service': return t('This file contains a service. Import it from the Service Planner.');
+  }
+}
 const MAX_MANIFEST = 128 * 1024 * 1024;
 
 const mediaEntrySchema = z.object({ id: z.string().min(1).max(64), entry: z.string().min(1).max(200), name: z.string().trim().min(1).max(200), originalName: z.string().max(260), category: z.enum(mediaCategories) });
@@ -33,11 +41,15 @@ const manifestSchema = z.object({
 type Manifest = z.infer<typeof manifestSchema>;
 type Content = Pick<Manifest, 'presentations' | 'songs' | 'themes' | 'announcements' | 'service'>;
 
-const MEDIA_KEYS = new Set(['mediaId', 'imageMediaId']);
+const MEDIA_KEYS = new Set(['mediaId', 'imageMediaId', 'mediaIds']);
 /** Every media id mentioned anywhere in a document. */
 export function mediaIdsIn(value: unknown, into = new Set<string>()): Set<string> {
   if (Array.isArray(value)) for (const v of value) mediaIdsIn(v, into);
-  else if (value && typeof value === 'object') for (const [k, v] of Object.entries(value)) { if (MEDIA_KEYS.has(k) && typeof v === 'string') into.add(v); else mediaIdsIn(v, into); }
+  else if (value && typeof value === 'object') for (const [k, v] of Object.entries(value)) {
+    const ids = MEDIA_KEYS.has(k) ? [v].flat().filter((x) => typeof x === 'string') : [];
+    if (ids.length) for (const id of ids) into.add(id);
+    else mediaIdsIn(v, into);
+  }
   return into;
 }
 
@@ -95,16 +107,16 @@ export class Archive {
     const zip = await ZipReader.open(file);
     const temp = join(this.d.paths.temp, `import-${uid()}`);
     try {
-      if (zip.size('manifest.json') === null) throw new UserError(`${basename(file)} is not a Chancel file.`);
+      if (zip.size('manifest.json') === null) throw new UserError(t('{file} is not a Chancel file.', { file: basename(file) }));
       const raw = parseJson((await zip.read('manifest.json', MAX_MANIFEST)).toString('utf8'), basename(file));
       const kind = z.object({ format: z.literal('chancel'), version: z.number(), type: z.string() }).safeParse(raw);
-      if (!kind.success) throw new UserError(`${basename(file)} is not a Chancel file.`);
-      if (kind.data.version > 1) throw new UserError('This file was made by a newer version of Chancel. Install the latest version to import it.');
+      if (!kind.success) throw new UserError(t('{file} is not a Chancel file.', { file: basename(file) }));
+      if (kind.data.version > 1) throw new UserError(t('This file was made by a newer version of Chancel. Install the latest version to import it.'));
       const parsed = manifestSchema.safeParse(raw);
-      if (!parsed.success) throw new UserError(`${basename(file)} is damaged: its contents do not follow the Chancel format.`);
+      if (!parsed.success) throw new UserError(t('{file} is damaged: its contents do not follow the Chancel format.', { file: basename(file) }));
       const m = parsed.data;
-      if (m.type !== expected) throw new UserError(`This file contains ${TYPE_NAMES[m.type]}.`);
-      if (expected === 'service' && !m.service) throw new UserError(`${basename(file)} is damaged: the service itself is missing.`);
+      if (m.type !== expected) throw new UserError(wrongPlace(m.type));
+      if (expected === 'service' && !m.service) throw new UserError(t('{file} is damaged: the service itself is missing.', { file: basename(file) }));
       await mkdir(temp, { recursive: true });
       const warnings: string[] = [];
       const mediaIds = await this.importMedia(zip, m, temp, warnings);
@@ -121,21 +133,21 @@ export class Archive {
       const path = join(temp, String(i));
       try { await zip.extract(entry.entry, path); } catch (e) {
         if (!(e instanceof UserError)) throw e;
-        warnings.push(`“${entry.name}” could not be read from the file.`);
+        warnings.push(t('“{name}” could not be read from the file.', { name: entry.name }));
         continue;
       }
       // The normal import checks the bytes again and reuses a file the library already has.
       const { imported, failed } = await this.d.media.import([{ path, name: entry.originalName || entry.name, category: entry.category }]);
       await rm(path, { force: true });
       if (imported[0]) ids.set(entry.id, imported[0].id);
-      else warnings.push(`“${entry.name}” was left out: ${failed[0]?.reason ?? 'it could not be read.'}`);
+      else warnings.push(t('“{name}” was left out: {reason}', { name: entry.name, reason: failed[0]?.reason ?? t('it could not be read.') }));
     }
     return ids;
   }
 
   private store(m: Manifest, media: Map<string, string>, warnings: string[]): ImportSummary {
     const lost = [...mediaIdsIn({ p: m.presentations, t: m.themes, a: m.announcements, s: m.service })].filter((id) => !media.has(id)).length;
-    if (lost) warnings.push(`${lost === 1 ? 'One picture or video is' : `${lost} pictures or videos are`} not in the file and had to be left out.`);
+    if (lost) warnings.push(tn(lost, 'One media file is missing from the import and was left out.', '{n} media files are missing from the import and were left out.'));
     const themes = new Map(m.themes.map((t) => [t.id, this.d.themes.save(remapMedia({ ...t, id: uid(), builtIn: false }, media)).id]));
     const themeId = (id: string | null) => (id === null ? null : (themes.get(id) ?? (this.d.themes.find(id) ? id : null)));
     const songs = new Map(m.songs.map((s) => [s.id, this.storeSong({ ...s, themeId: themeId(s.themeId) }, m.type === 'service')]));
@@ -156,7 +168,7 @@ export class Archive {
 
   /** A song already in the library, word for word, is reused so weekly service files do not pile up copies. */
   private storeSong(song: Song, reuse: boolean): Song {
-    const words = (s: Song) => fold([s.title, s.author, ...s.sections.map((x) => `${x.label} ${x.text}`)].join(' '));
+    const words = (s: Song) => fold([s.title, s.author, ...s.sections.map((x) => `${x.label} ${x.text} ${x.translation}`)].join(' '));
     const labels = (s: Song) => JSON.stringify(s.arrangements.map((a) => a.sectionIds.map((id) => s.sections.findIndex((x) => x.id === id))));
     const same = reuse ? this.d.songs.list({ query: song.title }).find((s) => words(s) === words(song) && labels(s) === labels(song)) : undefined;
     return same ?? this.d.songs.save({ ...song, id: uid() });
@@ -171,10 +183,10 @@ export class Archive {
 
   private remapService(m: Manifest, media: Map<string, string>, songs: Map<string, Song>, presentations: Map<string, Presentation>, announcements: Map<string, string>, warnings: string[]): Service {
     const installed = this.d.bible.translations();
-    const codes = new Map(m.translations.map((t) => [t.id, t.code.toLowerCase()]));
-    const dangling = (i: ServiceItem) => { warnings.push(`“${i.title}” refers to something that is not in the file.`); return i; };
+    const codes = new Map(m.translations.map((x) => [x.id, x.code.toLowerCase()]));
+    const dangling = (i: ServiceItem) => { warnings.push(t('“{name}” refers to something that is not in the file.', { name: i.title })); return i; };
     const items = m.service!.items.map((original): ServiceItem => {
-      const i = { ...original, id: uid() };
+      const i = { ...original, id: uid(), music: remapMusic(original.music, media) };
       switch (i.type) {
         case 'song': {
           const song = songs.get(i.songId);
@@ -188,9 +200,11 @@ export class Archive {
         case 'announcement': { if (!i.announcementId) return i; const id = announcements.get(i.announcementId); return id ? { ...i, announcementId: id } : dangling(i); }
         case 'bible': {
           const code = codes.get(i.passage.translationId);
-          const t = installed.find((x) => x.id === i.passage.translationId) ?? installed.find((x) => x.code.toLowerCase() === code);
-          if (t) return { ...i, passage: passageSchema.parse({ ...i.passage, translationId: t.id }) };
-          warnings.push(`“${i.title}” uses a Bible translation${code ? ` (${code.toUpperCase()})` : ''} that is not installed here.`);
+          const found = installed.find((x) => x.id === i.passage.translationId) ?? installed.find((x) => x.code.toLowerCase() === code);
+          if (found) return { ...i, passage: passageSchema.parse({ ...i.passage, translationId: found.id }) };
+          warnings.push(code
+            ? t('“{name}” uses a Bible translation ({code}) that is not installed here.', { name: i.title, code: code.toUpperCase() })
+            : t('“{name}” uses a Bible translation that is not installed here.', { name: i.title }));
           return i;
         }
         case 'segment': return i;
@@ -215,5 +229,11 @@ function remapMedia<T extends Presentation | Theme | Announcement>(doc: T, ids: 
     }));
   };
   return walk(doc) as T;
+}
+/** Tracks that did not arrive are dropped; an item left without any no longer touches the music. */
+function remapMusic(music: ServiceItem['music'], ids: Map<string, string>): ServiceItem['music'] {
+  if (music?.action !== 'play') return music;
+  const mediaIds = music.mediaIds.flatMap((id) => ids.get(id) ?? []);
+  return mediaIds.length ? { action: 'play', mediaIds } : null;
 }
 const isMediaNode = (v: unknown): v is { mediaId: string } => !!v && typeof v === 'object' && 'mediaId' in v && typeof v.mediaId === 'string';

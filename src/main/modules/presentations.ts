@@ -5,6 +5,7 @@ import { UserError } from '../core/errors';
 import { fold, groupBy, nowIso, searchTerms } from '../core/text';
 import { scaleTheme } from './stage';
 import type { Themes } from './themes';
+import { t } from '../../shared/i18n';
 
 interface Row { id: string; name: string; kind: Presentation['kind']; theme_id: string | null; song_id: string | null; width: number; height: number; created_at: string; updated_at: string }
 interface SlideRow { presentation_id: string; id: string; label: string; background: string; transition: string; auto_advance_sec: number | null; notes: string }
@@ -30,7 +31,7 @@ export class Presentations {
 
   get(id: string): Presentation {
     const p = this.find(id);
-    if (!p) throw new UserError('That presentation no longer exists.');
+    if (!p) throw new UserError(t('That presentation no longer exists.'));
     return p;
   }
 
@@ -41,7 +42,7 @@ export class Presentations {
 
   save(input: Presentation): Presentation {
     const p = presentationSchema.parse(input);
-    if (new Set(p.slides.map((s) => s.id)).size !== p.slides.length) throw new UserError('Two slides share the same id. Duplicate the slide again and delete the first copy.');
+    if (new Set(p.slides.map((s) => s.id)).size !== p.slides.length) throw new UserError(t('Two slides share the same id. Duplicate the slide again and delete the first copy.'));
     this.db.tx(() => {
       const existing = this.db.get<{ created_at: string }>('SELECT created_at FROM presentations WHERE id = ?', p.id);
       this.db.run(
@@ -63,7 +64,7 @@ export class Presentations {
 
   duplicate(id: string): Presentation {
     const p = this.get(id);
-    return this.save({ ...withNewIds(p), name: `${p.name.slice(0, 190)} copy` });
+    return this.save({ ...withNewIds(p), name: t('{name} copy', { name: p.name.slice(0, 180) }) });
   }
 
   remove(id: string): void { this.db.run('DELETE FROM presentations WHERE id = ?', id); }

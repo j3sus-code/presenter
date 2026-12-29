@@ -3,6 +3,7 @@ import { uid, type Song, type SongSection } from '../../shared/model';
 import { UserError } from '../core/errors';
 import { child, childrenOf, parseXml, textOf, type XmlNode } from '../core/xml';
 import { blankSong } from './songs';
+import { t } from '../../shared/i18n';
 
 const FIELD = /^\s*(title|author|copyright|ccli|key|tempo)\s*:\s*(.*\S)\s*$/i;
 const tempoOf = (s: string): number | null => { const n = Math.round(Number(/\d+(\.\d+)?/.exec(s)?.[0])); return n >= 20 && n <= 300 ? n : null; };
@@ -16,14 +17,26 @@ export function songFromText(text: string, fileName: string): Song {
     if (m) fields[m[1]!.toLowerCase()] = m[2]!;
   }
   const sections = parseLyrics(lines.join('\n')).filter((s) => s.text);
-  if (!sections.length) throw new UserError('The file has no lyrics in it.');
+  if (!sections.length) throw new UserError(t('The file has no lyrics in it.'));
   return blankSong({
-    title: (fields.title ?? fileName).trim().slice(0, 200) || 'Untitled song', author: (fields.author ?? '').slice(0, 300), copyright: (fields.copyright ?? '').slice(0, 500),
+    title: (fields.title ?? fileName).trim().slice(0, 200) || t('Untitled song'), author: (fields.author ?? '').slice(0, 300), copyright: (fields.copyright ?? '').slice(0, 500),
     ccli: (fields.ccli ?? '').slice(0, 40), key: (fields.key ?? '').slice(0, 12), tempo: tempoOf(fields.tempo ?? ''), sections,
   });
 }
 
-export const KINDS: Record<string, [SongSection['kind'], string]> = { v: ['verse', 'Verse'], c: ['chorus', 'Chorus'], p: ['pre-chorus', 'Pre-Chorus'], b: ['bridge', 'Bridge'], e: ['outro', 'Ending'], i: ['custom', 'Intro'], o: ['custom', 'Other'] };
+/** What the one-letter section codes of OpenLyrics and OpenLP mean, with a label in the current language. `n` is its number, if any. */
+export function sectionOf(code: string, n = ''): Pick<SongSection, 'kind' | 'label'> | null {
+  switch (code) {
+    case 'v': return { kind: 'verse', label: n ? t('Verse {n}', { n }) : t('Verse') };
+    case 'c': return { kind: 'chorus', label: n ? t('Chorus {n}', { n }) : t('Chorus') };
+    case 'p': return { kind: 'pre-chorus', label: n ? t('Pre-Chorus {n}', { n }) : t('Pre-Chorus') };
+    case 'b': return { kind: 'bridge', label: n ? t('Bridge {n}', { n }) : t('Bridge') };
+    case 'e': return { kind: 'outro', label: n ? t('Ending {n}', { n }) : t('Ending') };
+    case 'i': return { kind: 'custom', label: n ? t('Intro {n}', { n }) : t('Intro') };
+    case 'o': return { kind: 'custom', label: n ? t('Other {n}', { n }) : t('Other') };
+    default: return null;
+  }
+}
 
 /** Lyrics of one <lines> block: <br/> is a line break; chords and comments are dropped, the words around them kept. */
 function lyricText(n: XmlNode): string {
@@ -37,26 +50,30 @@ function lyricText(n: XmlNode): string {
 /** https://docs.openlyrics.org */
 export function songFromOpenLyrics(source: string, fileName: string): Song {
   const root = parseXml(source);
-  if (root.name !== 'song' || !child(root, 'lyrics')) throw new UserError('This XML file is not an OpenLyrics song.');
+  if (root.name !== 'song' || !child(root, 'lyrics')) throw new UserError(t('This XML file is not an OpenLyrics song.'));
   const p = child(root, 'properties');
   const field = (name: string) => textOf(child(p, name)).trim();
   const byName = new Map<string, string>();
-  const languages = new Set(childrenOf(child(root, 'lyrics'), 'verse').map((v) => v.attrs.lang ?? ''));
-  const first = [...languages][0];
-  const sections: SongSection[] = childrenOf(child(root, 'lyrics'), 'verse').filter((v) => (v.attrs.lang ?? '') === first).map((v) => {
-    const m = /^([a-z])(\d*)([a-z]?)$/i.exec(v.attrs.name ?? '');
-    const [kind, base] = KINDS[m?.[1]?.toLowerCase() ?? ''] ?? ['custom', v.attrs.name || 'Section'];
-    const text = childrenOf(v, 'lines').map((l) => lyricText(l).split('\n').map((s) => s.trim()).filter(Boolean).join('\n')).filter(Boolean).join('\n');
-    const section = { id: uid(), kind, label: `${base}${m?.[2] ? ` ${m[2]}` : ''}${m?.[3] ?? ''}`.slice(0, 80), text };
+  const all = childrenOf(child(root, 'lyrics'), 'verse');
+  // The same words in other letters are neither the song nor its translation.
+  const verses = all.some((v) => !v.attrs.translit) ? all.filter((v) => !v.attrs.translit) : all;
+  const [first, second] = new Set(verses.map((v) => v.attrs.lang ?? ''));
+  const inLanguage = (lang: string | undefined) => verses.filter((v) => (v.attrs.lang ?? '') === lang).map((v, i) => ({ v, name: v.attrs.name || `#${i}` }));
+  const textIn = (v: XmlNode) => childrenOf(v, 'lines').map((l) => lyricText(l).split('\n').map((s) => s.trim()).filter(Boolean).join('\n')).filter(Boolean).join('\n');
+  const translations = new Map((second === undefined ? [] : inLanguage(second)).map(({ v, name }) => [name, textIn(v)]));
+  const sections: SongSection[] = inLanguage(first).map(({ v, name }) => {
+    const m = /^([a-z])(\d*)([a-z]?)$/i.exec(name);
+    const { kind, label } = sectionOf(m?.[1]?.toLowerCase() ?? '', `${m?.[2] ?? ''}${m?.[3] ?? ''}`) ?? { kind: 'custom' as const, label: v.attrs.name || t('Section') };
+    const section = { id: uid(), kind, label: label.slice(0, 80), text: textIn(v), translation: translations.get(name) ?? '' };
     if (v.attrs.name) byName.set(v.attrs.name, section.id);
     return section;
   }).filter((s) => s.text);
-  if (!sections.length) throw new UserError('The file has no lyrics in it.');
+  if (!sections.length) throw new UserError(t('The file has no lyrics in it.'));
   const order = field('verseOrder').split(/\s+/).map((n) => byName.get(n)).filter((id): id is string => !!id && sections.some((s) => s.id === id));
   return blankSong({
-    title: (textOf(childrenOf(child(p, 'titles'), 'title')[0]).trim() || fileName).slice(0, 200) || 'Untitled song',
+    title: (textOf(childrenOf(child(p, 'titles'), 'title')[0]).trim() || fileName).slice(0, 200) || t('Untitled song'),
     author: childrenOf(child(p, 'authors'), 'author').map((a) => textOf(a).trim()).filter(Boolean).join(', ').slice(0, 300),
     copyright: field('copyright').slice(0, 500), ccli: field('ccliNo').slice(0, 40), key: field('key').slice(0, 12), tempo: tempoOf(field('tempo')),
-    category: textOf(childrenOf(child(p, 'themes'), 'theme')[0]).trim().slice(0, 80), sections, arrangements: order.length ? [{ id: uid(), name: 'Sung order', sectionIds: order.slice(0, 300) }] : [],
+    category: textOf(childrenOf(child(p, 'themes'), 'theme')[0]).trim().slice(0, 80), sections, arrangements: order.length ? [{ id: uid(), name: t('Sung order'), sectionIds: order.slice(0, 300) }] : [],
   });
 }

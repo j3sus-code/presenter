@@ -3,8 +3,9 @@ import { headingKind } from '../../shared/generate';
 import { uid, type Song, type SongSection } from '../../shared/model';
 import { UserError } from '../core/errors';
 import { child, childrenOf, parseXml, textOf } from '../core/xml';
-import { KINDS } from './song-formats';
+import { sectionOf } from './song-formats';
 import { blankSong } from './songs';
+import { t } from '../../shared/i18n';
 
 interface Row { id: number; song_book_id: number | null; title: string | null; alternate_title: string | null; lyrics: string | null; verse_order: string | null; copyright: string | null; ccli_number: string | null; song_number: string | null }
 
@@ -59,11 +60,11 @@ function sectionsOf(source: string): { sections: SongSection[]; byName: Map<stri
     const text = texts[i];
     if (!text) return [];
     const type = typeOf(v.attrs.type);
-    const [kind, base] = KINDS[type] ?? KINDS.o!;
     // Counted afresh, so a song never starts at "Verse 2".
     const n = (numbers.get(type) ?? 0) + 1;
     numbers.set(type, n);
-    const section: SongSection = { id: uid(), kind, label: type === 'v' || counts.get(type)!.size > 1 ? `${base} ${n}` : base, text };
+    const number = type === 'v' || counts.get(type)!.size > 1 ? String(n) : '';
+    const section: SongSection = { id: uid(), ...(sectionOf(type, number) ?? sectionOf('o', number)!), text, translation: '' };
     byName.set(`${type}${v.attrs.label ?? '1'}`, section.id);
     return [section];
   });
@@ -87,7 +88,7 @@ export function songsFromOpenLp(path: string): { songs: Song[]; skipped: number 
     db = new DatabaseSync(path, { readOnly: true });
     db.exec('PRAGMA trusted_schema = OFF');
     const tables = new Set(db.prepare("SELECT name FROM sqlite_master WHERE type = 'table'").all().map((r) => String(r.name)));
-    if (!['songs', 'authors', 'authors_songs'].every((t) => tables.has(t))) throw new UserError('This database does not contain OpenLP songs.');
+    if (!['songs', 'authors', 'authors_songs'].every((t) => tables.has(t))) throw new UserError(t('This database does not contain OpenLP songs.'));
     const books = new Map(tables.has('song_books') ? db.prepare('SELECT id, name FROM song_books').all().map((r) => [Number(r.id), String(r.name ?? '').trim()]) : []);
     const authors = new Map<number, string[]>();
     for (const r of db.prepare('SELECT DISTINCT s.song_id AS song, a.display_name AS name FROM authors_songs s JOIN authors a ON a.id = s.author_id').all()) {
@@ -104,13 +105,13 @@ export function songsFromOpenLp(path: string): { songs: Song[]; skipped: number 
         songs.push(blankSong({
           title: titleOf(row, sections), author: (authors.get(Number(row.id)) ?? []).join(', ').slice(0, 300), copyright: (row.copyright ?? '').trim().slice(0, 500),
           ccli: String(row.ccli_number ?? '').slice(0, 40), category: (books.get(Number(row.song_book_id)) ?? '').slice(0, 80), sections,
-          arrangements: order.length ? [{ id: uid(), name: 'Sung order', sectionIds: order }] : [],
+          arrangements: order.length ? [{ id: uid(), name: t('Sung order'), sectionIds: order }] : [],
         }));
       } catch { skipped++; }
     }
     return { songs, skipped };
   } catch (e) {
     if (e instanceof UserError) throw e;
-    throw new UserError('This song database is damaged or could not be read.');
+    throw new UserError(t('This song database is damaged or could not be read.'));
   } finally { db?.close(); }
 }
