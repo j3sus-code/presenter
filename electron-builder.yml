@@ -13,6 +13,10 @@ asar: true
 # Executables cannot run from inside the archive.
 asarUnpack:
   - node_modules/ffmpeg-static/**
+# Installed beside Chancel.exe, next to Electron's own licence files.
+extraFiles:
+  - from: LICENSE
+    to: LICENSE.txt
 extraResources:
   - from: resources/bibles
     to: bibles
@@ -29,6 +33,7 @@ win:
     - target: nsis
       arch: [x64]
 nsis:
+  license: LICENSE
   oneClick: false
   perMachine: false
   allowElevation: false

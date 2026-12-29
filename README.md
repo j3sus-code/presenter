@@ -59,3 +59,5 @@ Chancel's own code is under the [MIT License](LICENSE). The software and texts i
 - `ffmpeg-static` ships a **GPL-3.0** FFmpeg build. Distributing it carries GPL obligations; swap in an LGPL build if that does not suit you.
 - World English Bible: public domain. King James Version: public domain except in the United Kingdom.
 - Bundled fonts: SIL Open Font License.
+
+The Windows installer shows the MIT License and installs it as `LICENSE.txt`.

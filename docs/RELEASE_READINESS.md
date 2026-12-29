@@ -48,3 +48,7 @@ A second physical display · a frozen (not crashed) audience window · sessions 
 - The bundled FFmpeg is GPL-3.0; meet its terms or use an LGPL build.
 - "Chancel" has had no trademark search.
 - Electron marks `node:sqlite` as experimental; re-run the integration tests with every Electron upgrade.
+
+## 0.1.1 (30 December 2026)
+
+Adds the MIT License to the installer; the app's own code is unchanged from 0.1.0. Checked with type check, lint, 130 unit tests and 7 operator tests on the packaged app (B2, D1, E1, H5, H6, R1, X12), all passed. The full operator suite was not repeated. The limits above still apply.
