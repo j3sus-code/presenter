@@ -271,7 +271,7 @@ type SectionKind = SongSection['kind'];
 /** Headings in English, Russian and Mongolian. The whole line must be a heading, so a lyric that merely contains the word is safe. An English one is renamed in the app's language. */
 const SECTION_WORDS: [RegExp, SectionKind, ((n: string) => string) | null][] = [
   [/^(verse|v)$/, 'verse', (n) => (n ? t('Verse {n}', { n }) : t('Verse'))], [/^(куплет|бадаг)$/, 'verse', null],
-  [/^pre[- ]?chorus$/, 'pre-chorus', () => t('Pre-Chorus')], [/^(предприпев|пред-припев)$/, 'pre-chorus', null],
+  [/^pre[- ]?chorus$/, 'pre-chorus', () => t('Pre-Chorus')], [/^(предприпев|пред-припев|дахилтын өмнөх)$/, 'pre-chorus', null],
   [/^(chorus|refrain)$/, 'chorus', () => t('Chorus')], [/^(припев|дахилт|дахилга)$/, 'chorus', null],
   [/^bridge$/, 'bridge', () => t('Bridge')], [/^(бридж|мост|гүүр)$/, 'bridge', null],
   [/^(outro|ending)$/, 'outro', () => t('Outro')], [/^(концовка|төгсгөл)$/, 'outro', null],
