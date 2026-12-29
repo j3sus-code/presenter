@@ -41,6 +41,9 @@ nsis:
   # Songs, media and backups stay when the app is removed.
   deleteAppDataOnUninstall: false
 mac:
+  # Signed for this machine only ('ad hoc'): Apple silicon refuses to start programs with no signature at all.
+  identity: '-'
+  hardenedRuntime: false
   icon: resources/icon.png
   category: public.app-category.productivity
   target: [dmg]
