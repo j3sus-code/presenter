@@ -13,10 +13,6 @@ asar: true
 # Executables cannot run from inside the archive.
 asarUnpack:
   - node_modules/ffmpeg-static/**
-# Installed beside Chancel.exe, next to Electron's own licence files.
-extraFiles:
-  - from: LICENSE
-    to: LICENSE.txt
 extraResources:
   - from: resources/bibles
     to: bibles
@@ -28,6 +24,8 @@ electronLanguages: [en-US]
 npmRebuild: false
 artifactName: ${productName}-${version}-${os}-${arch}.${ext}
 win:
+  # Installed beside Chancel.exe, next to Electron's own licence files.
+  extraFiles: [{ from: LICENSE, to: LICENSE.txt }]
   icon: resources/icon.png
   target:
     - target: nsis
@@ -41,10 +39,16 @@ nsis:
   # Songs, media and backups stay when the app is removed.
   deleteAppDataOnUninstall: false
 mac:
+  # Apple's signing allows no loose files outside Resources.
+  extraResources: [{ from: LICENSE, to: LICENSE.txt }]
+  # Signed for this machine only ('ad hoc'): Apple silicon refuses to start programs with no signature at all.
+  identity: '-'
+  hardenedRuntime: false
   icon: resources/icon.png
   category: public.app-category.productivity
   target: [dmg]
 linux:
+  extraFiles: [{ from: LICENSE, to: LICENSE.txt }]
   icon: resources/icon.png
   category: AudioVideo
   target: [AppImage, deb]
