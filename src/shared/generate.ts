@@ -277,15 +277,6 @@ const SECTION_WORDS: [RegExp, SectionKind, ((n: string) => string) | null][] = [
   [/^(outro|ending)$/, 'outro', () => t('Outro')], [/^(концовка|төгсгөл)$/, 'outro', null],
   [/^(tag|intro|interlude|vamp)$/, 'custom', null], [/^(вступление|проигрыш|оршил)$/, 'custom', null],
 ];
-/** Headings in English, Russian and Mongolian. The whole line must be a heading, so a lyric that merely contains the word is safe. */
-const SECTION_WORDS: [RegExp, SectionKind, string | null][] = [
-  [/^(verse|v)$/, 'verse', 'Verse'], [/^(куплет|бадаг)$/, 'verse', null],
-  [/^pre[- ]?chorus$/, 'pre-chorus', 'Pre-Chorus'], [/^(предприпев|пред-припев)$/, 'pre-chorus', null],
-  [/^(chorus|refrain)$/, 'chorus', 'Chorus'], [/^(припев|дахилт|дахилга)$/, 'chorus', null],
-  [/^bridge$/, 'bridge', 'Bridge'], [/^(бридж|мост|гүүр)$/, 'bridge', null],
-  [/^(outro|ending)$/, 'outro', 'Outro'], [/^(концовка|төгсгөл)$/, 'outro', null],
-  [/^(tag|intro|interlude|vamp)$/, 'custom', null], [/^(вступление|проигрыш|оршил)$/, 'custom', null],
-];
 function parseHeading(line: string): Pick<SongSection, 'kind' | 'label'> | null {
   const text = line.trim().replace(/^\[\s*(.*?)\s*\]\s*:?$/, '$1').replace(/\s*:$/, '').normalize('NFC');
   // "Verse 2", "V2", "2 куплет", "1-р бадаг"
