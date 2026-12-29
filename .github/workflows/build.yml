@@ -38,12 +38,12 @@ jobs:
         shell: bash
         run: |
           export CHANCEL_EXE="$PWD/${{ matrix.exe }}"
-          run() { npx playwright test --workers=1 -g "B2|D1|E1 |H5|H6|R1"; }
+          try=(npx playwright test --workers=1 -g "B2|D1|E1 |H5|H6|R1")
           if [ "$RUNNER_OS" = Linux ]; then
             # Ubuntu blocks Chromium's sandbox for programs without an AppArmor profile; the .deb installs one, an unpacked folder has none.
             sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
-            export -f run; xvfb-run -a bash -c run
-          else run; fi
+            xvfb-run -a "${try[@]}"
+          else "${try[@]}"; fi
       - uses: actions/upload-artifact@v5
         if: ${{ !cancelled() }}
         with:
