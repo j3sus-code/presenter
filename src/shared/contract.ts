@@ -1,9 +1,9 @@
 /** Typed IPC contract: argument schemas (validated in main) and result types. */
 import { z } from 'zod';
 import type { Channel, EventName } from './channels';
-import type { DisplayInfo, LiveCommand, LiveState, MediaProgress, Playlist } from './live';
+import type { DisplayInfo, LiveCommand, LiveState, MediaProgress, MusicState, Playlist } from './live';
 import {
-  announcementSchema, bibleOptionsSchema, lyricOptionsSchema, mediaPatchSchema, passageSchema, presentationKinds, presentationSchema, serviceSchema, settingsSchema, slideSchema, songSchema, themeSchema,
+  announcementSchema, bibleOptionsSchema, lyricOptionsSchema, mediaPatchSchema, passageSchema, presentationKinds, presentationSchema, repeatModes, serviceItemSchema, serviceSchema, settingsSchema, slideSchema, songSchema, themeSchema,
   type Announcement, type BackupRecord, type BibleBook, type BibleSearchHit, type BibleTranslation, type BibleVerse, type MediaAsset, type MediaCollection, type MediaImportResult,
   type Presentation, type PresentationSummary, type RecentFile, type ResolvedPassage, type SavedPassage, type Service, type Settings, type Song, type Theme,
 } from './model';
@@ -18,11 +18,12 @@ const playlistSchema: z.ZodType<Playlist> = z.object({
   groups: z.array(z.object({
     id, title: z.string().max(300), kind: z.enum(['segment', 'song', 'bible', 'presentation', 'media', 'announcement']),
     segment: z.enum(['opening', 'welcome', 'opening-prayer', 'worship', 'scripture', 'announcements', 'sermon', 'closing-prayer', 'benediction', 'custom']).nullable(),
-    notes: z.string().max(20000), start: z.number().int().min(0), count: z.number().int().min(1),
+    notes: z.string().max(20000), start: z.number().int().min(0), count: z.number().int().min(1), music: serviceItemSchema.options[0].shape.music,
   })).min(1).max(500),
   slides: z.array(slideSchema).min(1).max(10000),
   warnings: z.array(z.string().max(500)).max(500),
 });
+const timerKind = z.enum(['audience', 'stage']);
 const index = z.number().int().min(0).max(100000);
 const screen = z.enum(['slides', 'black', 'logo', 'clear']);
 export const liveCommandSchema: z.ZodType<LiveCommand> = z.discriminatedUnion('type', [
@@ -141,6 +142,34 @@ export const contract = {
   'live.resumeSession': returns<LiveState>()(none),
   'live.discardSession': returns<void>()(none),
 
+  /** Shows over the slide, also when nothing is live. Replaces the message already there. */
+  'overlay.showMessage': returns<LiveState>()(z.tuple([z.object({ text: z.string().trim().min(1).max(300), position: z.enum(['top', 'bottom']), style: z.enum(['bar', 'ticker']), durationSec: z.number().int().min(1).max(3600).nullable() })])),
+  'overlay.clearMessage': returns<LiveState>()(none),
+
+  /** Give durationSec, or endsAt (ISO) to count to a time of day. mode, doneText and themeId are used by 'audience' only, warnSec by 'stage' only. 'audience' opens the audience window. */
+  'timers.start': returns<LiveState>()(z.tuple([z.object({
+    kind: timerKind, label: z.string().max(100), durationSec: z.number().int().min(1).max(86400).nullable(), endsAt: z.string().max(40).nullable(),
+    mode: z.enum(['full', 'corner']).default('full'), doneText: z.string().max(200).default(''), themeId: id.nullable().default(null), warnSec: z.number().int().min(0).max(3600).default(60),
+  })])),
+  'timers.pause': returns<LiveState>()(z.tuple([timerKind])),
+  'timers.resume': returns<LiveState>()(z.tuple([timerKind])),
+  /** Negative takes time away. */
+  'timers.add': returns<LiveState>()(z.tuple([timerKind, z.number().int().min(-86400).max(86400)])),
+  'timers.stop': returns<LiveState>()(z.tuple([timerKind])),
+
+  'music.state': returns<MusicState>()(none),
+  /** Audio assets only. Replaces what is playing. */
+  'music.play': returns<MusicState>()(z.tuple([z.object({ mediaIds: z.array(id).min(1).max(500), index })])),
+  'music.toggle': returns<MusicState>()(none),
+  'music.next': returns<MusicState>()(none),
+  'music.previous': returns<MusicState>()(none),
+  'music.seek': returns<MusicState>()(z.tuple([z.number().min(0)])),
+  'music.setVolume': returns<MusicState>()(z.tuple([z.number().min(0).max(1)])),
+  'music.setRepeat': returns<MusicState>()(z.tuple([z.enum(repeatModes)])),
+  /** Fades over settings.music.fadeSec, then pauses. */
+  'music.fadeOut': returns<MusicState>()(none),
+  'music.stop': returns<MusicState>()(none),
+
   'backup.list': returns<BackupRecord[]>()(none),
   'backup.create': returns<BackupRecord>()(z.tuple([z.object({ includeMedia: z.boolean() })])),
   'backup.validate': returns<BackupCheck>()(z.tuple([id])),
@@ -162,6 +191,7 @@ export interface EventPayloads {
   'live.state': LiveState;
   'live.displays': DisplayInfo[];
   'live.mediaProgress': MediaProgress;
+  'music.state': MusicState;
   /** Refetch the lists for these areas. */
   'data.changed': { areas: ('songs' | 'bible' | 'presentations' | 'themes' | 'media' | 'announcements' | 'services' | 'settings' | 'backup')[] };
   'media.importProgress': { file: string; done: number; total: number; stage: 'checking' | 'copying' | 'converting' };

@@ -1,7 +1,7 @@
-import type { Slide, segmentKinds } from './model';
+import type { ServiceItem, Slide, Theme, repeatModes, segmentKinds } from './model';
 
 /** One service item (or the whole presentation) inside a playlist. Always holds at least one slide. */
-export interface LiveGroup { id: string; title: string; kind: 'segment' | 'song' | 'bible' | 'presentation' | 'media' | 'announcement'; segment: (typeof segmentKinds)[number] | null; notes: string; start: number; count: number }
+export interface LiveGroup { id: string; title: string; kind: 'segment' | 'song' | 'bible' | 'presentation' | 'media' | 'announcement'; segment: (typeof segmentKinds)[number] | null; notes: string; start: number; count: number; music: ServiceItem['music'] }
 
 /** An immutable snapshot of what is being presented. Editing a document never changes it: call live.update. */
 export interface Playlist {
@@ -23,6 +23,28 @@ export interface OutputStatus {
 }
 export interface MediaTransport { playing: boolean; muted: boolean; volume: number; /** Each new nonce requests one seek. */ seek: { toSec: number; nonce: number } | null }
 
+/** Text shown over whatever is on air, without leaving the slide. */
+export interface LiveMessage { id: string; text: string; position: 'top' | 'bottom'; style: 'bar' | 'ticker'; /** Epoch ms; null = until cleared. */ until: number | null }
+
+/** Running: `endsAt` is set (epoch ms). Paused: `endsAt` is null and `remainingMs` holds. Windows count by themselves from these. */
+export interface TimerCore { id: string; label: string; endsAt: number | null; remainingMs: number; durationMs: number }
+/** Shown to the congregation, live or not. 'full' fills the screen; 'corner' sits over the slide. */
+export interface Countdown extends TimerCore { mode: 'full' | 'corner'; /** Replaces the digits at zero; empty = the countdown disappears. */ doneText: string; look: Pick<Theme, 'background' | 'title' | 'caption' | 'width' | 'height'> }
+/** For the speaker and the operator only. Goes on counting below zero, as overtime. */
+export interface StageTimer extends TimerCore { /** Turns to a warning at this many ms left. */ warnMs: number }
+export type TimerKind = 'audience' | 'stage';
+
+/** Background music. Independent of slides: it keeps playing while they change, and when nothing is on air. */
+export interface MusicState {
+  tracks: { mediaId: string; name: string; durationSec: number | null }[];
+  index: number; playing: boolean; volume: number; repeat: (typeof repeatModes)[number];
+  positionSec: number; durationSec: number;
+  /** Lowered because a clip with sound is on air. */
+  ducked: boolean; fading: boolean;
+  /** Plain-language reason when a track could not be played. */
+  problem: string | null;
+}
+
 /** Owned by the main process; renderers receive copies and never mutate it. */
 export interface LiveState {
   revision: number;
@@ -33,10 +55,13 @@ export interface LiveState {
   index: number;
   transport: MediaTransport;
   output: OutputStatus;
+  message: LiveMessage | null;
+  countdown: Countdown | null;
+  stageTimer: StageTimer | null;
 }
 
 /** Everything the audience window is ever told. Notes and operator data are stripped in main. */
-export interface OutputFrame { revision: number; live: boolean; screen: LiveScreen; width: number; height: number; slide: Slide | null; next: Slide | null; logoMediaId: string | null; transport: MediaTransport }
+export interface OutputFrame { revision: number; live: boolean; screen: LiveScreen; width: number; height: number; slide: Slide | null; next: Slide | null; logoMediaId: string | null; transport: MediaTransport; message: LiveMessage | null; countdown: Countdown | null }
 
 export type LiveCommand =
   | { type: 'goLive'; playlist: Playlist; index: number }

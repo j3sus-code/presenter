@@ -45,7 +45,7 @@ export const textStyleSchema = z.object({
 });
 export type TextStyle = z.infer<typeof textStyleSchema>;
 
-export const elementRoles = ['body', 'title', 'lyrics', 'scripture', 'reference', 'announcement', 'label', 'logo', 'content'] as const;
+export const elementRoles = ['body', 'title', 'lyrics', 'scripture', 'translation', 'reference', 'announcement', 'label', 'logo', 'content'] as const;
 export type ElementRole = (typeof elementRoles)[number];
 
 const box = {
@@ -125,7 +125,7 @@ export type Theme = z.infer<typeof themeSchema>;
 /* ---------- Songs ---------- */
 
 export const sectionKinds = ['verse', 'pre-chorus', 'chorus', 'bridge', 'outro', 'custom'] as const;
-export const songSectionSchema = z.object({ id, kind: z.enum(sectionKinds), label: z.string().trim().min(1).max(80), text: z.string().max(20000) });
+export const songSectionSchema = z.object({ id, kind: z.enum(sectionKinds), label: z.string().trim().min(1).max(80), text: z.string().max(20000), /** The same words in a second language, line for line. Empty = none. */ translation: z.string().max(20000).default('') });
 export type SongSection = z.infer<typeof songSectionSchema>;
 
 export const lyricOptionsSchema = z.object({
@@ -137,6 +137,8 @@ export const lyricOptionsSchema = z.object({
   background: backgroundSchema.nullable(),
   showLabels: z.boolean(),
   showCopyright: z.boolean(),
+  /** Shows the second language under the first, for sections that have one. */
+  showTranslation: z.boolean().default(true),
 });
 export type LyricOptions = z.infer<typeof lyricOptionsSchema>;
 
@@ -163,16 +165,20 @@ export type Song = z.infer<typeof songSchema>;
 
 export interface BibleTranslation { id: string; code: string; name: string; language: string; copyright: string; bundled: boolean; verseCount: number }
 export interface BibleBook { number: number; name: string; chapterCount: number }
-export interface BibleVerse { verse: number; text: string }
+export interface BibleVerse { chapter: number; verse: number; text: string }
 export const passageSchema = z.object({
   translationId: id,
   book: z.number().int().min(1).max(200),
   chapter: z.number().int().min(1).max(200),
-  /** Selected verse numbers, ascending; may have gaps. */
+  /** Selected verse numbers, ascending; may have gaps. When `to` is set: exactly one number, the first verse. */
   verses: z.array(z.number().int().min(1).max(300)).min(1).max(200),
+  /** Last verse of a reading that runs into a later chapter of the same book. */
+  to: z.object({ chapter: z.number().int().min(1).max(200), verse: z.number().int().min(1).max(300) }).nullable().default(null),
 });
+/** Readings longer than this are refused, so a slip like "Ps 1:1-150:6" cannot make thousands of slides. */
+export const MAX_PASSAGE_VERSES = 200;
 export type Passage = z.infer<typeof passageSchema>;
-export interface ResolvedPassage extends Passage { bookName: string; translationCode: string; copyright: string; reference: string; content: BibleVerse[] }
+export interface ResolvedPassage extends Passage { bookName: string; translationCode: string; copyright: string; reference: string; content: BibleVerse[]; /** The same verses in a second translation. A verse it lacks is absent. */ second: { translationCode: string; copyright: string; content: BibleVerse[] } | null }
 export interface SavedPassage { id: string; passage: Passage; reference: string; translationCode: string; favorite: boolean; usedAt: string }
 export interface BibleSearchHit { book: number; bookName: string; chapter: number; verse: number; text: string }
 
@@ -182,6 +188,7 @@ export const bibleOptionsSchema = z.object({
   maxChars: z.number().int().min(60).max(1200),
   showVerseNumbers: z.boolean(),
   showReference: z.boolean(),
+  secondTranslationId: id.nullable().default(null),
 });
 export type BibleOptions = z.infer<typeof bibleOptionsSchema>;
 
@@ -225,7 +232,10 @@ export type Announcement = z.infer<typeof announcementSchema>;
 /* ---------- Services ---------- */
 
 export const segmentKinds = ['opening', 'welcome', 'opening-prayer', 'worship', 'scripture', 'announcements', 'sermon', 'closing-prayer', 'benediction', 'custom'] as const;
-const itemBase = { id, title: name, segment: z.enum(segmentKinds), durationSec: z.number().int().min(0).max(86400), notes: z.string().max(20000) };
+const itemBase = { id, title: name, segment: z.enum(segmentKinds), durationSec: z.number().int().min(0).max(86400), notes: z.string().max(20000),
+  /** What the background music does when this item goes on air. null = carry on as it is. */
+  music: z.discriminatedUnion('action', [z.object({ action: z.literal('play'), mediaIds: z.array(id).min(1).max(200) }), z.object({ action: z.literal('stop') })]).nullable().default(null),
+};
 export const serviceItemSchema = z.discriminatedUnion('type', [
   /** A moment with nothing prepared (prayer, welcome). Shows its title on screen, or stays blank. */
   z.object({ type: z.literal('segment'), ...itemBase, showTitle: z.boolean() }),
@@ -247,7 +257,15 @@ export type Service = z.infer<typeof serviceSchema>;
 export const shortcutActions = ['next', 'previous', 'goLive', 'black', 'clear', 'logo', 'restore', 'exitFullscreen'] as const;
 export type ShortcutAction = (typeof shortcutActions)[number];
 
+export const languages = ['en', 'mn'] as const;
+export type Language = (typeof languages)[number];
+export const repeatModes = ['off', 'all', 'one'] as const;
+
 export const settingsSchema = z.object({
+  language: z.enum(languages),
+  music: z.object({ volume: z.number().min(0).max(1), fadeSec: z.number().min(0).max(20), repeat: z.enum(repeatModes), /** Lowers the music while a clip with sound is on air. */ duck: z.boolean() }),
+  /** Ready-made texts for messages shown over a live slide. */
+  messagePresets: z.array(z.string().trim().min(1).max(300)).max(50),
   churchName: z.string().max(200),
   logoMediaId: id.nullable(),
   defaultBackgroundMediaId: id.nullable(),
@@ -291,11 +309,12 @@ export const defaultShortcuts: Settings['shortcuts'] = {
   exitFullscreen: ['Escape'],
 };
 export const defaultSettings: Settings = {
+  language: 'en', music: { volume: 0.6, fadeSec: 3, repeat: 'all', duck: true }, messagePresets: [],
   churchName: '', logoMediaId: null, defaultBackgroundMediaId: null,
   defaultThemes: { song: 'builtin-worship', bible: 'builtin-bible', general: 'builtin-sermon', announcement: 'builtin-announcement' },
   audienceDisplayKey: null, shortcuts: defaultShortcuts, doubleTriggerGuardMs: 150, clickToLive: false,
-  lyrics: { linesPerSlide: 2, fontSize: null, align: null, vAlign: null, background: null, showLabels: false, showCopyright: true },
-  bible: { versesPerSlide: 2, maxChars: 260, showVerseNumbers: true, showReference: true, translationId: null },
+  lyrics: { linesPerSlide: 2, fontSize: null, align: null, vAlign: null, background: null, showLabels: false, showCopyright: true, showTranslation: true },
+  bible: { versesPerSlide: 2, maxChars: 260, showVerseNumbers: true, showReference: true, secondTranslationId: null, translationId: null },
 };
 
 export function newSlide(theme?: Theme | null, label = ''): Slide {

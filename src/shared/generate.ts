@@ -1,7 +1,7 @@
 /** Pure slide generation: the same input always yields the same slide content (ids excepted). */
 import {
   newSlide, newTextElement, uid,
-  type Announcement, type BibleOptions, type LyricOptions, type ResolvedPassage, type Slide, type Song, type SongSection, type TextStyle, type Theme,
+  type Announcement, type BibleOptions, type BibleVerse, type Box, type LyricOptions, type ResolvedPassage, type Slide, type Song, type SongSection, type TextStyle, type Theme,
 } from './model';
 
 /** Sections in sung order for an arrangement (repeats included). */
@@ -35,20 +35,46 @@ export function splitLongLine(line: string, max: number): string[] {
  * Otherwise lines are shared out evenly, so a 5-line verse at 4 per slide becomes 3+2, not 4+1.
  */
 export function chunkLyrics(text: string, linesPerSlide: number, maxChars = Infinity): string[] {
-  const out: string[] = [];
+  return lyricChunks(text, linesPerSlide, maxChars).map((c) => c.text);
+}
+
+/** from and count are positions among the non-empty lines, to find the matching lines of a translation. */
+function lyricChunks(text: string, linesPerSlide: number, maxChars: number): { text: string; from: number; count: number }[] {
+  const out: { text: string; from: number; count: number }[] = [];
+  let from = 0;
   for (const stanza of text.replace(/\r\n?/g, '\n').split(/\n\s*\n/)) {
-    const lines = stanza.split('\n').map((l) => l.trim()).filter(Boolean);
+    const lines = lyricLines(stanza);
     if (!lines.length) continue;
     const slides = Math.ceil(lines.length / linesPerSlide);
     const base = Math.floor(lines.length / slides);
     let extra = lines.length % slides;
     for (let i = 0; i < lines.length;) {
       const n = base + (extra-- > 0 ? 1 : 0);
-      out.push(lines.slice(i, i + n).flatMap((l) => splitLongLine(l, maxChars)).join('\n'));
+      out.push({ text: lines.slice(i, i + n).flatMap((l) => splitLongLine(l, maxChars)).join('\n'), from: from + i, count: n });
       i += n;
     }
+    from += lines.length;
   }
   return out;
+}
+export const lyricLines = (text: string): string[] => text.split(/\r\n?|\n/).map((l) => l.trim()).filter(Boolean);
+
+/** The translation of some lines. With equally many lines on both sides it is line for line; otherwise shared out in proportion. */
+function translationOf(translation: string, from: number, count: number, total: number): string {
+  const lines = lyricLines(translation);
+  const at = (n: number) => Math.round((n * lines.length) / total);
+  return lines.slice(at(from), at(from + count)).join('\n');
+}
+
+/** Two languages share the text area: the first above, the second smaller below, both close to the line between them. */
+export function twoLanguageParts(body: { box: Box; style: TextStyle }): { first: { box: Box; style: TextStyle }; second: { box: Box; style: TextStyle } } {
+  const { box, style } = body;
+  const top = Math.round(box.height * 0.56);
+  const gap = Math.round(box.height * 0.04);
+  return {
+    first: { box: { ...box, height: top }, style: { ...style, vAlign: 'bottom' } },
+    second: { box: { ...box, y: box.y + top + gap, height: box.height - top - gap }, style: { ...style, vAlign: 'top', bold: false, uppercase: false, fontSize: Math.max(24, Math.round(style.fontSize * 0.62)) } },
+  };
 }
 
 const captionText = (theme: Theme, text: string, role: 'label' | 'reference') => newTextElement(text, theme.caption, role);
@@ -64,14 +90,18 @@ export function songSlides(song: Song, theme: Theme, options: LyricOptions, pick
     ...(options.vAlign && { vAlign: options.vAlign }),
   };
   const maxChars = estimateLineChars(style, theme.body.box.width);
-  const slides = sections.flatMap((section) =>
-    chunkLyrics(section.text, options.linesPerSlide, maxChars).map((text) => {
+  const slides = sections.flatMap((section) => {
+    const total = lyricLines(section.text).length;
+    const two = options.showTranslation && section.translation.trim() ? twoLanguageParts({ box: theme.body.box, style }) : null;
+    return lyricChunks(section.text, options.linesPerSlide, maxChars).map(({ text, from, count }) => {
       const slide = newSlide(theme, section.label);
       if (options.background) slide.background = structuredClone(options.background);
-      slide.elements.push(newTextElement(text, { box: theme.body.box, style }, 'lyrics'));
+      slide.elements.push(newTextElement(text, two?.first ?? { box: theme.body.box, style }, 'lyrics'));
+      if (two) slide.elements.push(newTextElement(translationOf(section.translation, from, count, total), two.second, 'translation'));
       if (options.showLabels) slide.elements.push(captionText(theme, section.label, 'label'));
       return slide;
-    }));
+    });
+  });
   const credit = [song.author, song.copyright, song.ccli && `CCLI ${song.ccli}`].filter(Boolean).join(' · ');
   if (options.showCopyright && credit && slides[0]) {
     slides[0].elements = slides[0].elements.filter((e) => e.role !== 'label');
@@ -112,6 +142,13 @@ export function formatReference(bookName: string, chapter: number, verses: numbe
   return `${bookName === 'Psalms' ? 'Psalm' : bookName} ${chapter}:${parts.join(', ')}`;
 }
 
+/** "John 3:36–4:3" for verses that may run over several chapters. */
+export function referenceOf(bookName: string, content: Pick<BibleVerse, 'chapter' | 'verse'>[]): string {
+  const [first, last] = [content[0]!, content.at(-1)!];
+  if (first.chapter === last.chapter) return formatReference(bookName, first.chapter, content.map((v) => v.verse));
+  return `${formatReference(bookName, first.chapter, [first.verse])}–${last.chapter}:${last.verse}`;
+}
+
 /** Splits a verse too long for one slide at sentence, then clause, then word boundaries. */
 export function splitVerse(text: string, max: number): string[] {
   const out: string[] = [];
@@ -131,26 +168,50 @@ export function splitVerse(text: string, max: number): string[] {
   return out;
 }
 
+/** Cuts text into exactly n parts of about equal length, at the best boundary near each cut. */
+export function splitInto(text: string, n: number): string[] {
+  const out: string[] = [];
+  let rest = text.trim();
+  for (let left = n; left > 1; left--) {
+    const [head = ''] = splitVerse(rest, Math.max(1, Math.ceil((rest.length / left) * 1.2)));
+    out.push(head);
+    rest = rest.slice(head.length).trim();
+  }
+  return [...out, rest];
+}
+
 /** The translation is always named on every slide, as the reference line or, if that is off, as the slide's label line. */
 export function bibleSlides(p: ResolvedPassage, theme: Theme, o: BibleOptions): Slide[] {
   const slides: Slide[] = [];
+  const two = p.second ? twoLanguageParts(theme.body) : null;
+  const second = new Map(p.second?.content.map((v) => [`${v.chapter}:${v.verse}`, v.text]));
+  // Two languages on one slide leave each about half the room.
+  const maxChars = two ? Math.max(60, Math.round(o.maxChars * 0.55)) : o.maxChars;
+  const manyChapters = p.content[0]?.chapter !== p.content.at(-1)?.chapter;
   let texts: string[] = [];
-  let nums: number[] = [];
+  let others: string[] = [];
+  let shown: BibleVerse[] = [];
   const flush = () => {
     if (!texts.length) return;
-    const ref = formatReference(p.bookName, p.chapter, nums);
+    const ref = referenceOf(p.bookName, shown);
+    const codes = p.second ? `${p.translationCode} / ${p.second.translationCode}` : p.translationCode;
     const slide = newSlide(theme, ref);
-    slide.elements.push(newTextElement(texts.join(' '), theme.body, 'scripture'));
-    slide.elements.push(captionText(theme, o.showReference ? `${ref} (${p.translationCode})` : p.translationCode, 'reference'));
+    slide.elements.push(newTextElement(texts.join(' '), two?.first ?? theme.body, 'scripture'));
+    if (two) slide.elements.push(newTextElement(others.filter(Boolean).join(' '), two.second, 'translation'));
+    slide.elements.push(captionText(theme, o.showReference ? `${ref} (${codes})` : codes, 'reference'));
     slides.push(slide);
-    texts = []; nums = [];
+    texts = []; others = []; shown = [];
   };
   for (const v of p.content) {
-    splitVerse(v.text, o.maxChars).forEach((part, i) => {
-      const piece = o.showVerseNumbers && i === 0 ? `${v.verse} ${part}` : part;
-      const count = new Set(nums).size;
-      if (texts.length && (i > 0 || count >= o.versesPerSlide || texts.join(' ').length + piece.length > o.maxChars)) flush();
-      texts.push(piece); nums.push(v.verse);
+    // At the start of a further chapter the number says so: "4:1".
+    const number = manyChapters && v.verse === 1 ? `${v.chapter}:1` : `${v.verse}`;
+    const parts = splitVerse(v.text, maxChars);
+    const otherParts = splitInto(second.get(`${v.chapter}:${v.verse}`) ?? '', parts.length);
+    parts.forEach((part, i) => {
+      const numbered = (text: string) => (o.showVerseNumbers && i === 0 && text ? `${number} ${text}` : text);
+      const piece = numbered(part);
+      if (texts.length && (i > 0 || new Set(shown).size >= o.versesPerSlide || texts.join(' ').length + piece.length > maxChars)) flush();
+      texts.push(piece); others.push(numbered(otherParts[i]!)); shown.push(v);
     });
   }
   flush();
@@ -191,7 +252,9 @@ export function titleSlide(theme: Theme, title: string, subtitle = ''): Slide {
 
 /** Restyles a slide by element role; position and style follow the theme, words and pictures are untouched. */
 export function applyThemeToSlide(slide: Slide, theme: Theme): Slide {
-  const part = { title: theme.title, body: theme.body, lyrics: theme.body, scripture: theme.body, announcement: theme.body, reference: theme.caption, label: theme.caption } as const;
+  const two = slide.elements.some((e) => e.role === 'translation') ? twoLanguageParts(theme.body) : null;
+  const main = two?.first ?? theme.body;
+  const part = { title: theme.title, body: theme.body, lyrics: main, scripture: main, translation: two?.second ?? theme.body, announcement: theme.body, reference: theme.caption, label: theme.caption } as const;
   return separateTitle({
     ...slide,
     background: structuredClone(theme.background),
@@ -232,15 +295,15 @@ export function parseLyrics(text: string): SongSection[] {
   const lines = text.replace(/\r\n?/g, '\n').split('\n');
   if (!lines.some(parseHeading)) {
     return lines.join('\n').split(/\n\s*\n/).map((s) => s.trim()).filter(Boolean)
-      .map((s, i) => ({ id: uid(), kind: 'verse', label: `Verse ${i + 1}`, text: s }));
+      .map((s, i) => ({ id: uid(), kind: 'verse', label: `Verse ${i + 1}`, text: s, translation: '' }));
   }
   const out: SongSection[] = [];
   let current: SongSection | null = null;
   for (const line of lines) {
     const heading = parseHeading(line);
-    if (heading) out.push((current = { id: uid(), ...heading, text: '' }));
+    if (heading) out.push((current = { id: uid(), ...heading, text: '', translation: '' }));
     else if (current) current.text += `${line}\n`;
-    else if (line.trim()) out.push((current = { id: uid(), kind: 'verse', label: 'Verse 1', text: `${line}\n` }));
+    else if (line.trim()) out.push((current = { id: uid(), kind: 'verse', label: 'Verse 1', text: `${line}\n`, translation: '' }));
   }
   return out.map((s) => ({ ...s, text: s.text.trim() }));
 }

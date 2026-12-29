@@ -26,3 +26,14 @@ State: `live`, `screen` (`slides | black | logo | clear`), `playlist`, `index`, 
 - `prefers-reduced-motion` does not apply here: transitions are content chosen by the operator.
 - An error boundary around the slide shows black rather than an error message.
 - If the renderer process dies or hangs, main reloads it and resends the frame. After 3 crashes in 30 s it stops retrying and reports `failed`.
+
+## Messages, timers and music (0.2)
+
+- **Order on the audience screen, bottom to top:** slide · corner countdown · message · full countdown · logo · black. **Black hides everything**, messages included. Logo and clear do not hide a message.
+- A message or audience countdown can be shown while nothing is live. The screen behind it is then black (message) or the countdown's theme (full). Starting one opens the audience window; ending it does not close the window. Going live ends a full countdown, and keeps a corner one.
+- Timers are kept as an end time, so every window counts by itself and a slow window cannot drift. The display updates on whole seconds. The engine clears a finished countdown whose `doneText` is empty, and a message whose time is up.
+- Pressing End stops slides, message and audience countdown. The sermon timer and the music go on.
+- After a crash, timers and message are part of the resumable session; one whose time has passed is dropped. Music never resumes by itself.
+- **Music plays in its own hidden, sandboxed window**, so closing or crashing the audience or operator window never interrupts it. A crash of that window restarts it at the last position. One track that cannot be played is skipped with `problem` set; if every track fails, it stops.
+- Ducking: while the slide on air has an unmuted, playing clip, music drops to 15% within 0.4 s and returns afterwards.
+- A service item's `music` acts once, when the show moves **into** that group, in either direction; not on update, cover or resume.
