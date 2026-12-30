@@ -36,7 +36,7 @@ function Timer({ view }: { view: SpeakerView }) {
 }
 
 const Words = ({ words }: { words: SlideWords }) => (
-  <><h2>{words.reference || words.label}</h2><p className="current" data-testid="speaker-current">{words.text || words.label || t('No words')}</p>{words.translation && <p className="second">{words.translation}</p>}</>
+  <><h2>{words.label || words.reference}</h2><p className="current" data-testid="speaker-current">{words.text || words.label || t('No words')}</p>{words.translation && <p className="second">{words.translation}</p>}</>
 );
 
 function Notes({ notes }: { notes: string }) {
@@ -54,12 +54,29 @@ function Notes({ notes }: { notes: string }) {
   );
 }
 
-/** Makes the words smaller, step by step, until what is on air and what comes next both fit. Below half size it scrolls instead. */
+/** Read from two metres: the words are as large as the free space allows. Below MIN it scrolls instead. */
+const [MAX, MIN, STEP] = [2.8, 0.5, 0.05];
+const readable = (): number => (Math.min(innerWidth, innerHeight) < 600 ? 40 : 64);
 function useFit(key: string) {
   const ref = useRef<HTMLElement>(null);
   useLayoutEffect(() => {
     const box = ref.current!;
-    const fit = () => { for (let k = 1; k >= 0.5; k -= 0.05) { box.style.setProperty('--k', k.toFixed(2)); if (box.scrollHeight <= box.clientHeight + 1) return; } };
+    const largest = (): void => {
+      // While measuring, a word too long for the line counts as not fitting, so that no word is broken just to be larger.
+      box.classList.add('measuring');
+      for (let k = MAX; k >= MIN - 0.001; k -= STEP) {
+        box.style.setProperty('--k', k.toFixed(2));
+        if (box.scrollHeight <= box.clientHeight + 1 && (k <= 1 || box.scrollWidth <= box.clientWidth + 1)) break;
+      }
+      box.classList.remove('measuring');
+    };
+    const fit = () => {
+      box.classList.remove('short-next');
+      largest();
+      const words = box.querySelector('.current');
+      // What is said now matters more than what comes next.
+      if (words && parseFloat(getComputedStyle(words).fontSize) < readable()) { box.classList.add('short-next'); largest(); }
+    };
     fit();
     addEventListener('resize', fit);
     return () => removeEventListener('resize', fit);
@@ -69,7 +86,7 @@ function useFit(key: string) {
 
 function Speaker({ view, lost }: { view: SpeakerView; lost: boolean }) {
   const upright = useUpright();
-  const covered = view.live && view.screen !== 'slides';
+  const covered = view.live && (view.screen !== 'slides' || view.unseen !== null);
   const area = useFit(JSON.stringify([view.current, view.next, covered, lost, upright, !!view.notes, !!view.stageTimer]));
   return (
     <main className={`speaker ${upright ? 'upright' : ''} ${view.notes ? 'with-notes' : ''}`} data-testid="speaker">
@@ -88,7 +105,7 @@ function Speaker({ view, lost }: { view: SpeakerView; lost: boolean }) {
 
 function App() {
   const s = useConnection(connection);
-  if (s.phase === 'pairing') return <Pairing connection={connection} title={t('Speaker view')} churchName={s.churchName} code={s.code} />;
+  if (s.phase === 'pairing') return <Pairing connection={connection} title={t('Speaker view')} churchName={s.churchName} code={s.code} removed={s.removed} />;
   return s.view ? <Speaker view={s.view} lost={s.phase !== 'connected'} /> : <Waiting />;
 }
 createRoot(document.getElementById('root')!).render(<StrictMode><App /></StrictMode>);

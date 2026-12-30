@@ -69,8 +69,7 @@ test.describe('P. The service goes on', () => {
     } finally { await devices.close(); wifi.stop(); }
   });
 
-  // BUG-201: the phone asks for black, but the screen command switches a cover that is already on off again.
-  test.fail('P2 the operator and the phone both press Black: the screen is black', async ({ chancel }) => {
+  test('P2 the operator and the phone both press Black: the screen is black', async ({ chancel }) => {
     const { op } = chancel;
     const port = await freePort();
     const devices = new Devices();
@@ -157,7 +156,9 @@ test.describe('P. The service goes on', () => {
     await out.shows('I once was lost');
     expect(Date.now() - before).toBeLessThan(1500);
     await expect(op.getByTestId('import-status'), 'still importing').toBeVisible();
-    await expect(op.getByLabel('Presentation name')).toHaveValue('Sermon', { timeout: 60_000 });
+    // During a show the finished import waits to be opened; it does not take the page away from the operator.
+    await op.getByTestId('import-open').click({ timeout: 60_000 });
+    await expect(op.getByLabel('Presentation name')).toHaveValue('Sermon');
     const { seen, stallMs } = await report();
     expect(seen.length, seen.join('\n')).toBeLessThanOrEqual(2);
     expect(seen.at(-1)).toContain('I once was lost');
@@ -170,13 +171,22 @@ test.describe('P. The service goes on', () => {
     await out.shows('Twas grace');
   });
 
-  // BUG-202: the import dialog stays over the window until the work is done and blocks every live key and button.
-  test.fail('P5 the clicker still moves the slides while a PDF is being imported', async ({ chancel }) => {
+  test('P5 the clicker still moves the slides while a PDF is being imported', async ({ chancel }) => {
     const { op } = chancel;
     await presentSong(op);
     const out = await chancel.audience();
     await chancel.chooseFiles([pdf(chancel.files, 'Sermon.pdf', 40)]);
     await subMenu(op, 'file', 'Import', 'importPresentation');
+    await test.step('also while the operator is still choosing how', async () => {
+      await op.getByTestId('import-pages').fill('1-40');
+      await op.keyboard.press('PageDown');
+      await out.shows('I once was lost');
+      await pastGuard(op);
+      await op.getByTestId('live-prev').click();
+      await out.shows('Amazing grace!');
+      await expect(op.getByTestId('import-pages')).toHaveValue('1-40');
+      await pastGuard(op);
+    });
     await op.getByTestId('import-start').click();
     await expect(op.getByTestId('import-status')).toContainText(/Page \d+ of 40/, { timeout: 20_000 });
     await op.keyboard.press('PageDown');

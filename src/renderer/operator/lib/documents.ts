@@ -1,7 +1,8 @@
-import type { ImportSummary, OpenedDocument } from '@shared/contract';
+import type { OpenedDocument } from '@shared/contract';
 import { t } from '@shared/i18n';
 import { toast } from 'sonner';
 import { openDialog } from '@/stores/dialogs';
+import { importing } from '@/stores/importing';
 import { openPresentation } from '@/stores/workspace';
 import { act, api } from './api';
 import { importDocs } from './importing';
@@ -9,6 +10,7 @@ import { once } from './once';
 
 /** Picks a file. Chancel's own files come in at once; for PDF and PowerPoint the operator chooses how. */
 export async function importDocument(): Promise<void> {
+  if (importing()) { toast.info(t('Another file is still being imported.')); return; }
   // Counting the pages of a large file takes a moment. The window gets the focus back when the file dialog closes.
   let timer: ReturnType<typeof setTimeout> | undefined;
   const reading = () => { timer = setTimeout(() => toast.loading(t('Reading the file…'), { id: 'document' }), 400); };
@@ -22,8 +24,6 @@ export async function importDocument(): Promise<void> {
   const r = await importDocs(() => api.documents.import({ ticket: doc.ticket, mode: 'editable', pages: null, steps: false }));
   if (r?.ids[0]) await openPresentation(r.ids[0]);
 }
-
-export const openImported = async (r: ImportSummary): Promise<void> => { if (r.ids[0]) await openPresentation(r.ids[0]); };
 
 /** Why exact pictures are not offered, or null when they are. */
 export const whyNoPictures = (doc: OpenedDocument): string | null =>

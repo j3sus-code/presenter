@@ -28,6 +28,7 @@ test.describe('N. Documents, phones and the livestream', () => {
       await op.getByTestId('import-start').click();
       await op.getByTestId('import-cancel').click();
       await expect(op.getByTestId('import-dialog')).toHaveCount(0);
+      await expect(op.getByTestId('import-card')).toHaveCount(0);
       await expect(op.getByTestId('presentation-card')).toHaveCount(1);
     });
     await test.step('a password', async () => {
@@ -47,6 +48,9 @@ test.describe('N. Documents, phones and the livestream', () => {
     await op.getByTestId('import-editable').click();
     await op.getByTestId('import-start').click();
     await expect(op.getByTestId('import-warnings').getByRole('listitem').first()).toBeVisible({ timeout: 30_000 });
+    // A slide that did come across is not counted among the losses.
+    await expect(op.getByTestId('import-warnings').getByRole('listitem')).toHaveCount(3);
+    await expect(op.getByTestId('import-notes')).toContainText(/hidden/i);
     await op.getByTestId('import-open').click();
     await expect(op.getByLabel('Presentation name')).toHaveValue('rich');
     // Seven slides, the last of them four clicks long.

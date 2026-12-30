@@ -14,6 +14,10 @@
 .words-area .second { font-size: calc(4vmin * var(--k, 1)); line-height: 1.3; color: var(--muted); white-space: pre-line; margin-top: 1vmin; }
 .words-area .after { margin-top: calc(3vmin * var(--k, 1)); padding-top: calc(2vmin * var(--k, 1)); border-top: 1px solid var(--line); }
 .words-area .after p { font-size: calc(4.2vmin * var(--k, 1)); line-height: 1.3; color: var(--muted); white-space: pre-line; }
+.words-area.measuring .current { overflow-wrap: normal; }
+.words-area.short-next .after { margin-top: 1.2vmin; padding-top: 1vmin; }
+.words-area.short-next .after p { font-size: max(18px, calc(3vmin * var(--k, 1))); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.speaker:not(.upright) .words-area.short-next .after p { -webkit-line-clamp: 1; }
 .words-area .hidden-now { color: var(--warn); font-size: 3.4vmin; margin-bottom: 1vmin; }
 .notes { min-height: 0; overflow-y: auto; border-left: 1px solid var(--line); padding: 2vmin 2.5vw; }
 .notes header { display: flex; align-items: center; gap: 8px; position: sticky; top: -2vmin; background: var(--booth); padding: 4px 0; }

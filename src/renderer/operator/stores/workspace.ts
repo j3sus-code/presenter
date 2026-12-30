@@ -229,19 +229,23 @@ async function latestOf(playlist: Playlist): Promise<Playlist | null> {
   return null;
 }
 let staleTimer: ReturnType<typeof setTimeout> | undefined;
+async function findPending(): Promise<void> {
+  clearTimeout(staleTimer);
+  const live = useLive.getState().state;
+  if (!live?.live || !live.playlist) { set({ pending: null }); return; }
+  try {
+    const latest = await latestOf(live.playlist);
+    const changed = latest?.slides.length && fingerprint(latest) !== fingerprint(live.playlist);
+    set({ pending: changed ? latest : null });
+  } catch { set({ pending: null }); /* The source was deleted: what is on air stays as it is. */ }
+}
 function checkPending(): void {
   clearTimeout(staleTimer);
-  staleTimer = setTimeout(() => void (async () => {
-    const live = useLive.getState().state;
-    if (!live?.live || !live.playlist) { set({ pending: null }); return; }
-    try {
-      const latest = await latestOf(live.playlist);
-      const changed = latest?.slides.length && fingerprint(latest) !== fingerprint(live.playlist);
-      set({ pending: changed ? latest : null });
-    } catch { set({ pending: null }); /* The source was deleted: what is on air stays as it is. */ }
-  })(), 350);
+  staleTimer = setTimeout(() => void findPending(), 350);
 }
 export async function updateLive(): Promise<void> {
+  // Another correction may have been saved a moment ago and not be in the version that is waiting.
+  await findPending();
   const { pending, loaded, run } = ws();
   if (!pending) return;
   const next = await send({ type: 'update', playlist: pending });

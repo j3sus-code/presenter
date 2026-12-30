@@ -4,6 +4,7 @@ import { AlertDialog as RAlert, Dialog as RDialog, Popover as RPopover, Tooltip 
 import { useState, type ComponentProps, type ReactNode } from 'react';
 import { cn } from '@/lib/cn';
 import { currentOpener, returnFocus } from '@/lib/focus';
+import { isShowing, useLive } from '@/stores/live';
 
 export const TipProvider = RTooltip.Provider;
 export function Tip({ label, hint, side = 'bottom', children }: { label: string; hint?: string; side?: 'top' | 'bottom' | 'left' | 'right'; children: ReactNode }) {
@@ -28,15 +29,18 @@ function useReturnFocus() {
   return (e: Event) => { e.preventDefault(); returnFocus(opener); };
 }
 
-export function Dialog({ open, onClose, title, description, width = 480, children, footer, testId }: {
+export function Dialog({ open, onClose, title, description, width = 480, children, footer, testId, beside }: {
   open: boolean; onClose: () => void; title: string; description?: string; width?: number; children: ReactNode; footer?: ReactNode; testId?: string;
+  /** While something is on air this leaves the live bar and the clicker working instead of taking over the window. */ beside?: boolean;
 }) {
   const back = useReturnFocus();
+  // Settled when it opens: changing it later would throw away what has been typed.
+  const [apart] = useState(() => !!beside && isShowing(useLive.getState().state));
   return (
-    <RDialog.Root open={open} onOpenChange={(o) => { if (!o) onClose(); }}>
+    <RDialog.Root modal={!apart} open={open} onOpenChange={(o) => { if (!o) onClose(); }}>
       <RDialog.Portal>
-        <RDialog.Overlay className={shade} />
-        <RDialog.Content onCloseAutoFocus={back} className={surface} style={{ maxWidth: width }} data-testid={testId} {...(description ? {} : { 'aria-describedby': undefined })}>
+        {!apart && <RDialog.Overlay className={shade} />}
+        <RDialog.Content onCloseAutoFocus={back} {...(apart && { 'data-side-panel': true, onInteractOutside: (e: Event) => e.preventDefault() })} className={cn(surface, apart && 'top-[calc(50%-58px)] max-h-[calc(100vh-180px)]')} style={{ maxWidth: width }} data-testid={testId} {...(description ? {} : { 'aria-describedby': undefined })}>
           <header className="flex items-start gap-3 px-5 pb-3 pt-4">
             <div className="min-w-0 flex-1">
               <RDialog.Title className="text-md font-semibold">{title}</RDialog.Title>

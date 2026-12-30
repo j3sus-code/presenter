@@ -10,7 +10,11 @@ export const mnNetwork: Record<string, string> = {
   'That did not reach the computer. Press again.': 'Компьютерт хүрсэнгүй. Дахин дарна уу.', 'The slides were changed on the computer. Nothing was sent. Look again, then press.': 'Компьютер дээр слайд өөрчлөгдсөн тул илгээгээгүй. Дахин хараад дарна уу.',
   'Keep this screen on: set the phone\'s screen timeout to its longest, and plug it in if you can.': 'Дэлгэцээ унтраахгүй байлгаарай: утасныхаа дэлгэц унтрах хугацааг хамгийн уртаар тавьж, боломжтой бол цэнэглэгчид залгана уу.', 'Got it': 'Ойлголоо',
 
+  'This device was disconnected on the computer. Type the code to connect again.': 'Энэ төхөөрөмжийг компьютер дээрээс салгасан байна. Дахин холбохын тулд кодыг бичнэ үү.',
+
   // What is on air
+  'Countdown': 'Тоолуур', 'Not showing': 'Харагдахгүй байна',
+  'A countdown covers the slide. These words are hidden:': 'Тоолуур слайдыг халхалж байна. Энэ үг харагдахгүй:', 'The audience screen is not showing. Look at the computer. These words are hidden:': 'Үзэгчдийн цонх харагдахгүй байна. Компьютерээ шалгаарай. Энэ үг харагдахгүй:',
   'On air': 'Дэлгэцэнд', 'Off air': 'Гараагүй', 'Black screen': 'Хар дэлгэц', 'Words cleared': 'Үггүй', 'Logo showing': 'Лого харагдаж байна', 'Nothing is on air.': 'Дэлгэцэнд юу ч гараагүй байна.', 'The slides appear here as soon as they are started on the computer.': 'Компьютер дээр эхлүүлмэгц слайдууд энд гарч ирнэ.',
   'The screen is black. These words are hidden:': 'Дэлгэц хар байна. Энэ үг харагдахгүй:', 'The logo is showing. These words are hidden:': 'Лого харагдаж байна. Энэ үг харагдахгүй:', 'Only the background is showing. These words are hidden:': 'Зөвхөн дэвсгэр харагдаж байна. Энэ үг харагдахгүй:', 'Hidden from the congregation right now': 'Одоо чуулганд харагдахгүй байна',
   'Slide {n} of {total}': 'Слайд {n} / {total}', 'Next': 'Дараах', 'Previous': 'Өмнөх', 'This is the last slide.': 'Энэ бол сүүлийн слайд.', 'No words': 'Үггүй', 'video or sound': 'видео эсвэл дуу', 'Message on the screen': 'Дэлгэцийн мэдэгдэл', 'Countdown on the screen': 'Дэлгэцийн тоолуур',

@@ -17,7 +17,7 @@ const problems = (): Record<Exclude<PairResult, 'ok'>, string> => ({
   full: t('Too many devices are connected. Remove one on the computer first.'), failed: t('The computer does not answer. Check that this device is on the same Wi-Fi.'),
 });
 
-export function Pairing({ connection, title, churchName, code: given }: { connection: { pair: Connection<NetworkView>['pair'] }; title: string; churchName: string; code: string }) {
+export function Pairing({ connection, title, churchName, code: given, removed }: { connection: { pair: Connection<NetworkView>['pair'] }; title: string; churchName: string; code: string; removed: boolean }) {
   const [code, setCode] = useState(given);
   const [name, setName] = useState(deviceName);
   const [problem, setProblem] = useState<string | null>(null);
@@ -36,6 +36,7 @@ export function Pairing({ connection, title, churchName, code: given }: { connec
     <main className="pairing">
       <form onSubmit={(e) => void submit(e)}>
         <h1>{title}</h1>
+        {removed && <p className="warn" role="status" data-testid="removed">{t('This device was disconnected on the computer. Type the code to connect again.')}</p>}
         <p className="muted">{churchName ? `${churchName}. ` : ''}{t('Type the 6 digits shown in Chancel on the computer, under Settings > Phones and livestream.')}</p>
         <label htmlFor="code">{t('Code')}</label>
         <input id="code" data-testid="pair-code" className="code" value={code} inputMode="numeric" autoComplete="one-time-code" maxLength={6} aria-invalid={!!problem} aria-describedby="problem" onChange={(e) => { setCode(e.target.value.replace(/\D/g, '').slice(0, 6)); setProblem(null); }} />

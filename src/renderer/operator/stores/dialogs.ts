@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { create } from 'zustand';
-import type { OpenedDocument } from '@shared/contract';
+import type { ImportSummary, OpenedDocument } from '@shared/contract';
 import type { MediaAsset, Theme } from '@shared/model';
 
 export interface ConfirmOptions { title: string; body: ReactNode; confirm: string; alternative?: string; cancel?: string; danger?: boolean }
@@ -15,7 +15,7 @@ export type DialogRequest =
   | { type: 'media'; options: MediaPickOptions; resolve: (v: MediaAsset | null) => void }
   | { type: 'music'; options: MusicPickOptions; resolve: (v: string[] | null) => void }
   | { type: 'theme'; options: { title: string; current: string | null }; resolve: (v: Theme | null) => void }
-  | { type: 'document'; doc: OpenedDocument }
+  | { type: 'document'; doc: OpenedDocument } | { type: 'imported'; result: ImportSummary; pictures: boolean }
   | { type: 'new-presentation' } | { type: 'open' } | { type: 'shortcuts' };
 
 export const useDialogs = create<{ stack: DialogRequest[] }>(() => ({ stack: [] }));

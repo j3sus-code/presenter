@@ -294,8 +294,7 @@ test.describe('Q. Shared library', () => {
     expect(await wordsIn(office.op)).toEqual({ Restored: 'as it was' });
   });
 
-  // BUG-203: main prepares the sentence, but no page shows problems while sharing is off.
-  test.fail('Q7 the operator is told that a restore turned sharing off', async ({ office, drive }) => {
+  test('Q7 the operator is told that a restore turned sharing off', async ({ office, drive }) => {
     await office.start();
     const { op } = office;
     await op.evaluate(() => window.chancel.backup.create({ includeMedia: false }).then(() => undefined));
@@ -305,7 +304,7 @@ test.describe('Q. Shared library', () => {
     await reloaded;
     await expect(op.getByTestId('page-home')).toBeVisible();
     // Main has the sentence ready; it has to be visible somewhere the operator looks.
-    expect((await statusOf(op)).problems.join()).toContain('Sharing was turned off because a backup was restored');
+    await expect.poll(async () => (await statusOf(op)).problems.join()).toContain('Sharing was turned off because a backup was restored');
     await goTo(op, 'settings');
     await op.getByTestId('settings-sharing').click();
     await expect(op.locator('body')).toContainText('Sharing was turned off because a backup was restored');
@@ -336,8 +335,7 @@ test.describe('Q. Shared library', () => {
     await expect(words).toHaveValue('changed once more');
   });
 
-  // BUG-204: the editor goes back to the version it was opened with.
-  test.fail('Q9 "Discard" after a version arrived shows that version, not the old one', async ({ office, drive }) => {
+  test('Q9 "Discard" after a version arrived shows that version, not the old one', async ({ office, drive }) => {
     await office.start();
     const { op } = office;
     const song = ownSong('Discarded', 'first');
@@ -355,7 +353,7 @@ test.describe('Q. Shared library', () => {
   });
 
   // BUG-207: the service was compared before the codes of the translations were known, and that wrong result is remembered until the next start.
-  test.fail('Q10 a service with a Bible reading, planned before joining, still follows changes made on another computer', async ({ office, drive }) => {
+  test('Q10 a service with a Bible reading, planned before joining, still follows changes made on another computer', async ({ office, drive }) => {
     await office.start();
     await openBible(office.op);
     const plan = service([{ type: 'bible', ...itemBase('John 3:16', 'scripture'), passage: { translationId: 'bible-kjv', book: 43, chapter: 3, verses: [16], to: null }, secondTranslationId: null }], { name: 'Planned earlier' });

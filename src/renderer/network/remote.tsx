@@ -15,6 +15,10 @@ const connection = openConnection<RemoteView>('remote', (before, next) => (next.
 type Slides = NonNullable<RemoteView['slides']>;
 const covers = (): [LiveScreen, string][] => [['black', t('Black')], ['clear', t('Clear')], ['logo', t('Logo')]];
 const stateWords = (screen: LiveScreen): string => ({ slides: t('On air'), black: t('Black screen'), clear: t('Words cleared'), logo: t('Logo showing') })[screen];
+/** Why the audience does not see the slide that is on air, or null when they do. */
+const hiddenBy = (v: RemoteView): string | null => (!v.live ? null : v.unseen === 'window' ? t('The audience screen is not showing. Look at the computer. These words are hidden:') : v.unseen === 'countdown' ? t('A countdown covers the slide. These words are hidden:')
+  : { slides: null, black: t('The screen is black. These words are hidden:'), logo: t('The logo is showing. These words are hidden:'), clear: t('Only the background is showing. These words are hidden:') }[v.screen]);
+const badgeWords = (v: RemoteView): string => (!v.live ? t('Off air') : v.unseen === 'window' ? t('Not showing') : v.unseen === 'countdown' ? t('Countdown') : stateWords(v.screen));
 const lineOf = (s: Slides[number]): string => s.text.trim() || s.translation.trim() || s.label || t('No words');
 
 /** Two columns on a tablet or a phone held sideways. */
@@ -23,6 +27,19 @@ function useShape(): { wide: boolean; tall: boolean } {
   const [shape, setShape] = useState(read);
   useEffect(() => { const f = () => setShape(read()); addEventListener('resize', f); return () => removeEventListener('resize', f); }, []);
   return shape;
+}
+
+/** A nervous second tap on the same button counts as one. */
+const MOVE_MS = 350;
+const COVER_MS = 600;
+function useTaps(): (what: string, ms: number) => boolean {
+  const last = useRef({ what: '', at: -Infinity });
+  return (what, ms) => {
+    const at = performance.now();
+    if (last.current.what === what && at - last.current.at < ms) return false;
+    last.current = { what, at };
+    return true;
+  };
 }
 
 /** Sends one command and says in words when it did not arrive. */
@@ -43,11 +60,11 @@ function Now({ view, lost }: { view: RemoteView; lost: boolean }) {
   const now = useNow() + connection.get().clockOffset;
   const current = view.live ? view.slides?.[view.index] : undefined;
   const next = view.live ? view.slides?.[view.index + 1] : undefined;
-  const covered = view.live && view.screen !== 'slides';
+  const covered = hiddenBy(view);
   return (
     <section className={`now ${lost || covered ? 'cover' : view.live ? '' : 'off'}`} aria-label={t('On air')} data-testid="now">
       {view.live && <p className="place num"><span>{current?.label}</span><span>{t('Slide {n} of {total}', { n: view.index + 1, total: view.count })}</span></p>}
-      {covered && <p className="warn">{{ slides: '', black: t('The screen is black. These words are hidden:'), logo: t('The logo is showing. These words are hidden:'), clear: t('Only the background is showing. These words are hidden:') }[view.screen]}</p>}
+      {covered && <p className="warn" data-testid="hidden">{covered}</p>}
       {current ? <><p className="words" data-testid="now-words">{lineOf(current)}</p>{current.text && current.translation && <p className="second">{current.translation}</p>}</>
         : <p className="words muted" data-testid="now-words">{view.live ? '…' : t('Nothing is on air.')}</p>}
       {!view.live && <p className="muted">{t('The slides appear here as soon as they are started on the computer.')}</p>}
@@ -62,7 +79,7 @@ function Now({ view, lost }: { view: RemoteView; lost: boolean }) {
  * Showing a slide takes two touches in two places of attention: choose the row, then press Show. The new button does
  * nothing for a moment, so a double tap or a finger that was scrolling cannot reach it.
  */
-const GUARD_MS = 450;
+const GUARD_MS = 700;
 const FORGET_MS = 8000;
 function SlideList({ view, slides, enabled, onShow }: { view: RemoteView; slides: Slides; enabled: boolean; onShow: (index: number) => void }) {
   const [picked, setPicked] = useState<{ index: number; armed: boolean } | null>(null);
@@ -147,32 +164,34 @@ function Tip({ children, onClose }: { children: ReactNode; onClose: () => void }
 function Remote({ view, lost }: { view: RemoteView; lost: boolean }) {
   const { wide, tall } = useShape();
   const { send, problem } = useSend();
+  const counts = useTaps();
   const [tip, closeTip] = useOnce('screen-tip');
   const { show, live, screen, index, count } = view;
   const ready = !lost && live && show !== null;
-  const cover = (to: LiveScreen) => { if (show) send({ type: 'screen', show, screen: to }); };
+  const cover = (to: LiveScreen, button: string) => { if (show && counts(button, COVER_MS)) send({ type: 'screen', show, screen: to }); };
+  const move = (type: 'next' | 'previous') => { if (show && counts(type, MOVE_MS)) send({ type, show }); };
   const nowOn = <Now view={view} lost={lost} />;
   const list = view.slides?.length ? <SlideList key={show} view={view} slides={view.slides} enabled={ready} onShow={(i) => { if (show) send({ type: 'select', show, index: i }); }} /> : <div className="list"><p className="empty">{live ? t('The list of slides is on its way.') : t('No slides yet.')}</p></div>;
   const controls = (
     <div className="controls">
       {/* One line of its own height at most, above the buttons, so the buttons never move. */}
-      {lost ? <p className="note warn" role="alert" data-testid="lost">{t('No connection to the computer. The buttons work again as soon as it is back.')}</p> : problem ? <p className="note warn" role="alert" data-testid="problem">{problem}</p>
+      {lost ? <p className="note warn" role="alert" data-testid="lost"><span>{problem && <span data-testid="problem">{problem} </span>}{t('No connection to the computer. The buttons work again as soon as it is back.')}</span></p> : problem ? <p className="note warn" role="alert" data-testid="problem">{problem}</p>
         : tip && <Tip onClose={closeTip}>{t('Keep this screen on: set the phone\'s screen timeout to its longest, and plug it in if you can.')}</Tip>}
       <SermonTimer view={view} enabled={!lost} send={send} />
       <div className="covers" role="group" aria-label={t('Cover the screen')}>
-        {covers().map(([s, label]) => <button key={s} type="button" disabled={!ready} aria-pressed={live && screen === s} onClick={() => cover(live && screen === s ? 'slides' : s)} data-testid={`cover-${s}`}>{label}</button>)}
-        <button type="button" disabled={!ready || screen === 'slides'} onClick={() => cover('slides')} data-testid="cover-restore">{t('Restore')}</button>
+        {covers().map(([s, label]) => <button key={s} type="button" disabled={!ready} aria-pressed={live && screen === s} onClick={() => cover(live && screen === s ? 'slides' : s, s)} data-testid={`cover-${s}`}>{label}</button>)}
+        <button type="button" disabled={!ready || (screen === 'slides' && view.unseen !== 'countdown')} onClick={() => cover('slides', 'restore')} data-testid="cover-restore">{t('Restore')}</button>
       </div>
       <div className="move">
-        <button type="button" disabled={!ready || index <= 0} onClick={() => { if (show) send({ type: 'previous', show }); }} data-testid="previous">{t('Previous')}</button>
-        <button type="button" className="go" disabled={!ready || index >= count - 1} onClick={() => { if (show) send({ type: 'next', show }); }} data-testid="next">{t('Next')}</button>
+        <button type="button" disabled={!ready || index <= 0} onClick={() => move('previous')} data-testid="previous">{t('Previous')}</button>
+        <button type="button" className="go" disabled={!ready || index >= count - 1} onClick={() => move('next')} data-testid="next">{t('Next')}</button>
       </div>
     </div>
   );
   return (
     <main className={`remote ${wide ? 'wide' : ''} ${tall ? 'tall' : 'short'}`} data-testid="remote" data-phase={lost ? 'lost' : 'connected'}>
       <header className="bar">
-        <span className={`badge ${lost ? 'lost' : !live ? 'off' : screen === 'slides' ? '' : 'cover'}`} data-testid="state">{lost ? t('No connection') : live ? stateWords(screen) : t('Off air')}</span>
+        <span className={`badge ${lost ? 'lost' : !live ? 'off' : hiddenBy(view) ? 'cover' : ''}`} data-testid="state">{lost ? t('No connection') : badgeWords(view)}</span>
         <h1 className="title">{view.title}</h1>
         <span className="link" role="status" data-testid="link">{lost ? t('Trying again…') : t('Connected')}</span>
       </header>
@@ -183,7 +202,7 @@ function Remote({ view, lost }: { view: RemoteView; lost: boolean }) {
 
 function App() {
   const s = useConnection(connection);
-  if (s.phase === 'pairing') return <Pairing connection={connection} title={t('Remote for Chancel')} churchName={s.churchName} code={s.code} />;
+  if (s.phase === 'pairing') return <Pairing connection={connection} title={t('Remote for Chancel')} churchName={s.churchName} code={s.code} removed={s.removed} />;
   return s.view ? <Remote view={s.view} lost={s.phase !== 'connected'} /> : <Waiting />;
 }
 createRoot(document.getElementById('root')!).render(<StrictMode><App /></StrictMode>);

@@ -9,12 +9,13 @@ import { useGuard } from '@/stores/nav';
  * It lives outside React's rendering, so "is anything unsaved?" is answered from what is true now, not from what was last drawn.
  */
 export function useDraft<T>(source: T, name: (d: T) => string, save: (d: T) => Promise<T | undefined>) {
-  const [use] = useState(() => create(() => ({ draft: source, base: source, saving: false })));
+  const [use] = useState(() => create(() => ({ draft: source, base: source, /** What is stored now, when that has moved on during an edit. Discard goes back to it. */ stored: source, saving: false })));
   const { draft, base, saving } = use();
   const told = useRef('');
   useEffect(() => {
     const s = use.getState();
-    if (s.draft === s.base) { use.setState({ draft: source, base: source }); return; }
+    if (s.draft === s.base) { use.setState({ draft: source, base: source, stored: source }); return; }
+    if (!s.saving) use.setState({ stored: source });
     // An unsaved edit stays. Say so once when what is stored has really become something else.
     const text = contentOf(source);
     if (s.saving || text === contentOf(s.base) || text === told.current || text === contentOf(s.draft)) return;
@@ -28,9 +29,9 @@ export function useDraft<T>(source: T, name: (d: T) => string, save: (d: T) => P
     if (sent.draft === sent.base) return sent.draft;
     use.setState({ saving: true });
     const saved = await save(sent.draft);
-    use.setState((s) => (saved === undefined ? { saving: false } : { saving: false, base: saved, draft: s.draft === sent.draft ? saved : s.draft }));
+    use.setState((s) => (saved === undefined ? { saving: false } : { saving: false, base: saved, stored: saved, draft: s.draft === sent.draft ? saved : s.draft }));
     return saved;
   };
   useGuard({ name: name(draft), dirty: () => { const s = use.getState(); return s.draft !== s.base; }, save: async () => (await commit()) !== undefined });
-  return { draft, dirty: draft !== base, saving, save: commit, set, patch: (p: Partial<T>) => set((d) => ({ ...d, ...p })), reset: () => use.setState((s) => ({ draft: s.base })) };
+  return { draft, dirty: draft !== base, saving, save: commit, set, patch: (p: Partial<T>) => set((d) => ({ ...d, ...p })), reset: () => use.setState((s) => ({ draft: s.stored, base: s.stored })) };
 }

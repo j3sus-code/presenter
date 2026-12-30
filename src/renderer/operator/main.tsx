@@ -11,6 +11,7 @@ import { handleKey, handleKeyFirst } from './lib/keyboard';
 import { startData } from './stores/data';
 import { confirm } from './stores/dialogs';
 import { presentationDoc, serviceDoc, startDocuments } from './stores/documents';
+import { startDocumentProgress } from './stores/importing';
 import { startLive } from './stores/live';
 import { startMusic } from './stores/music';
 import { startNetwork } from './stores/network';
@@ -53,6 +54,7 @@ window.addEventListener('beforeunload', (e) => {
 window.addEventListener('keydown', handleKeyFirst, true);
 window.addEventListener('keydown', handleKey);
 startImportProgress();
+startDocumentProgress();
 await Promise.all([startData(), startLive(), startMusic(), startNetwork(), startSharing()]);
 startWorkspace();
 startDocuments();

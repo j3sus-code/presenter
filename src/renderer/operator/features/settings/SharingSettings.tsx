@@ -45,7 +45,7 @@ function Conflicts({ conflicts }: { conflicts: SharingConflict[] }) {
   );
 }
 
-function Start() {
+function Start({ notices }: { notices: string[] }) {
   const [offer, setOffer] = useState<SharingOffer | null>(null);
   const [busy, setBusy] = useState(false);
   const live = useLive((s) => isShowing(s.state));
@@ -54,6 +54,7 @@ function Start() {
   const row = (label: string, text: string) => <div className="flex gap-4 border-b border-line py-2 last:border-b-0"><dt className="w-40 shrink-0 text-muted">{label}</dt><dd className="min-w-0 flex-1 break-words">{text}</dd></div>;
   return (
     <div className="max-w-2xl">
+      {notices.length > 0 && <Warning className="mb-4">{notices.map((p) => <p key={p}>{p}</p>)}</Warning>}
       <p className="text-muted">{t('Several computers can use the same songs, presentations, services, announcements, themes and media.')} {t('You need a folder they can all reach: a network folder, Google Drive, OneDrive, Dropbox or a USB stick.')} {t('Each computer keeps its own complete library, so everything also works without the folder.')}</p>
       <div className="mt-4 flex gap-2"><Button size="md" variant={offer ? 'default' : 'primary'} disabled={busy} onClick={() => void choose()} data-testid="sharing-choose"><FolderOpen size={15} aria-hidden />{offer ? t('Choose another folder…') : t('Choose the folder…')}</Button></div>
       {offer && (
@@ -100,5 +101,5 @@ function Running({ s }: { s: SharingStatus }) {
 export function SharingSettings() {
   const s = useSharing((x) => x.status);
   if (!s) return <Loading />;
-  return s.state === 'off' ? <Start /> : <Running s={s} />;
+  return s.state === 'off' ? <Start notices={s.problems} /> : <Running s={s} />;
 }

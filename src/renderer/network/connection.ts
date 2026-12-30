@@ -9,7 +9,7 @@ import { setLanguage } from './i18n';
 export type Phase = 'starting' | 'pairing' | 'connected' | 'lost';
 export type PairResult = 'ok' | 'wrong' | 'wait' | 'full' | 'failed';
 export type SendResult = 'ok' | 'changed' | 'failed' | 'busy';
-export interface Snapshot<V extends NetworkView> { phase: Phase; view: V | null; churchName: string; /** Add to this device's clock to get the computer's. */ clockOffset: number; /** From the link that opened the page. */ code: string }
+export interface Snapshot<V extends NetworkView> { phase: Phase; view: V | null; churchName: string; /** Add to this device's clock to get the computer's. */ clockOffset: number; /** From the link that opened the page. */ code: string; /** This device was connected, and the computer no longer knows it. */ removed: boolean }
 export interface Connection<V extends NetworkView> {
   get(): Snapshot<V>;
   subscribe(listener: () => void): () => void;
@@ -47,7 +47,7 @@ export function openConnection<V extends NetworkView>(role: NetworkRole, merge: 
   const link = fromLink();
   if (link.token) stored.set(`${role}.token`, link.token);
   let token = link.token || stored.get(`${role}.token`);
-  let state: Snapshot<V> = { phase: 'starting', view: null, churchName: '', clockOffset: 0, code: link.code };
+  let state: Snapshot<V> = { phase: 'starting', view: null, churchName: '', clockOffset: 0, code: link.code, removed: false };
   const listeners = new Set<() => void>();
   const set = (patch: Partial<Snapshot<V>>) => { state = { ...state, ...patch }; for (const l of listeners) l(); };
 
@@ -59,7 +59,7 @@ export function openConnection<V extends NetworkView>(role: NetworkRole, merge: 
 
   const again = (ms: number) => { clearTimeout(retry); retry = setTimeout(() => void run(), ms); };
   const lose = () => { stream?.abort(); stream = null; if (state.phase !== 'pairing') { set({ phase: 'lost' }); again(RETRY_MS); } };
-  const forget = () => { token = null; stored.set(`${role}.token`, null); stream?.abort(); stream = null; clearTimeout(retry); set({ phase: 'pairing', view: null }); };
+  const forget = () => { token = null; stored.set(`${role}.token`, null); stream?.abort(); stream = null; clearTimeout(retry); set({ phase: 'pairing', view: null, removed: true }); };
 
   async function greet(): Promise<void> {
     const res = await ask('/api/hello', {}, 4000);
@@ -134,7 +134,7 @@ export function openConnection<V extends NetworkView>(role: NetworkRole, merge: 
         if (!res.ok) return res.status >= 500 ? 'failed' : 'wrong';
         token = ((await res.json()) as PairReply).token;
         stored.set(`${role}.token`, token);
-        set({ phase: 'starting', code: '' });
+        set({ phase: 'starting', code: '', removed: false });
         void run();
         return 'ok';
       } catch { return 'failed'; }

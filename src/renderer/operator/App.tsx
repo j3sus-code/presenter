@@ -11,6 +11,7 @@ import { useData } from './stores/data';
 import { onAirSlide, refreshDisplays, slideMedia, useLive } from './stores/live';
 import { useNav, type Page } from './stores/nav';
 import { DialogHost } from './shell/DialogHost';
+import { ImportCard } from './shell/ImportCard';
 import { LiveBar } from './shell/LiveBar';
 import { Sidebar } from './shell/Sidebar';
 import { TopBar } from './shell/TopBar';
@@ -72,6 +73,7 @@ export function App() {
       </div>
       <DialogHost />
       <DeletionQuestion />
+      <ImportCard raised={transport} />
       <DropTarget />
       <Toaster position="bottom-right" containerAriaLabel={t('Notifications')} offset={{ bottom: transport ? 184 : 136, right: 16 }} theme="dark" visibleToasts={3} icons={{ loading: <LoaderCircle size={16} className="animate-spin text-muted" /> }} toastOptions={{ unstyled: true, classNames: { toast: 'flex w-[340px] items-start gap-2.5 rounded-md border border-line bg-raised px-3.5 py-3 text-sm text-ink', icon: 'mt-0.5 shrink-0', description: 'text-muted', error: '[&_[data-icon]]:text-warn', warning: '[&_[data-icon]]:text-warn' } }} />
     </TipProvider>

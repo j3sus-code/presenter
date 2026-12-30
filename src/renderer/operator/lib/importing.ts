@@ -3,10 +3,17 @@ import { toast } from 'sonner';
 import type { ImportSummary } from '@shared/contract';
 import type { MediaAsset, MediaImportResult } from '@shared/model';
 import { confirm } from '@/stores/dialogs';
+import { isShowing, useLive } from '@/stores/live';
 import { act, api } from './api';
 import { once } from './once';
 
 const TOAST = 'media-import';
+
+/** A notice to read at leisure. During a show it stays beside the page, because a dialog would stop the clicker. */
+export async function tell(title: string, body: string): Promise<void> {
+  if (isShowing(useLive.getState().state)) toast.warning(title, { description: body, duration: 30_000, closeButton: true });
+  else await confirm({ title, body, confirm: t('Close'), cancel: '' });
+}
 
 let running = 0;
 
@@ -27,7 +34,7 @@ async function report(work: Promise<MediaImportResult | null>): Promise<MediaAss
   const { imported, failed } = result;
   if (imported.length) toast.success(tn(imported.length, '{n} file added to the media library.', '{n} files added to the media library.'));
   if (failed.length) {
-    await confirm({ title: tn(failed.length, '{n} file could not be imported', '{n} files could not be imported'), body: failed.map((f) => `${f.file}: ${f.reason}`).join('\n\n'), confirm: t('Close'), cancel: '' });
+    await tell(tn(failed.length, '{n} file could not be imported', '{n} files could not be imported'), failed.map((f) => `${f.file}: ${f.reason}`).join('\n\n'));
   }
   return imported;
 }
@@ -38,7 +45,7 @@ export const importDropped = (files: File[]): Promise<MediaAsset[]> => report(ap
 export async function importDocs(work: () => Promise<ImportSummary | null>): Promise<ImportSummary | null> {
   const result = await once('import', () => act(work()));
   if (!result) return null;
-  if (result.warnings.length) await confirm({ title: tn(result.imported, '{n} item imported, with notes', '{n} items imported, with notes'), body: result.warnings.join('\n'), confirm: t('Close'), cancel: '' });
+  if (result.warnings.length) await tell(tn(result.imported, '{n} item imported, with notes', '{n} items imported, with notes'), result.warnings.join('\n'));
   else toast.success(result.imported === 1 && result.names[0] ? t('Imported "{name}".', { name: result.names[0] }) : tn(result.imported, '{n} item imported.', '{n} items imported.'));
   return result;
 }

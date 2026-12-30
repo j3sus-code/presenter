@@ -7,7 +7,7 @@ import { LoadError, Loading } from '@/components/ui/misc';
 import { Checkbox } from '@/components/ui/toggle';
 import { act, api, attempt } from '@/lib/api';
 import { bytes, dateTime } from '@/lib/format';
-import { exported } from '@/lib/importing';
+import { exported, tell } from '@/lib/importing';
 import { useQuery } from '@/lib/query';
 import { confirm } from '@/stores/dialogs';
 import { presentationDoc, serviceDoc } from '@/stores/documents';
@@ -52,7 +52,7 @@ export function BackupSettings() {
     const check = await act(api.backup.validate(b.id));
     if (!check) return;
     const counts = Object.entries(check.counts).map(([k, n]) => countOf(k, n)).join(', ');
-    await confirm({ title: check.valid ? t('This backup is good') : t('This backup has problems'), body: check.valid ? [counts ? t('It contains {counts}.', { counts }) : t('It contains no documents.'), check.includesMedia ? t('Media files are included.') : t('Media files are not included.')].join(' ') : check.problems.join('\n'), confirm: t('Close'), cancel: '' });
+    await tell(check.valid ? t('This backup is good') : t('This backup has problems'), check.valid ? [counts ? t('It contains {counts}.', { counts }) : t('It contains no documents.'), check.includesMedia ? t('Media files are included.') : t('Media files are not included.')].join(' ') : check.problems.join('\n'));
   };
   const remove = async (b: BackupRecord) => { if (await confirm({ title: t('Delete the backup from {date}?', { date: dateTime(b.createdAt) }), body: t('This cannot be undone. Copies you saved elsewhere are kept.'), confirm: t('Delete backup'), danger: true })) await work(t('Deleting'), () => attempt(api.backup.remove(b.id))); };
   return (

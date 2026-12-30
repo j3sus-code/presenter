@@ -1,7 +1,7 @@
 import type { RemoteView, SpeakerView } from '../../src/shared/network';
 import { expect, test, type Chancel } from './support/app';
 import { codeOf, command, Devices, devicesOf, freePort, linkTo, liveOf, pair, raw, serve, tokenFor, viewOf } from './support/network';
-import { endLive, goTo, pastGuard, presentSong, press, startSermonTimer, thumb } from './support/ui';
+import { endLive, goTo, pastGuard, presentSong, press, startCountdown, startSermonTimer, thumb } from './support/ui';
 
 const SECRET = 'Speak slowly here';
 
@@ -53,6 +53,8 @@ test.describe('O. Phones', () => {
       await op.getByTestId('network-remove').click();
       expect((await command(port, token, { type: 'next', show: show! })).status).toBe(401);
       await expect(good.getByTestId('pair-code')).toBeVisible();
+      await expect(good.getByTestId('removed')).toContainText('disconnected on the computer');
+      await expect(guesser.getByTestId('removed'), 'it was never connected').toHaveCount(0);
       await expect(good.getByTestId('next')).toHaveCount(0);
       expect(await liveOf(op)).toMatchObject({ live: true, index: 1 });
       await expect(op.getByTestId('network-device')).toHaveCount(0);
@@ -187,5 +189,54 @@ test.describe('O. Phones', () => {
       await out.shows('Twas grace');
     });
     expect((await report()).stallMs).toBeLessThan(1000);
+  });
+
+  test('O4 the phone says when the audience does not see the slide; nervous double taps count once', async ({ chancel }) => {
+    const { op } = chancel;
+    const port = await freePort();
+    const devices = new Devices();
+    try {
+      await serve(op, port);
+      await presentSong(op);
+      const { page: phone } = await devices.paired(op, 'remote');
+      const { page: speaker } = await devices.paired(op, 'speaker');
+      const state = phone.getByTestId('state');
+      const twice = async (id: string, gap: number) => { const b = (await phone.getByTestId(id).boundingBox())!; for (let i = 0; i < 2; i++) { await phone.touchscreen.tap(b.x + b.width / 2, b.y + b.height / 2); if (!i) await phone.waitForTimeout(gap); } };
+      await expect(state).toHaveText('On air');
+      await expect(speaker.locator('.hidden-now')).toHaveCount(0);
+
+      await test.step('a countdown over the slide', async () => {
+        await startCountdown(op, { length: '5:00' });
+        await expect(state).toHaveText('Countdown', { timeout: 1500 });
+        await expect(state).toHaveClass(/cover/);
+        await expect(phone.getByTestId('hidden')).toContainText('A countdown covers the slide');
+        await expect(speaker.locator('.hidden-now')).toBeVisible();
+        await phone.getByTestId('cover-restore').tap();
+        await expect(state).toHaveText('On air');
+        await expect(phone.getByTestId('hidden')).toHaveCount(0);
+        await (await chancel.audience()).shows('Amazing grace!');
+      });
+      await test.step('double taps', async () => {
+        for (const [i, gap] of [120, 250].entries()) {
+          await phone.waitForTimeout(700);
+          await twice('next', gap);
+          await phone.waitForTimeout(500);
+          expect(await liveOf(op)).toMatchObject({ index: i + 1 });
+        }
+        for (const cover of ['black', 'clear', 'logo'] as const) {
+          await phone.waitForTimeout(700);
+          await twice(`cover-${cover}`, 300);
+          await phone.waitForTimeout(500);
+          expect(await liveOf(op), cover).toMatchObject({ screen: cover });
+          await phone.getByTestId('cover-restore').tap();
+          await expect.poll(() => liveOf(op)).toMatchObject({ screen: 'slides' });
+        }
+      });
+      await test.step('the audience window is closed', async () => {
+        await op.evaluate(() => window.chancel.live.closeOutput().then(() => undefined));
+        await expect(state).toHaveText('Not showing', { timeout: 1500 });
+        await expect(speaker.locator('.hidden-now')).toBeVisible();
+      });
+    } finally { await devices.close(); }
   });
 });

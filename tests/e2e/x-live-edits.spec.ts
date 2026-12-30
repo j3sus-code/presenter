@@ -128,8 +128,7 @@ test('X15 the same correction inside a running service does keep its place', asy
   await expect(liveStatus(op)).toContainText('Slide 3 of 4');
 });
 
-// BUG-208: the button keeps offering the version from before the last save for about a third of a second.
-test.fail('X23 "Update live" pressed right after the second correction sends the second correction', async ({ chancel }) => {
+test('X23 "Update live" pressed right after the second correction sends the second correction', async ({ chancel }) => {
   const { op } = chancel;
   await presentSong(op);
   const out = await chancel.audience();

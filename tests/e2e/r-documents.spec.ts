@@ -80,7 +80,7 @@ test.describe('R. PDF files', () => {
   });
 
   // BUG-205: the page being stored at that moment is added after everything else was removed.
-  test.fail('R3 a cancelled import leaves nothing behind, whenever it is cancelled', async ({ chancel }) => {
+  test('R3 a cancelled import leaves nothing behind, whenever it is cancelled', async ({ chancel }) => {
     const { op } = chancel;
     await chancel.chooseFiles([png(chancel.files, 'mine.png')]);
     await op.evaluate(() => window.chancel.media.import().then(() => undefined));
@@ -98,7 +98,7 @@ test.describe('R. PDF files', () => {
   });
 
   // BUG-206: the entries go, but the app ends before their files are deleted, and nothing looks for them later.
-  test.fail('R4 closing Chancel during an import leaves no files on the disk', async ({ chancel }) => {
+  test('R4 closing Chancel during an import leaves no files on the disk', async ({ chancel }) => {
     await chancel.chooseFiles([pdf(chancel.files, 'Long.pdf', 60)]);
     await underway(chancel);
     await chancel.restart('quit');

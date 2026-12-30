@@ -110,6 +110,23 @@ function TurnOn() {
   );
 }
 
+/** Until a first phone has connected, the likely reasons why none can. */
+function CannotConnect() {
+  return (
+    <div className="max-w-2xl rounded-sm border border-line px-3.5 py-3" data-testid="network-help">
+      <h4 className="mb-1.5 font-semibold">{t('The phone cannot open the page?')}</h4>
+      <ol className="list-decimal space-y-1.5 pl-5 text-muted">
+        <li>{t('Connect the phone to the same Wi-Fi as this computer, and turn off its mobile data.')}</li>
+        <li>{t('Do not use a "guest" network: it usually keeps devices apart from each other.')}</li>
+        {navigator.userAgent.includes('Windows') && <>
+          <li>{t('Windows Firewall may be blocking Chancel. Press the Windows key, type "firewall" and open "Allow an app through Windows Firewall". Click "Change settings", tick Chancel and the "Private" box beside it, then click OK. Windows may ask for an administrator password.')}</li>
+          <li>{t('Still nothing? In Windows, open Settings > Network & internet > Wi-Fi, then the properties of the church Wi-Fi, and choose "Private network". Do this only on a network you trust.')}</li>
+        </>}
+      </ol>
+    </div>
+  );
+}
+
 export function NetworkSettings() {
   const status = useNetwork((s) => s.status);
   const settings = useData((s) => s.settings.network);
@@ -132,6 +149,7 @@ export function NetworkSettings() {
               <PhonePage role="remote" status={status} note={t('Next, previous, black and the slide list. Only for people you trust with the screen.')} />
               <PhonePage role="speaker" status={status} note={t('Words, notes, clock and sermon timer for the preacher. It cannot change anything.')} />
               {status.addresses.length > 1 && <p className="select-text text-xs text-muted">{t('If a phone cannot open it, try: {addresses}', { addresses: status.addresses.slice(1).join(', ') })}</p>}
+              {!status.devices.length && <CannotConnect />}
             </div>
           )}
         </Block>
