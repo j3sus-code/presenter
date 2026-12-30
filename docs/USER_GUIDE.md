@@ -49,9 +49,9 @@ Give an announcement a start and an expiry date and it appears in the announceme
 
 The built-in themes cannot be changed; duplicate one to make your own. Themes set fonts, colours, background, text position and transition.
 
-## Phones, tablets and livestream
+## Phones and livestream
 
-Turn this on in Settings. Nothing leaves your own network, and everything else works the same without it.
+Turn this on in Settings > Phones and livestream. Nothing leaves your own network, and everything else works the same without it.
 
 - **Phone remote:** scan the code with a phone on the same Wi-Fi to change slides and cover the screen. A phone cannot open, edit or delete anything.
 - **Speaker view:** the preacher sees the current and next words, the notes, a clock and the sermon timer on a phone or tablet.
@@ -63,7 +63,7 @@ Use the church's own protected Wi-Fi, never an open guest network. Remove a phon
 
 Several computers can share songs, presentations, services, announcements, templates and media through a folder they can all reach: a network folder, Google Drive, OneDrive, or a USB stick. Each computer keeps its own complete copy, so it also works without a connection.
 
-- Choose the folder in Settings on the first computer, then the same folder on the others.
+- Choose the folder in Settings > Shared library on the first computer, then the same folder on the others.
 - If two people change the same song, both versions are kept and Chancel tells you.
 - Nothing is synced while you are live.
 - Use the same version of Chancel on all computers. Restoring a backup turns sharing off; join again afterwards.
