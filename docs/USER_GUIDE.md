@@ -1,5 +1,7 @@
 # User guide
 
+Chancel speaks English and Mongolian: Settings > General, or the View menu.
+
 Everything in Chancel is stored on this computer and works without the internet.
 
 ## Songs
@@ -8,6 +10,7 @@ Everything in Chancel is stored on this computer and works without the internet.
 
 - **Slides** are made for you. Choose the lines per slide; lines are shared out evenly and words are never split. A blank line inside a section always starts a new slide.
 - **Arrangements** set the sung order, including repeats, without copying text.
+- **Second language:** write a translation beside each section, line for line. It appears smaller, below the first.
 - **Present** uses the song as it is. **Make presentation** makes an editable copy of the slides; later edits to the song do not change that copy.
 - Import: plain text, OpenLyrics XML, `.chancel` files and whole OpenLP song databases (`.sqlite`). From OpenLP, chords are removed, the songbook becomes the category and the songbook number is added to the title, so searching for the number finds the song. Songs you already have are not added twice.
 
@@ -15,7 +18,9 @@ You are responsible for the licence to project copyrighted songs. The copyright 
 
 ## Bible
 
-Type a reference such as `John 3:16-18` or `Ps 23`, or pick book, chapter and verses. Shift-click selects a range; Ctrl-click adds single verses. A passage stays within one chapter.
+Type a reference such as `John 3:16-18` or `Ps 23`, or pick book, chapter and verses. Shift-click selects a range; Ctrl-click adds single verses. A reading may run into the next chapter: `John 3:36-4:3`, or Shift-click after changing chapter.
+
+To show two translations together, choose a second one. In a service, each reading keeps its own choice.
 
 The World English Bible and the King James Version are included. The King James Version is under Crown copyright in the United Kingdom. To add another translation, import a Chancel JSON, OSIS or Zefania file that you have the right to use. Every slide names its translation.
 

@@ -33,6 +33,15 @@ While the screen is black, clear or on the logo, Next still moves the slides und
 
 Two presses of Next within 0.15 seconds count as one, to forgive a bouncing clicker. The time is adjustable in Settings.
 
+## Messages, timers and music
+
+These are in the strip above the live buttons, on every page.
+
+- **Message:** shown over the slide, for example "Car 1234, please move". Only a black screen hides it.
+- **Countdown:** for the congregation, on the whole screen or in a corner, for a length of time or until a time of day.
+- **Sermon timer:** only you see it. It warns before the end and counts the overtime.
+- **Background music:** keeps playing while slides change, and goes quieter during a clip with sound. In the Service Planner you can set where it starts and stops.
+
 ## If something goes wrong
 
 | What happened | What Chancel does | What you do |

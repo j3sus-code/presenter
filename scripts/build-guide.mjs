@@ -1,4 +1,4 @@
-/** Builds the in-app guide (resources/guide/user-guide.html) from the Markdown in docs. Supports only what those files use. */
+/** Builds the in-app guides (resources/guide) from the Markdown in docs and docs/mn. Supports only what those files use. */
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
@@ -19,16 +19,19 @@ function html(md) {
   }).join('\n');
 }
 
-const body = ['OPERATOR_GUIDE', 'USER_GUIDE', 'KEYBOARD_SHORTCUTS'].map((f) => `<section>${html(readFileSync(join(root, 'docs', `${f}.md`), 'utf8'))}</section>`).join('\n');
-writeFileSync(join(root, 'resources/guide/user-guide.html'), `<!doctype html>
-<html lang="en"><head><meta charset="utf-8"><title>Chancel guide</title>
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
-<style>
+const STYLE = `
 body{margin:0 auto;max-width:46rem;padding:2rem 1.5rem 4rem;background:#111315;color:#eceae4;font:15px/1.6 "Segoe UI",system-ui,sans-serif}
 h1{font-size:26px;line-height:1.25;margin:0 0 1rem}h2{font-size:18px;margin:2rem 0 .5rem}section+section{margin-top:3.5rem;padding-top:2.5rem;border-top:1px solid #343a40}
 table{border-collapse:collapse;width:100%}th,td{text-align:left;vertical-align:top;padding:.45rem .75rem .45rem 0;border-bottom:1px solid #343a40}th{color:#a2a8ae;font-weight:500}
 code{background:#23272b;padding:.1em .35em;border-radius:4px}li{margin:.25rem 0}
-</style></head><body>
+`;
+for (const [lang, dir, file, title] of [['en', 'docs', 'user-guide.html', 'Chancel guide'], ['mn', 'docs/mn', 'user-guide.mn.html', 'Chancel-ийн заавар']]) {
+  const body = ['OPERATOR_GUIDE', 'USER_GUIDE', 'KEYBOARD_SHORTCUTS'].map((f) => `<section>${html(readFileSync(join(root, dir, `${f}.md`), 'utf8'))}</section>`).join('\n');
+  writeFileSync(join(root, 'resources/guide', file), `<!doctype html>
+<html lang="${lang}"><head><meta charset="utf-8"><title>${title}</title>
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
+<style>${STYLE}</style></head><body>
 ${body}
 </body></html>
 `);
+}
