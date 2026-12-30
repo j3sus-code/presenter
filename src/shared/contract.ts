@@ -1,5 +1,5 @@
 /** Typed IPC contract: argument schemas (validated in main) and result types. */
-import { z } from 'zod';
+import { z } from './zod';
 import type { Channel, EventName } from './channels';
 import type { DisplayInfo, LiveCommand, LiveState, MediaProgress, MusicState, Playlist } from './live';
 import { networkRoles, type NetworkStatus, type PageLink } from './network';

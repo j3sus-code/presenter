@@ -9,7 +9,7 @@
  *   POST /api/command  Authorization: Bearer <token>       RemoteCommand -> 204; role 'remote' only
  *   401 = token unknown or removed: pair again. 409 = the show has changed since; nothing was done.
  */
-import { z } from 'zod';
+import { z } from './zod';
 import type { LiveScreen, StageTimer, TimerCore } from './live';
 import type { Language } from './model';
 

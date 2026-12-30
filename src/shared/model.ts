@@ -2,11 +2,8 @@
  * Domain model. Zod schemas are the single source of truth: types are inferred from them,
  * and the main process validates every IPC payload and imported file with the same schemas.
  */
-import { z } from 'zod';
+import { z } from './zod';
 import { DEFAULT_PORT, lowerThirdSchema } from './network';
-
-// Zod otherwise probes for eval, which the content security policy blocks and logs.
-z.config({ jitless: true });
 
 export const uid = (): string => globalThis.crypto.randomUUID();
 

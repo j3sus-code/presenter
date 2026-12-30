@@ -17,6 +17,6 @@ export default tseslint.config(
       'no-restricted-imports': ['error', { patterns: [{ group: ['electron', 'node:*', '**/main/**'], message: 'Renderers reach the system only through window.chancel.' }] }],
     },
   },
-  { files: ['src/shared/**'], rules: { 'no-restricted-imports': ['error', { patterns: ['electron', 'node:*', 'react', '**/main/**', '**/renderer/**'] }] } },
+  { files: ['src/shared/**'], ignores: ['src/shared/zod.ts'], rules: { 'no-restricted-imports': ['error', { paths: [{ name: 'zod', message: "Import z from './zod'." }], patterns: ['electron', 'node:*', 'react', '**/main/**', '**/renderer/**'] }] } },
   { rules: { '@typescript-eslint/no-unused-vars': ['error', { argsIgnorePattern: '^_', varsIgnorePattern: '^_' }], '@typescript-eslint/no-explicit-any': 'error', eqeqeq: 'error' } },
 );
