@@ -1,6 +1,6 @@
 /** Launches the built app with a throwaway data folder and gives tests both windows. */
 import { spawn, spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -11,7 +11,7 @@ declare global { interface Window { chancel: ChancelApi } }
 
 const electronPath = createRequire(__filename)('electron') as unknown as string;
 
-export interface LaunchOptions { offline?: boolean; env?: Record<string, string> }
+export interface LaunchOptions { offline?: boolean; env?: Record<string, string>; /** Code that runs in the main process before the app does, to stand in for another computer. */ runFirst?: string; /** Puts files into the data folder before the first start. */ prepare?: (dataDir: string) => void }
 
 export class Chancel {
   app!: ElectronApplication;
@@ -26,12 +26,15 @@ export class Chancel {
   constructor(private readonly options: LaunchOptions = {}) {
     this.files = join(this.root, 'files');
     mkdirSync(this.files, { recursive: true });
+    if (options.prepare) { mkdirSync(this.dataDir, { recursive: true }); options.prepare(this.dataDir); }
   }
 
   async start(): Promise<this> {
+    const first = join(this.root, 'first.cjs');
+    if (this.options.runFirst) writeFileSync(first, this.options.runFirst);
     this.app = await _electron.launch({
       // CHANCEL_EXE runs the same tests against a packaged app.
-      ...(process.env.CHANCEL_EXE ? { executablePath: process.env.CHANCEL_EXE, args: [], cwd: tmpdir() } : { executablePath: electronPath, args: ['.'] }),
+      ...(process.env.CHANCEL_EXE ? { executablePath: process.env.CHANCEL_EXE, args: [], cwd: tmpdir() } : { executablePath: electronPath, args: this.options.runFirst ? ['-r', first, '.'] : ['.'] }),
       env: { ...(process.env as Record<string, string>), CHANCEL_DATA_DIR: this.dataDir, ...this.options.env },
       ...(this.options.offline && { offline: true }),
     });
@@ -47,7 +50,7 @@ export class Chancel {
   }
 
   /** The window showing this page, waiting for it to open. */
-  async window(page: 'operator.html' | 'output.html'): Promise<Page> {
+  async window(page: 'operator.html' | 'output.html' | 'player.html'): Promise<Page> {
     const find = () => this.app.windows().find((w) => !w.isClosed() && w.url().endsWith(page));
     await expect.poll(() => !!find(), { message: `window ${page}`, timeout: 20_000 }).toBe(true);
     return find()!;
@@ -150,6 +153,27 @@ export class Audience {
     await expect(this.slide).toHaveCount(1);
     await expect(this.slide).toContainText(text);
     await expect(this.page.locator('.cover[data-on="true"]')).toHaveCount(0);
+  }
+  /** Text over the slide. Visible means painted: Black hides it without removing it. */
+  get message(): Locator { return this.page.getByTestId('message'); }
+  get countdown(): Locator { return this.page.getByTestId('countdown'); }
+  /** The second language of the slide on air is the text box after the lyrics or scripture. */
+  get texts(): Locator { return this.slide.locator('[data-element-id]'); }
+  /** What is painted uppermost at the middle of this element. Overlays ignore the mouse, so that is lifted for the question. */
+  async isOnTop(what: Locator): Promise<boolean> {
+    return what.evaluate((el) => {
+      const lift = document.head.appendChild(document.createElement('style'));
+      lift.textContent = '* { pointer-events: auto !important; }';
+      const r = el.getBoundingClientRect();
+      const hit = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
+      lift.remove();
+      return !!hit && el.contains(hit);
+    });
+  }
+  /** Keeps every frame main sends to the audience window from now on, as text. */
+  async record(): Promise<() => Promise<string>> {
+    await this.page.evaluate(() => { const w = window as unknown as { chancelOutput: { onFrame(f: (x: unknown) => void): void }; seen: string }; w.seen = ''; w.chancelOutput.onFrame((x) => { w.seen += JSON.stringify(x); }); });
+    return () => this.page.evaluate(() => (window as unknown as { seen: string }).seen);
   }
   slideId(): Promise<string | null> { return this.slide.getAttribute('data-slide-id'); }
 }

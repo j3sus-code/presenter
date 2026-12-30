@@ -1,5 +1,76 @@
 # E2E test report
 
+## Release 0.2, 30 December 2026
+
+Build tested: `out/` of 08:05, which is commit `6737098`. The source moved on to `06433e9` while testing went on and `out/` was not rebuilt, so **nothing here is evidence about `06433e9`**. Run the suite again on the release build.
+
+| | |
+|---|---|
+| Tests | 81: 59 from 0.1 and 22 new |
+| Passed | **76** |
+| Failed because of an app defect | **5** (BUG-101 to BUG-105, marked `test.fail()`) |
+| Skipped, retried, flaky | 0 |
+| Open defects | 2 high, 1 medium, 2 low |
+
+One complete run at 08:32 local time, 12.8 min, one worker, no retries. Playwright prints "81 passed" because an expected failure counts as expected; **the true figure is 76 passed, 5 failing**. `tsc` and `eslint` are clean. `k-music` takes 68 s and `l-messages-and-timers` 76 s, slightly over the one-minute aim, because time itself is tested there.
+
+### Defects
+
+Each has a correct test marked `test.fail()`. When it is fixed the test reports "Expected to fail, but passed": remove the marker then. Lines are those of `6737098`.
+
+| ID | Severity | What happens | Cause | Test |
+|---|---|---|---|---|
+| BUG-103 | **High** | Pressing Enter twice in the message, countdown or sermon panel: the first shows the message, the second is "Go live / send slide". On air the congregation gets the next slide. Off air, with slides loaded, **Chancel goes live**. Happens with 0 to 250 ms between the presses, when the panel was opened with the mouse | `closeTool()` runs as soon as the first Enter is handled (`shell/tools/MessageTool.tsx:41`, `CountdownTool.tsx:38`, `SermonTool.tsx:23`), focus returns to the strip's button, and `lib/keyboard.ts:47-51` gives Enter on a control last used with the mouse to the live shortcut | L7 |
+| BUG-104 | **High** | Double-clicking "End live session" ends the show and puts a slide back on air at once | The dialog closes on the first click; the second lands on the slide behind it, and `features/workspace/SlideGrid.tsx` sends on double-click. The double-click handler is the same in 0.1.1, so this is probably older than 0.2; 0.1.1 was not run | X21 |
+| BUG-102 | Medium | A Mongolian computer starts in English. The first start never follows a Mongolian system, against `TRANSLATION.md` | `main/index.ts:52,54` use `app.getLocale()`, which only returns languages Chromium ships, and Mongolian is not one: `electron --lang=mn` answers `en-US`, `--lang=fr` answers `fr`. `app.getPreferredSystemLanguages()` does list `mn`. Tested with the system's answers replaced, not on a Mongolian Windows | J3 |
+| BUG-105 | Low | With the message, countdown or sermon panel open, clicking another of these buttons only closes the first. A second click is needed | The new panel opens, then the closing one returns the focus to its own button; the new one takes that as a click outside and closes (seen in this order within 15 ms). `shell/tools/parts.tsx:20-22` | X22 |
+| BUG-101 | Low | In Mongolian, the names a screen reader gets for the move, length and "…" buttons of a service item keep the stored English title: "Зөөх: Closing prayer" | `features/services/ServiceEditor.tsx:57,67,68` use `item.title` instead of `shownName(item.title)` | J4 |
+
+### What was tested
+
+| ID | Scenario | Result |
+|---|---|---|
+| J1 | Switch to Mongolian with an unsaved song edit; live bar, 7 pages, song editor, 7 settings sections and 3 panels searched for English left over; restart | Pass |
+| J2 | A plan made in English, run in Mongolian: titles, section names and countdown on the audience screen; lyrics pasted with headings in both languages; keys, black, end | Pass |
+| J3 | First start on a Mongolian computer | **Fail: BUG-102** |
+| J4 | No English in the service plan, screen reader names included | **Fail: BUG-101** |
+| K1 | Import, play; slides change, audience window closed, operator window reloaded; next, previous, repeat, play once, fade; Electron confirms that sound is made | Pass |
+| K2 | Ducking: the player's real volume goes 0.60 to 0.09 and back; mute, black, end; the slide's own clip plays | Pass |
+| K3 | A service item starts the music, another stops it, forwards and backwards | Pass |
+| K4 | File missing from disk skipped and named; deletion of a queued file refused | Pass |
+| L1 | Message: bar, moving, top and bottom, 10 s, until cleared, ready-made text, too long; black hides it, logo and clear do not | Pass |
+| L2 | Typing never reaches the live keys; a bouncing Enter shows one message | Pass |
+| L3 | Message and full countdown off air; ±1 min, pause, closing words; black and logo; going live | Pass |
+| L4 | Corner countdown ending at zero; until a time of day; past time refused; from the service plan | Pass |
+| L5 | Sermon timer: warning, over time, reload; absent from the audience window's page and from every frame sent to it | Pass |
+| L6 | Process killed while live: message, countdown and timer resume; End clears the first two, not timer and music | Pass |
+| L7 | Enter twice in a panel | **Fail: BUG-103** |
+| M1 | Song in two languages of equal and unequal length, theme change and correction on air, switched off | Pass |
+| M2 | KJV with WEB, alone and in a service; "Update live" keeps the place | Pass |
+| M3 | John 3:36-4:3 typed, by Shift-click, from the history, in a service after a restart; over 200 verses refused | Pass |
+| H7 | A 0.1 library opens, everything is there, its service runs, a second language can be added; the copy made first is still 0.1 | Pass |
+| X20 | Everything at once: music, countdown, timer, message, language switch, correction, black, end | Pass |
+| X21, X22 | Double-click on "End live session"; from one panel to another | **Fail: BUG-104, BUG-105** |
+
+Also checked once by hand, not kept as a test: a copy of the real 0.1 library on this computer (1,567 songs, 5,076 sections). After opening in 0.2 all songs, sections, arrangements and service items were identical, and a song went on air. The original was only read.
+
+### Old tests
+
+All 59 pass and none was changed. Four shared steps in `support/ui.ts` (song saved, document saved, on air, off air) now accept the Mongolian text as well as the English. No test was flaky in the complete run; the new tests have run only one to four times each, so that says little about them yet.
+
+### Not covered
+
+- A second display, a projector, real speakers, and how the audience screen looks (assertions read its page, not pictures)
+- The quality of the Mongolian wording, and a real Mongolian Windows
+- Restoring a backup while music plays or a message is up; crash of the hidden music window; the three-crash limit of the music
+- A countdown across midnight; a computer that slept
+- The local network pages and the shared library (design only so far), the packaged app, macOS and Linux
+- H7's library is written with 0.1's own schema and row format, not by running the 0.1 program
+
+---
+
+## Release 0.1
+
 > **Release run, 28 December 2026, commit `ef571a4`, packaged Windows app: 59 passed, 0 failed, 0 skipped, 0 retried (7.7 min, 2 workers).** All eight defects below are fixed and their tests now pass without markers. One test was added (X19). The rest of this report describes the first run, on `3d88b16`.
 >
 > A later run on `ca4e269`, after OpenLP import and vertical Mongolian text were added: 58 of 59 passed; X12 failed once, then passed 10 of 10 repeats.

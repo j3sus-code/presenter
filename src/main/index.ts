@@ -47,11 +47,14 @@ app.on('will-quit', () => core?.shutdown());
 
 const emit: Emit = (event, payload) => { if (operator && !operator.isDestroyed()) operator.webContents.send(event, payload); };
 
+/** Chromium has no Mongolian of its own, so app.getLocale() says "en-US" on a Mongolian computer. The system's own list does name it. */
+const systemLocale = (): string => app.getPreferredSystemLanguages()[0] ?? app.getLocale();
+
 function openCore(): AppCore {
   // For anything that goes wrong before the settings can be read.
-  setLanguage(languageOf(app.getLocale()));
+  setLanguage(languageOf(systemLocale()));
   const dataDir = app.getPath('userData');
-  const make = () => createCore({ dataDir, ffmpegPath, emit, locale: app.getLocale(), player: (events) => new PlayerWindow(events), onLibraryReplaced: () => operator?.webContents.reload() });
+  const make = () => createCore({ dataDir, ffmpegPath, emit, locale: systemLocale(), player: (events) => new PlayerWindow(events), onLibraryReplaced: () => operator?.webContents.reload() });
   try { return make(); } catch (e) {
     if (e instanceof UserError) throw e;
     // A damaged library must not lock a church out on Sunday; the file itself is always kept.

@@ -1,11 +1,46 @@
-import { readdirSync, readFileSync, statSync } from 'node:fs';
+import { mkdirSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
 import type { Page } from '@playwright/test';
+import { MIGRATIONS } from '../../src/main/core/migrations';
 import { expect, test } from './support/app';
-import { png, text } from './support/media';
-import { confirmDialog, endLive, goTo, moreActions, newPresentation, newSong, openPresentation, openSong, presentSong, retype, saved, saveSong, subMenu, thumbs, toast } from './support/ui';
+import { png, sha256, text } from './support/media';
+import { confirmDialog, endLive, goTo, moreActions, newPresentation, newSong, openPresentation, openSong, presentSong, retype, saved, saveSong, subMenu, tap, thumbs, toast } from './support/ui';
 
 const row = (op: Page, title: string) => op.getByTestId('song-row').filter({ hasText: title });
+/** A library exactly as 0.1 wrote it: its schema, and rows without anything 0.2 added. */
+function libraryOf01(dataDir: string): void {
+  const now = '2026-12-20T08:00:00.000Z';
+  const db = new DatabaseSync(join(dataDir, 'chancel.db'));
+  db.exec(`${MIGRATIONS[0]} PRAGMA user_version = 1;`);
+  const add = (table: string, row: Record<string, string | number | null>) => { db.prepare(`INSERT INTO ${table} (${Object.keys(row).join()}) VALUES (${Object.keys(row).map(() => '?').join()})`).run(...Object.values(row)); };
+  add('songs', { id: 's1', title: 'Хуучин дуу', author: 'A', copyright: '', ccli: '', key: 'G', tempo: null, category: 'Hymn', favorite: 1, theme_id: null, search_title: 'хуучин дуу', search: 'хуучин дуу нэг мөр', created_at: now, updated_at: now });
+  add('song_sections', { song_id: 's1', id: 'v1', position: 0, kind: 'verse', label: 'Verse 1', text: 'Нэг мөр\nХоёр мөр' });
+  add('song_sections', { song_id: 's1', id: 'c1', position: 1, kind: 'chorus', label: 'Chorus', text: 'Дахилтын мөр' });
+  add('song_arrangements', { song_id: 's1', id: 'a1', position: 0, name: 'Twice', section_ids: '["c1","v1","c1"]' });
+  add('bible_translations', { id: 'tr', code: 'OLD', name: 'Imported Bible', language: 'en', copyright: '', bundled: 0, complete: 1, verse_count: 3 });
+  add('bible_books', { translation_id: 'tr', number: 43, name: 'John' });
+  add('bible_chapters', { translation_id: 'tr', book: 43, chapter: 1, verse_count: 3 });
+  for (const n of [1, 2, 3]) add('bible_verses', { translation_id: 'tr', book: 43, chapter: 1, verse: n, text: `Old verse ${n}` });
+  add('bible_passages', { id: 'p1', translation_id: 'tr', book: 43, chapter: 1, verses: '[1,2]', favorite: 1, in_history: 1, used_at: now });
+  add('announcements', { id: 'n1', title: 'Old notice', body: 'Still here', category: 'event', image_media_id: null, theme_id: null, display_sec: 10, starts_at: null, expires_at: null, is_template: 0, created_at: now, updated_at: now });
+  add('services', { id: 'plan', name: 'Last Sunday', date: '2026-12-20T10:00', is_template: 0, notes: 'Keep', created_at: now, updated_at: now });
+  const items = [
+    { type: 'segment', id: 'i1', title: 'Welcome', segment: 'welcome', durationSec: 300, notes: 'Old cue', showTitle: true },
+    { type: 'song', id: 'i2', title: 'Хуучин дуу', segment: 'worship', durationSec: 240, notes: '', songId: 's1', arrangementId: 'a1' },
+    { type: 'bible', id: 'i3', title: 'John 1:1-2', segment: 'scripture', durationSec: 60, notes: '', passage: { translationId: 'tr', book: 43, chapter: 1, verses: [1, 2] } },
+  ];
+  items.forEach((i, position) => add('service_items', { service_id: 'plan', id: i.id, position, type: i.type, ref_id: i.songId ?? null, data: JSON.stringify(i) }));
+  mkdirSync(join(dataDir, 'media'), { recursive: true });
+  const picture = png(join(dataDir, 'media'), 'old-picture.png');
+  add('media_assets', { id: 'm1', name: 'Old picture', type: 'image', category: 'general', original_name: 'old.png', file_name: 'old-picture.png', thumb_name: null, mime: 'image/png', size: statSync(picture).size, width: 320, height: 180, duration_sec: null, favorite: 0, converted: 0, source_sha: sha256(picture), file_sha: sha256(picture), search: 'old picture', created_at: now });
+  // Whole objects as 0.1 stored them, without the options that came later.
+  add('settings', { key: 'churchName', value: '"Our church"' });
+  add('settings', { key: 'lyrics', value: JSON.stringify({ linesPerSlide: 1, fontSize: null, align: null, vAlign: null, background: null, showLabels: false, showCopyright: false }) });
+  add('settings', { key: 'bible', value: JSON.stringify({ versesPerSlide: 1, maxChars: 260, showVerseNumbers: true, showReference: true, translationId: 'tr' }) });
+  db.close();
+}
+
 async function openBackups(op: Page) { await goTo(op, 'settings'); await op.getByTestId('settings-backup').click(); }
 
 test.describe('H. Data', () => {
@@ -161,6 +196,64 @@ test.describe('H. Data', () => {
       await op.getByRole('button', { name: 'Import', exact: true }).click();
       await expect(op.locator('[data-sonner-toast][data-type="error"]')).toBeVisible();
       await openPresentation(op, 'Travelling talk');
+    });
+  });
+
+  test.describe('coming from 0.1', () => {
+    test.use({ launch: { prepare: libraryOf01 } });
+    test('H7 a library made by 0.1 opens with everything in it, runs its service and takes the new features', async ({ chancel }) => {
+      const { op } = chancel;
+      await expect(op.getByRole('heading', { name: 'Our church' })).toBeVisible();
+      // The copy made before the change can still be opened by 0.1.
+      const copy = new DatabaseSync(join(chancel.dataDir, 'chancel.db.v1.bak'), { readOnly: true });
+      expect(copy.prepare('PRAGMA user_version').get()).toEqual({ user_version: 1 });
+      expect(copy.prepare('SELECT text FROM song_sections ORDER BY position').all()).toEqual([{ text: 'Нэг мөр\nХоёр мөр' }, { text: 'Дахилтын мөр' }]);
+      expect(copy.prepare('SELECT * FROM song_sections LIMIT 1').get()).not.toHaveProperty('translation');
+      copy.close();
+
+      await openSong(op, 'Хуучин дуу');
+      await expect(op.getByTestId('song-row')).toHaveCount(1);
+      await expect(op.getByLabel('Lyrics of Verse 1')).toHaveValue('Нэг мөр\nХоёр мөр');
+      await expect(op.getByTestId('section-translation')).toHaveCount(0);
+      await goTo(op, 'media');
+      await op.getByTestId('media-card').getByRole('button', { name: /^Old picture,/ }).dblclick();
+      await expect.poll(() => op.getByTestId('media-preview').locator('img').evaluate((i) => (i as HTMLImageElement).naturalWidth)).toBe(320);
+      await op.keyboard.press('Escape');
+      await goTo(op, 'announcements');
+      await expect(op.locator('main')).toContainText('Old notice');
+      await goTo(op, 'bible');
+      await expect(op.getByTestId('bible-translation').locator('option')).toHaveCount(3, { timeout: 40_000 });
+      await op.getByTestId('bible-tab-saved').click();
+      await op.getByRole('button', { name: /^John 1:1-2|^John 1:1–2/ }).first().click();
+      await expect(op.getByTestId('bible-heading')).toHaveText(/John 1:1[-–]2/);
+      await expect(op.getByRole('button', { name: /from favourites/ }).first()).toBeVisible();
+
+      await goTo(op, 'services');
+      await op.getByTestId('service-row').filter({ hasText: 'Last Sunday' }).click();
+      await expect(op.getByTestId('service-item')).toHaveCount(3);
+      await expect(op.getByTestId('item-music-sign')).toHaveCount(0);
+      await op.getByTestId('service-start').click();
+      await expect(op.getByTestId('slide-grid').getByText('Old cue')).toBeVisible();
+      await expect(thumbs(op)).toHaveCount(7);
+      await op.getByTestId('live-go').click();
+      const out = await chancel.audience();
+      for (const text of ['Welcome', 'Дахилтын мөр', 'Нэг мөр', 'Хоёр мөр', 'Дахилтын мөр', 'Old verse 1', 'Old verse 2']) {
+        await out.shows(text);
+        if (text !== 'Old verse 2') await tap(op, 'next');
+      }
+      await test.step('a second language can be added to the old song', async () => {
+        await openSong(op, 'Хуучин дуу');
+        await op.getByTestId('song-second').click();
+        await op.getByTestId('section-translation').first().fill('One line\nTwo lines');
+        await saveSong(op);
+        await op.getByTestId('song-present').click();
+        await out.shows('One line');
+      });
+      await test.step('the next start changes nothing more', async () => {
+        await chancel.restart();
+        await openSong(chancel.op, 'Хуучин дуу');
+        await expect(chancel.op.getByTestId('section-translation').first()).toHaveValue('One line\nTwo lines');
+      });
     });
   });
 });

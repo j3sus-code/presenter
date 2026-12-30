@@ -45,7 +45,7 @@ export async function newSong(op: Page, title: string, lyrics: string): Promise<
 }
 export async function saveSong(op: Page): Promise<void> {
   await op.getByTestId('song-save').click();
-  await expect(op.getByTestId('song-save')).toHaveText('Saved');
+  await expect(op.getByTestId('song-save')).toHaveText(/^(Saved|Хадгалсан)$/);
 }
 export async function openSong(op: Page, title: string): Promise<void> {
   await goTo(op, 'songs');
@@ -57,7 +57,7 @@ export async function openSong(op: Page, title: string): Promise<void> {
 export async function presentSong(op: Page, title = 'Amazing Grace'): Promise<void> {
   await openSong(op, title);
   await op.getByTestId('song-present').click();
-  await expect(liveStatus(op)).toContainText('On air');
+  await expect(liveStatus(op)).toContainText(/On air|Дэлгэцэнд/);
 }
 
 /* ---------- Presentations ---------- */
@@ -86,7 +86,31 @@ export async function retype(op: Page, current: string, next: string, which: 'fi
   await op.keyboard.press('Escape');
   await expect(box).toHaveCount(0);
 }
-export const saved = (op: Page): Promise<void> => expect(op.getByTestId('save-state')).toHaveText('Saved');
+export const saved = (op: Page): Promise<void> => expect(op.getByTestId('save-state')).toHaveText(/^(Saved|Хадгалсан)$/);
+
+/* ---------- Services ---------- */
+
+/** Works in either language: the fields are found by their place, the template by its name as shown. */
+export async function planService(op: Page, name: string, template: string): Promise<void> {
+  await goTo(op, 'services');
+  await op.getByTestId('service-new').click();
+  await op.getByTestId('new-service-name').fill(name);
+  await dialog(op).locator('select').selectOption({ label: template });
+  await op.getByTestId('new-service-create').click();
+  await expect(op.getByTestId('service-start')).toBeVisible();
+  await expect(op.getByTestId('service-row').filter({ hasText: name })).toBeVisible();
+}
+export async function addSong(op: Page, title: string): Promise<void> {
+  await op.getByTestId('service-add-song').click();
+  await op.getByTestId('list-pick').filter({ hasText: title }).click();
+  await expect(op.getByTestId('list-picker')).toHaveCount(0);
+}
+export async function addReading(op: Page, reference: string): Promise<void> {
+  await op.getByTestId('service-add-bible').click();
+  await op.getByTestId('bible-pick-reference').fill(reference);
+  await op.getByTestId('bible-pick-add').click();
+  await expect(op.getByTestId('bible-picker')).toHaveCount(0);
+}
 
 /* ---------- Bible ---------- */
 
@@ -112,12 +136,63 @@ export async function press(op: Page, key: string): Promise<void> {
 export async function endLive(op: Page): Promise<void> {
   await op.getByTestId('live-end').click();
   await op.getByTestId('confirm-ok').click();
-  await expect(liveStatus(op)).toContainText('Off air');
+  await expect(liveStatus(op)).toContainText(/Off air|Гараагүй/);
 }
 /** The bar's own buttons, one deliberate press at a time. */
 export async function tap(op: Page, button: 'next' | 'prev'): Promise<void> {
   await op.getByTestId(`live-${button}`).click();
   await pastGuard(op);
+}
+
+/* ---------- 0.2: the strip above the live bar ---------- */
+
+export type ToolName = 'message' | 'countdown' | 'sermon' | 'music';
+export const tool = (op: Page, name: ToolName): Locator => op.getByTestId(`tool-${name}`);
+export async function openTool(op: Page, name: ToolName): Promise<Locator> {
+  const panel = op.getByTestId(`panel-${name}`);
+  if (!(await panel.isVisible())) await tool(op, name).click();
+  await expect(panel).toBeVisible();
+  return panel;
+}
+export async function closePanel(op: Page, name: ToolName): Promise<void> {
+  await op.keyboard.press('Escape');
+  await expect(op.getByTestId(`panel-${name}`)).toHaveCount(0);
+}
+/** choices are the buttons to press first, by their names: 'Moving', 'At the top', 'Until cleared'. */
+export async function showMessage(op: Page, text: string, ...choices: string[]): Promise<void> {
+  const panel = await openTool(op, 'message');
+  await op.getByTestId('message-text').fill(text);
+  for (const name of choices) await panel.getByRole('button', { name, exact: true }).click();
+  await op.getByTestId('message-show').click();
+  await expect(panel).toHaveCount(0);
+}
+export async function startCountdown(op: Page, o: { length?: string; time?: string; label?: string; done?: string; corner?: boolean }): Promise<void> {
+  const panel = await openTool(op, 'countdown');
+  if (o.time) { await op.getByTestId('countdown-until-time').click(); await op.getByTestId('countdown-time').fill(o.time); }
+  if (o.length) await op.getByTestId('countdown-length').fill(o.length);
+  if (o.label !== undefined) await op.getByTestId('countdown-label').fill(o.label);
+  if (o.done !== undefined) await op.getByTestId('countdown-done').fill(o.done);
+  if (o.corner) await op.getByTestId('countdown-corner').click();
+  await op.getByTestId('countdown-start').click();
+  await expect(panel).toHaveCount(0);
+}
+export async function startSermonTimer(op: Page, length: string, warnMin: number): Promise<void> {
+  const panel = await openTool(op, 'sermon');
+  await op.getByTestId('sermon-length').fill(length);
+  await op.getByTestId('sermon-warn').fill(String(warnMin));
+  await op.getByTestId('sermon-start').click();
+  await expect(panel).toHaveCount(0);
+}
+/** "4:59" or "04:59" anywhere in the text, in seconds. */
+export async function clockIn(where: Locator): Promise<number> {
+  const m = /(\d{1,2}):(\d{2})/.exec((await where.textContent()) ?? '');
+  return m ? Number(m[1]) * 60 + Number(m[2]) : NaN;
+}
+export async function useLanguage(op: Page, language: 'en' | 'mn'): Promise<void> {
+  await op.getByTestId('menubar-view').click();
+  await op.getByRole('menuitem', { name: /^(Language|Хэл)$/ }).click();
+  await op.getByTestId(language === 'mn' ? 'menu-mongolian' : 'menu-english').click();
+  await expect(op.locator('html')).toHaveAttribute('lang', language);
 }
 
 /** Drags with the mouse and waits for the list to make room before letting go. */
