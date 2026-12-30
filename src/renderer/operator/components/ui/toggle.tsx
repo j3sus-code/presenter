@@ -10,7 +10,7 @@ export function Switch({ checked, onChange, label, hint, disabled, testId }: { c
   return (
     <div className="flex items-start gap-3">
       <div className="min-w-0 flex-1">
-        <label htmlFor={id} className="leading-7">{label}</label>
+        <label htmlFor={id} className="block py-1 leading-5">{label}</label>
         {hint && <p className="text-xs text-muted">{hint}</p>}
       </div>
       <RSwitch.Root id={id} checked={checked} onCheckedChange={onChange} disabled={disabled} data-testid={testId}
@@ -21,11 +21,11 @@ export function Switch({ checked, onChange, label, hint, disabled, testId }: { c
   );
 }
 
-export function Checkbox({ checked, onChange, label, className, disabled }: { checked: boolean; onChange: (v: boolean) => void; label: ReactNode; className?: string; disabled?: boolean }) {
+export function Checkbox({ checked, onChange, label, className, disabled, testId }: { checked: boolean; onChange: (v: boolean) => void; label: ReactNode; className?: string; disabled?: boolean; testId?: string }) {
   const id = useId();
   return (
     <div className={cn('flex min-h-7 items-center gap-2', className)}>
-      <RCheckbox.Root id={id} checked={checked} disabled={disabled} onCheckedChange={(v) => onChange(v === true)} className="grid size-4 shrink-0 place-items-center rounded-sm border border-muted bg-booth data-[state=checked]:border-ink data-[state=checked]:bg-ink">
+      <RCheckbox.Root id={id} data-testid={testId} checked={checked} disabled={disabled} onCheckedChange={(v) => onChange(v === true)} className="grid size-4 shrink-0 place-items-center rounded-sm border border-muted bg-booth data-[state=checked]:border-ink data-[state=checked]:bg-ink">
         <RCheckbox.Indicator><Check size={12} strokeWidth={3} className="text-booth" /></RCheckbox.Indicator>
       </RCheckbox.Root>
       <label htmlFor={id} className="min-w-0 truncate">{label}</label>
@@ -42,7 +42,7 @@ export function Segmented<T extends string>({ value, onChange, options, label, c
       {options.map((o) => {
         const btn = (
           <button key={o.value} type="button" aria-pressed={value === o.value} aria-label={o.label} data-testid={o.testId} onClick={() => onChange(o.value)} {...keepFocus}
-            className={cn('flex min-w-7 items-center justify-center gap-1.5 truncate rounded-[3px] px-2 text-muted transition-colors hover:text-ink aria-pressed:bg-hover aria-pressed:text-ink', stretch && 'flex-1', o.icon && 'px-1.5')}>
+            className={cn('flex min-w-7 items-center justify-center gap-1.5 truncate rounded-[3px] px-2 text-muted transition-colors hover:text-ink aria-pressed:bg-hover aria-pressed:text-ink', stretch && 'min-w-fit flex-1', o.icon && 'px-1.5')}>
             {o.icon ?? o.label}
           </button>
         );

@@ -35,4 +35,5 @@ On a Mac, use Cmd where this table says Ctrl.
 | Update live slides · Show what is on air | Ctrl+U · Ctrl+L |
 | Go to a Bible passage · Search the Bible | Ctrl+G · Ctrl+Shift+F |
 | Import media | Ctrl+Shift+I |
+| Message over the slide | Ctrl+Shift+M |
 | This list | Ctrl+/ |

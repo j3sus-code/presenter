@@ -1,5 +1,5 @@
 /** Pure slide generation: the same input always yields the same slide content (ids excepted). */
-import { t } from './i18n';
+import { language, t } from './i18n';
 import {
   newSlide, newTextElement, uid,
   type Announcement, type BibleOptions, type BibleVerse, type Box, type LyricOptions, type ResolvedPassage, type Slide, type Song, type SongSection, type TextStyle, type Theme,
@@ -95,11 +95,11 @@ export function songSlides(song: Song, theme: Theme, options: LyricOptions, pick
     const total = lyricLines(section.text).length;
     const two = options.showTranslation && section.translation.trim() ? twoLanguageParts({ box: theme.body.box, style }) : null;
     return lyricChunks(section.text, options.linesPerSlide, maxChars).map(({ text, from, count }) => {
-      const slide = newSlide(theme, section.label);
+      const slide = newSlide(theme, localLabel(section.label));
       if (options.background) slide.background = structuredClone(options.background);
       slide.elements.push(newTextElement(text, two?.first ?? { box: theme.body.box, style }, 'lyrics'));
       if (two) slide.elements.push(newTextElement(translationOf(section.translation, from, count, total), two.second, 'translation'));
-      if (options.showLabels) slide.elements.push(captionText(theme, section.label, 'label'));
+      if (options.showLabels) slide.elements.push(captionText(theme, localLabel(section.label), 'label'));
       return slide;
     });
   });
@@ -288,6 +288,16 @@ function parseHeading(line: string): Pick<SongSection, 'kind' | 'label'> | null 
   const own = hit[2]?.(number ?? '');
   return { kind: hit[1], label: own ? (number && !own.includes(number) ? `${own} ${number}` : own) : text[0]!.toUpperCase() + text.slice(1) };
 }
+
+/** A stored section name in the app's language: "Verse 1" becomes "1-р бадаг". Names of one's own stay. */
+export const localLabel = (label: string): string => (language() === 'en' ? label : (parseHeading(label)?.label ?? label));
+
+const DEFAULT_TITLES: Record<string, () => string> = {
+  Opening: () => t('Opening'), Welcome: () => t('Welcome'), 'Opening prayer': () => t('Opening prayer'), Worship: () => t('Worship'), 'Scripture reading': () => t('Scripture reading'),
+  Announcements: () => t('Announcements'), Sermon: () => t('Sermon'), 'Closing prayer': () => t('Closing prayer'), Benediction: () => t('Benediction'),
+};
+/** Chancel's own service item titles, stored in English by a library made in English, in the app's language. */
+export const localTitle = (title: string): string => (Object.hasOwn(DEFAULT_TITLES, title) ? DEFAULT_TITLES[title]!() : title);
 
 /** What a section's name says it is, in any language Chancel knows. */
 export const headingKind = (label: string): SectionKind | null => parseHeading(label)?.kind ?? null;

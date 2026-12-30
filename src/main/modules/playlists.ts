@@ -1,4 +1,4 @@
-import { announcementSlide, bibleSlides, songSlides, stableSongSlides } from '../../shared/generate';
+import { announcementSlide, bibleSlides, localTitle, songSlides, stableSongSlides } from '../../shared/generate';
 import type { LiveGroup, Playlist } from '../../shared/live';
 import {
   DEFAULT_STAGE, newSlide, newTextElement, uid,
@@ -55,7 +55,8 @@ export class Playlists {
     const service = this.d.services.get(id);
     const stage = DEFAULT_STAGE;
     const playlist: Playlist = { source: { type: 'service', id }, title: service.name, ...stage, groups: [], slides: [], warnings: [] };
-    for (const item of service.items) {
+    for (const stored of service.items) {
+      const item = { ...stored, title: localTitle(stored.title) };
       const s = this.itemSection(item, service);
       const slides = s.slides.map((slide) => {
         const slideId = stableId(item.id, slide.id);

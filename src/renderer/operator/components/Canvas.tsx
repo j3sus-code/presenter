@@ -1,4 +1,5 @@
 /** Direct manipulation of a slide's elements. Geometry is computed in stage pixels; only the overlay uses screen pixels. */
+import { t } from '@shared/i18n';
 import { useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent as ReactPointerEvent } from 'react';
 import type { Box, Slide, SlideElement, TextElement } from '@shared/model';
 import { SlideView } from '../../render/SlideView';
@@ -13,11 +14,11 @@ interface Guides { x: number[]; y: number[] }
 
 const nearest = (points: number[], targets: number[], tolerance: number) => {
   let best: { delta: number; at: number } | null = null;
-  for (const p of points) for (const t of targets) if (Math.abs(t - p) <= tolerance && (!best || Math.abs(t - p) < Math.abs(best.delta))) best = { delta: t - p, at: t };
+  for (const p of points) for (const x1 of targets) if (Math.abs(x1 - p) <= tolerance && (!best || Math.abs(x1 - p) < Math.abs(best.delta))) best = { delta: x1 - p, at: x1 };
   return best;
 };
 const cursorFor = (hx: number, hy: number, rotation: number) => ['ew-resize', 'nwse-resize', 'ns-resize', 'nesw-resize'][((Math.round((Math.atan2(hy, hx) * 180) / Math.PI + rotation) + 720 + 22) % 180) / 45 | 0];
-export const elementName = (e: SlideElement): string => (e.type === 'text' ? `Text: ${e.text.split('\n')[0]?.slice(0, 40) || 'empty'}` : e.type === 'shape' ? { rect: 'Rectangle', ellipse: 'Ellipse', line: 'Line' }[e.shape] : e.role === 'logo' ? 'Logo' : e.type === 'image' ? 'Picture' : 'Video');
+export const elementName = (e: SlideElement): string => (e.type === 'text' ? (e.text.trim() ? t('Text: {text}', { text: e.text.trim().split('\n')[0]!.slice(0, 40) }) : t('Text: empty')) : e.type === 'shape' ? { rect: t('Rectangle'), ellipse: t('Ellipse'), line: t('Line') }[e.shape] : e.role === 'logo' ? t('Logo') : e.type === 'image' ? t('Picture') : t('Video'));
 
 export function Canvas({ slide, width, height, selected, onSelect, onEdit, editing = null, onEditing, rotatable = true }: {
   slide: Slide; width: number; height: number; selected: string[]; onSelect: (ids: string[]) => void; onEdit: Edit;
@@ -156,7 +157,7 @@ export function Canvas({ slide, width, height, selected, onSelect, onEdit, editi
   const editor = editing ? slide.elements.find((e): e is TextElement => e.id === editing && e.type === 'text') : undefined;
   return (
     <div ref={outer} className="grid h-full min-h-0 place-items-center overflow-hidden" onPointerDown={() => { onEditing?.(null); onSelect([]); }}>
-      <div ref={stage} tabIndex={0} role="application" aria-label="Slide canvas. Tab chooses an object, arrow keys move it, Enter edits text." data-testid="canvas" onKeyDown={keys} className="relative outline-offset-4" style={{ width: width * scale, height: height * scale }}>
+      <div ref={stage} tabIndex={0} role="application" aria-label={t('Slide canvas. Tab chooses an object, arrow keys move it, Enter edits text.')} data-testid="canvas" onKeyDown={keys} className="relative outline-offset-4" style={{ width: width * scale, height: height * scale }}>
         <div className="checker absolute inset-0"><SlideView slide={shown} width={width} height={height} mode="preview" /><EmptyHints slide={slide} width={width} height={height} editing={editing} prompt /></div>
         {slide.elements.map((el) => (
           <div key={el.id} role="button" aria-label={elementName(el)} aria-pressed={selected.includes(el.id)} data-testid="canvas-element" data-element={el.id} style={frame(el)} onPointerDown={(e) => startMove(e, el)} onDoubleClick={() => { if (el.type === 'text') { onSelect([el.id]); onEditing?.(el.id); } }}
@@ -167,7 +168,7 @@ export function Canvas({ slide, width, height, selected, onSelect, onEdit, editi
         {single && !editor && (
           <div style={frame(single)} className="pointer-events-none">
             {HANDLES.map(([hx, hy]) => <div key={`${hx}${hy}`} data-testid={`handle-${hx}-${hy}`} onPointerDown={(e) => startResize(e, single, hx, hy)} className="pointer-events-auto absolute grid size-5 -translate-x-1/2 -translate-y-1/2 place-items-center" style={{ left: `${(hx + 1) * 50}%`, top: `${(hy + 1) * 50}%`, cursor: cursorFor(hx, hy, single.rotation) }}><span className="size-2.5 rounded-[2px] border border-booth bg-ink" /></div>)}
-            {rotatable && <div title="Rotate" onPointerDown={(e) => startRotate(e, single)} className="pointer-events-auto absolute -top-7 left-1/2 grid size-5 -translate-x-1/2 cursor-grab place-items-center"><span className="size-3 rounded-full border-2 border-ink bg-booth" /></div>}
+            {rotatable && <div title={t('Rotate')} onPointerDown={(e) => startRotate(e, single)} className="pointer-events-auto absolute -top-7 left-1/2 grid size-5 -translate-x-1/2 cursor-grab place-items-center"><span className="size-3 rounded-full border-2 border-ink bg-booth" /></div>}
           </div>
         )}
         {editor && <InlineText key={editor.id} el={editor} scale={scale} onText={(text) => onEdit([editor.id], (x) => (x.type === 'text' ? { ...x, text } : x), 'text')} onDone={() => { onEditing?.(null); stage.current?.focus({ preventScroll: true }); }} />}
@@ -177,7 +178,7 @@ export function Canvas({ slide, width, height, selected, onSelect, onEdit, editi
 }
 
 /** Types straight onto the slide, with the element's own font and position. */
-function InlineText({ el, scale, onText, onDone }: { el: TextElement; scale: number; onText: (t: string) => void; onDone: () => void }) {
+function InlineText({ el, scale, onText, onDone }: { el: TextElement; scale: number; onText: (x1: string) => void; onDone: () => void }) {
   const ref = useRef<HTMLDivElement>(null);
   const first = useRef(el.text);
   useLayoutEffect(() => {
@@ -190,7 +191,7 @@ function InlineText({ el, scale, onText, onDone }: { el: TextElement; scale: num
   return (
     <div onPointerDown={(e) => e.stopPropagation()} className="absolute left-0 top-0 outline-2 outline-focus"
       style={{ width: el.width, height: el.height, transform: `translate(${el.x * scale}px, ${el.y * scale}px) scale(${scale}) rotate(${el.rotation}deg)`, transformOrigin: '0 0', outlineWidth: 2 / scale, display: 'flex', flexDirection: 'column', justifyContent: { top: 'flex-start', middle: 'center', bottom: 'flex-end' }[s.vAlign], ...(el.rotation && { transformOrigin: 'center', left: (el.x + el.width / 2) * scale - el.width / 2, top: (el.y + el.height / 2) * scale - el.height / 2, transform: `rotate(${el.rotation}deg) scale(${scale})` }) }}>
-      <div ref={ref} contentEditable="plaintext-only" role="textbox" aria-multiline aria-label="Slide text" spellCheck={false} data-testid="canvas-text" suppressContentEditableWarning
+      <div ref={ref} contentEditable="plaintext-only" role="textbox" aria-multiline aria-label={t('Slide text')} spellCheck={false} data-testid="canvas-text" suppressContentEditableWarning
         onInput={(e) => onText(e.currentTarget.innerText.replace(/\n$/, ''))} onBlur={onDone} onKeyDown={(e) => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); e.currentTarget.blur(); } }}
         style={{ outline: 'none', minHeight: '1em', fontFamily: `"${s.fontFamily}", "Noto Sans", sans-serif`, fontSize: s.fontSize, fontWeight: s.bold ? 700 : 400, fontStyle: s.italic ? 'italic' : 'normal', textDecoration: s.underline ? 'underline' : 'none', textTransform: s.uppercase ? 'uppercase' : 'none', color: s.color, textAlign: s.align, lineHeight: s.lineHeight, letterSpacing: s.letterSpacing, whiteSpace: 'pre-wrap', overflowWrap: 'break-word', textShadow: s.shadow.enabled ? `${s.shadow.x}px ${s.shadow.y}px ${s.shadow.blur}px ${s.shadow.color}` : undefined, WebkitTextStroke: s.outline.enabled ? `${s.outline.width * 2}px ${s.outline.color}` : undefined, paintOrder: 'stroke fill' }} />
     </div>

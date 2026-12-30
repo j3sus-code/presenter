@@ -1,3 +1,4 @@
+import { t } from '@shared/i18n';
 import { useEffect, useRef } from 'react';
 import { create } from 'zustand';
 import { choose } from './dialogs';
@@ -16,7 +17,7 @@ export const activeGuard = (): Guard | null => (guard?.dirty() ? guard : null);
 export async function passGuard(): Promise<boolean> {
   const g = activeGuard();
   if (!g) return true;
-  const answer = await choose({ title: `Save changes to ${g.name}?`, body: 'If you do not save, your latest changes will be lost.', confirm: 'Save', alternative: 'Discard changes', cancel: 'Keep editing' });
+  const answer = await choose({ title: t('Save changes to {name}?', { name: g.name }), body: t('If you do not save, your latest changes will be lost.'), confirm: t('Save'), alternative: t('Discard changes'), cancel: t('Keep editing') });
   if (!answer) return false;
   if (answer === 'confirm' && !(await g.save())) return false;
   guard = null;

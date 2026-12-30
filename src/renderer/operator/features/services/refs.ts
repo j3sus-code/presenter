@@ -20,7 +20,7 @@ export function useServiceRefs() {
       case 'presentation': return pres.data!.find((p) => p.id === i.presentationId)?.name ?? null;
       case 'media': return media.find((m) => m.id === i.mediaId)?.name ?? null;
       case 'announcement': return i.announcementId ? (ann.data!.find((a) => a.id === i.announcementId)?.title ?? null) : undefined;
-      case 'bible': return bibles.data!.find((t) => t.id === i.passage.translationId)?.name ?? null;
+      case 'bible': return bibles.data!.find((x1) => x1.id === i.passage.translationId)?.name ?? null;
     }
   };
   const arrangementsOf = (songId: string) => songs.data?.find((s) => s.id === songId)?.arrangements ?? [];

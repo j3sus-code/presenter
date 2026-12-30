@@ -2,6 +2,7 @@
 import { create } from 'zustand';
 import { defaultSettings, type MediaAsset, type Settings, type Theme } from '@shared/model';
 import type { AppInfo } from '@shared/contract';
+import { setLanguage } from '@shared/i18n';
 import { act, api } from '@/lib/api';
 
 interface Data { settings: Settings; themes: Theme[]; media: MediaAsset[]; info: AppInfo | null; ready: boolean }
@@ -11,7 +12,11 @@ const loadThemes = () => act(api.themes.list().then((themes) => useData.setState
 const loadMedia = () => act(api.media.list({}).then((media) => useData.setState({ media })));
 const loadSettings = () => act(api.settings.get().then((settings) => useData.setState({ settings })));
 
+/** Subscribed before anything is drawn, so every reading that follows a change is already in the new language. */
+const follow = ({ settings }: Data): void => { setLanguage(settings.language); document.documentElement.lang = settings.language; };
+
 export async function startData(): Promise<void> {
+  useData.subscribe(follow);
   api.on('data.changed', ({ areas }) => {
     if (areas.includes('themes')) void loadThemes();
     if (areas.includes('media')) void loadMedia();
@@ -30,8 +35,8 @@ export async function updateSettings(patch: Partial<Settings>): Promise<void> {
 
 export function findTheme(themes: Theme[], ...ids: (string | null | undefined)[]): Theme | null {
   for (const id of ids) {
-    const t = id && themes.find((x) => x.id === id);
-    if (t) return t;
+    const th = id && themes.find((x) => x.id === id);
+    if (th) return th;
   }
   return themes[0] ?? null;
 }

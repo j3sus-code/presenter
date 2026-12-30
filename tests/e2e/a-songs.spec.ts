@@ -43,7 +43,7 @@ test.describe('A. Songs', () => {
       const top = async (n: number) => (await op.getByTestId('song-section').nth(n).boundingBox())!.y;
       const [chorusAt, bridgeAt] = [await top(1), await top(2)];
       // The arrow counts only once the card has been lifted, and one press moves it one place.
-      await expect(op.locator('[aria-live]').filter({ hasText: /picked up|was moved over/i })).not.toHaveCount(0);
+      await expect(op.locator('[aria-live]').filter({ hasText: /picked up|now at place/i })).not.toHaveCount(0);
       await op.keyboard.press('ArrowUp');
       await expect.poll(() => top(2)).toBeLessThan(bridgeAt);
       await expect.poll(() => top(1)).toBeGreaterThan(chorusAt);

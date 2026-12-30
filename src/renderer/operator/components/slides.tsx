@@ -1,3 +1,4 @@
+import { t } from '@shared/i18n';
 import { Music } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import type { MediaAsset, Slide, Theme } from '@shared/model';
@@ -15,7 +16,7 @@ export function EmptyHints({ slide, width, height, editing, prompt = false }: { 
       <StageBox width={width} height={height}>
         {empty.map(({ style: s, ...e }) => (
           <div key={e.id} style={{ position: 'absolute', left: e.x, top: e.y, width: e.width, height: e.height, transform: `rotate(${e.rotation}deg)`, opacity: 0.55, outline: `3px dashed ${s.color}`, display: 'flex', flexDirection: 'column', justifyContent: { top: 'flex-start', middle: 'center', bottom: 'flex-end' }[s.vAlign], color: s.color, fontFamily: `"${s.fontFamily}"`, fontSize: Math.min(s.fontSize, prompt ? 64 : 120), fontStyle: 'italic', lineHeight: 1.25, textAlign: s.align, overflow: 'hidden' }}>
-            {prompt ? 'Double-click to add ' : ''}{e.role === 'title' ? (prompt ? 'a title' : 'Title') : prompt ? 'text' : 'Text'}
+            {e.role === 'title' ? (prompt ? t('Double-click to add a title') : t('Title')) : prompt ? t('Double-click to add text') : t('Text')}
           </div>
         ))}
       </StageBox>
@@ -43,7 +44,7 @@ export function LazySlide({ slide, width, height, className, hints }: { slide: S
 }
 
 export function MediaThumb({ asset, className }: { asset: Pick<MediaAsset, 'id' | 'type' | 'hasThumbnail'> | undefined; className?: string }) {
-  if (!asset?.hasThumbnail) return <div className={cn('grid place-items-center bg-booth text-muted', className)}>{asset?.type === 'audio' ? <Music size={24} aria-label="Audio" /> : <span className="text-xs">{asset ? 'No preview' : 'Missing'}</span>}</div>;
+  if (!asset?.hasThumbnail) return <div className={cn('grid place-items-center bg-booth text-muted', className)}>{asset?.type === 'audio' ? <Music size={24} aria-label={t('Audio')} /> : <span className="text-xs">{asset ? t('No preview') : t('Missing')}</span>}</div>;
   return <img src={thumbnailUrl(asset.id)} alt="" loading="lazy" draggable={false} className={cn('object-contain', className)} />;
 }
 
@@ -51,7 +52,8 @@ export function MediaThumb({ asset, className }: { asset: Pick<MediaAsset, 'id' 
  * A theme's text areas as one slide. Element ids are the part names, so the canvas can edit a theme directly.
  * Many worship themes centre both the title and the words; those are never used together, so only one is shown.
  */
-export function themeSlide(theme: Theme, show: 'title' | 'body' = 'body', sample = { title: 'Theme title', body: 'The words of a song\nor the main text go here', caption: 'Reference or credit' }): Slide {
+export function themeSlide(theme: Theme, show: 'title' | 'body' = 'body'): Slide {
+  const sample = { title: t('Theme title'), body: t('The words of a song\nor the main text go here'), caption: t('Reference or credit') };
   const slide = newSlide(theme);
   const { title: a, body: b } = { title: theme.title.box, body: theme.body.box };
   const overlap = a.y < b.y + b.height && b.y < a.y + a.height && a.x < b.x + b.width && b.x < a.x + a.width;

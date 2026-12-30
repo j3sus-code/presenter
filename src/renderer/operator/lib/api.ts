@@ -1,3 +1,4 @@
+import { t } from '@shared/i18n';
 import { toast } from 'sonner';
 
 export const api = window.chancel;
@@ -5,7 +6,7 @@ export const api = window.chancel;
 /** Electron prefixes errors from the main process; the operator only needs the sentence after it. */
 export function errorText(error: unknown): string {
   const raw = error instanceof Error ? error.message : String(error);
-  return raw.replace(/^Error invoking remote method '[^']*':\s*/, '').replace(/^(\w*Error):\s*/, '') || 'Something went wrong. Try again.';
+  return raw.replace(/^Error invoking remote method '[^']*':\s*/, '').replace(/^(\w*Error):\s*/, '') || t('Something went wrong. Try again.');
 }
 
 /** Awaits an action and reports failure as a toast. Resolves to undefined when it failed. */

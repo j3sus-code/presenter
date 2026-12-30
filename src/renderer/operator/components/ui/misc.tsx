@@ -1,3 +1,4 @@
+import { t } from '@shared/i18n';
 import type { LucideIcon } from 'lucide-react';
 import { LoaderCircle, TriangleAlert } from 'lucide-react';
 import { useEffect, useRef, useState, type ReactNode, type UIEvent } from 'react';
@@ -15,13 +16,13 @@ export function Empty({ title, body, children, className }: { title: string; bod
 }
 
 export function LoadError({ message, onRetry }: { message: string; onRetry: () => void }) {
-  return <Empty title="This could not be loaded" body={message}><Button onClick={onRetry}>Try again</Button></Empty>;
+  return <Empty title={t('This could not be loaded')} body={message}><Button onClick={onRetry}>{t('Try again')}</Button></Empty>;
 }
 
 /** Appears only if loading takes noticeably long, so quick loads do not flicker. */
-export function Loading({ label = 'Loading' }: { label?: string }) {
+export function Loading({ label = t('Loading') }: { label?: string }) {
   const [show, setShow] = useState(false);
-  useEffect(() => { const t = setTimeout(() => setShow(true), 250); return () => clearTimeout(t); }, []);
+  useEffect(() => { const x1 = setTimeout(() => setShow(true), 250); return () => clearTimeout(x1); }, []);
   return <div role="status" className="flex h-full min-h-24 items-center justify-center gap-2 text-muted">{show && <><LoaderCircle size={16} className="animate-spin" aria-hidden />{label}</>}</div>;
 }
 
@@ -75,7 +76,7 @@ export function useResizable(key: string, initial: number, min: number, max: num
   const set = (w: number) => { const v = Math.round(Math.min(max, Math.max(min, w))); setWidth(v); localStorage.setItem(`w:${key}`, String(v)); };
   const sign = side === 'right' ? 1 : -1;
   const handle = (
-    <div role="separator" aria-orientation="vertical" aria-label="Resize panel" aria-valuenow={width} aria-valuemin={min} aria-valuemax={max} tabIndex={0}
+    <div role="separator" aria-orientation="vertical" aria-label={t('Resize panel')} aria-valuenow={width} aria-valuemin={min} aria-valuemax={max} tabIndex={0}
       className="relative z-10 -mx-1 w-2 shrink-0 cursor-col-resize after:absolute after:inset-y-0 after:left-1/2 after:w-px after:-translate-x-1/2 after:bg-line hover:after:w-0.5 hover:after:bg-muted"
       onPointerDown={(e) => {
         e.preventDefault();

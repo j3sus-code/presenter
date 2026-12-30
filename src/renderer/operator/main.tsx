@@ -1,3 +1,4 @@
+import { t } from '@shared/i18n';
 import { Component, type ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
 import '../render/fonts.css';
@@ -11,6 +12,7 @@ import { startData } from './stores/data';
 import { confirm } from './stores/dialogs';
 import { presentationDoc, serviceDoc } from './stores/documents';
 import { startLive } from './stores/live';
+import { startMusic } from './stores/music';
 import { activeGuard, passGuard } from './stores/nav';
 import { startWorkspace } from './stores/workspace';
 
@@ -21,10 +23,10 @@ class Boundary extends Component<{ children: ReactNode }, { error: string | null
     if (!this.state.error) return this.props.children;
     return (
       <div role="alert" className="flex h-full flex-col items-center justify-center gap-3 p-8 text-center">
-        <h1 className="text-lg font-semibold">The control window ran into a problem</h1>
-        <p className="max-w-md text-muted">The audience screen is not affected and your work is saved. Reload to continue where you were.</p>
+        <h1 className="text-lg font-semibold">{t('The control window ran into a problem')}</h1>
+        <p className="max-w-md text-muted">{t('The audience screen is not affected and your work is saved. Reload to continue where you were.')}</p>
         <p className="text-xs text-muted">{this.state.error}</p>
-        <Button variant="primary" size="md" onClick={() => location.reload()}>Reload</Button>
+        <Button variant="primary" size="md" onClick={() => location.reload()}>{t('Reload')}</Button>
       </div>
     );
   }
@@ -40,7 +42,7 @@ window.addEventListener('beforeunload', (e) => {
   void (async () => {
     if (!(await passGuard())) return;
     const ok = (await Promise.all(docs.map((d) => d.flush()))).every(Boolean);
-    if (!ok && !(await confirm({ title: 'Close without saving?', body: `The latest changes could not be saved: ${docs.map((d) => d.use.getState().error).filter(Boolean).join(' ')}`, confirm: 'Close anyway', danger: true }))) return;
+    if (!ok && !(await confirm({ title: t('Close without saving?'), body: t('The latest changes could not be saved: {error}', { error: docs.map((d) => d.use.getState().error).filter(Boolean).join(' ') }), confirm: t('Close anyway'), danger: true }))) return;
     closing = true;
     window.close();
   })();
@@ -49,6 +51,6 @@ window.addEventListener('beforeunload', (e) => {
 window.addEventListener('keydown', handleKeyFirst, true);
 window.addEventListener('keydown', handleKey);
 startImportProgress();
-await Promise.all([startData(), startLive()]);
+await Promise.all([startData(), startLive(), startMusic()]);
 startWorkspace();
 createRoot(document.getElementById('root')!).render(<Boundary><App /></Boundary>);

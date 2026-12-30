@@ -1,3 +1,4 @@
+import { t } from '@shared/i18n';
 import { toast } from 'sonner';
 import { create } from 'zustand';
 import type { LiveState, Playlist } from '@shared/live';
@@ -47,7 +48,7 @@ export const useWorkspace = create<Workspace>(() => ({
 }));
 const ws = useWorkspace.getState;
 const set = useWorkspace.setState;
-export const setThumb = (thumb: number): void => { const t = Math.min(380, Math.max(140, thumb)); localStorage.setItem('thumb', String(t)); set({ thumb: t }); };
+export const setThumb = (thumb: number): void => { const x1 = Math.min(380, Math.max(140, thumb)); localStorage.setItem('thumb', String(x1)); set({ thumb: x1 }); };
 
 /* ---------- Playlists ---------- */
 
@@ -55,7 +56,7 @@ const docPlaylists = new WeakMap<Presentation, Playlist>();
 export function playlistOf(doc: Presentation): Playlist {
   let p = docPlaylists.get(doc);
   if (!p) {
-    p = { source: { type: 'presentation', id: doc.id }, title: doc.name, width: doc.width, height: doc.height, groups: [{ id: doc.id, title: doc.name, kind: 'presentation', segment: null, notes: '', start: 0, count: Math.max(1, doc.slides.length) }], slides: doc.slides, warnings: [] };
+    p = { source: { type: 'presentation', id: doc.id }, title: doc.name, width: doc.width, height: doc.height, groups: [{ id: doc.id, title: doc.name, kind: 'presentation', segment: null, notes: '', music: null, start: 0, count: Math.max(1, doc.slides.length) }], slides: doc.slides, warnings: [] };
     docPlaylists.set(doc, p);
   }
   return p;
@@ -86,7 +87,7 @@ const reset = { cursor: 0, selection: [], elements: [], editingText: null };
 
 export async function openPresentation(id: string, mode: 'grid' | 'edit' = 'grid'): Promise<boolean> {
   if (presentationDoc.get()?.id !== id) {
-    if (!(await presentationDoc.flush()) && !(await confirm({ title: 'Open without saving?', body: `"${presentationDoc.get()?.name}" could not be saved: ${presentationDoc.use.getState().error}\n\nOpening another presentation will lose its latest changes.`, confirm: 'Open anyway', danger: true }))) return false;
+    if (!(await presentationDoc.flush()) && !(await confirm({ title: t('Open without saving?'), body: t('"{name}" could not be saved: {error}\n\nOpening another presentation will lose its latest changes.', { name: presentationDoc.get()?.name ?? '', error: presentationDoc.use.getState().error ?? '' }), confirm: t('Open anyway'), danger: true }))) return false;
     const doc = await act(api.presentations.get(id));
     if (!doc) return false;
     presentationDoc.open(doc);
@@ -192,7 +193,7 @@ export async function sendSelected(index = ws().cursor): Promise<void> {
   const playlist = currentPlaylist();
   if (!playlist?.slides[index]) return;
   const live = useLive.getState().state;
-  const same = live?.live && sent === playlist && sameSource(playlist, live.playlist) && live.screen === 'slides';
+  const same = live?.live && sent === playlist && sameSource(playlist, live.playlist) && live.screen === 'slides' && live.countdown?.mode !== 'full';
   if (!same) {
     sent = playlist;
     liveRebuild = ws().loaded === 'run' ? (ws().run?.rebuild ?? null) : null;
@@ -308,7 +309,7 @@ export function editElements(slideId: string, ids: string[], change: (e: SlideEl
 }
 
 export type Layout = 'title' | 'title-body' | 'body' | 'blank';
-export const layouts: [Layout, string][] = [['title-body', 'Title and text'], ['title', 'Title'], ['body', 'Text'], ['blank', 'Blank']];
+export const layouts = (): [Layout, string][] => [['title-body', t('Title and text')], ['title', t('Title')], ['body', t('Text')], ['blank', t('Blank')]];
 const docTheme = (): Theme | null => themeFor('general', presentationDoc.get()?.themeId);
 
 function insertSlides(slides: Slide[]): void {
@@ -405,7 +406,7 @@ export function insertLogo(): void {
   const { settings, media } = useData.getState();
   const logo = media.find((m) => m.id === settings.logoMediaId);
   if (logo) insertMedia(logo, true);
-  else { toast.info('Choose the church logo in Settings first.'); void go('settings', 'general'); }
+  else { toast.info(t('Choose the church logo in Settings first.')); void go('settings', 'general'); }
 }
 export function removeElements(): void {
   const slide = currentSlide();

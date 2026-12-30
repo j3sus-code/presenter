@@ -1,3 +1,4 @@
+import { t } from '@shared/i18n';
 import { lazy, Suspense, useEffect, useState } from 'react';
 import { toast, Toaster } from 'sonner';
 import { LoaderCircle, Upload } from 'lucide-react';
@@ -5,7 +6,8 @@ import { Loading } from './components/ui/misc';
 import { TipProvider } from './components/ui/overlay';
 import { focusMain } from './lib/focus';
 import { importDropped } from './lib/importing';
-import { onAirSlide, slideMedia, useLive } from './stores/live';
+import { useData } from './stores/data';
+import { onAirSlide, refreshDisplays, slideMedia, useLive } from './stores/live';
 import { useNav, type Page } from './stores/nav';
 import { DialogHost } from './shell/DialogHost';
 import { LiveBar } from './shell/LiveBar';
@@ -40,17 +42,21 @@ function DropTarget() {
     return () => { clearTimeout(leave); window.removeEventListener('dragover', dragover); window.removeEventListener('drop', drop); };
   }, []);
   if (!over) return null;
-  return <div className="pointer-events-none fixed inset-0 z-60 grid place-items-center border-2 border-dashed border-ink bg-black/70"><p className="flex items-center gap-3 text-lg font-semibold"><Upload size={22} aria-hidden />Drop to add to the media library</p></div>;
+  return <div className="pointer-events-none fixed inset-0 z-60 grid place-items-center border-2 border-dashed border-ink bg-black/70"><p className="flex items-center gap-3 text-lg font-semibold"><Upload size={22} aria-hidden />{t('Drop to add to the media library')}</p></div>;
 }
 
 export function App() {
   const page = useNav((s) => s.page);
+  // Everything below is drawn again in the new language, without losing what is open or half typed.
+  const language = useData((s) => s.settings.language);
+  // Displays without a name of their own are numbered in words by the main process.
+  useEffect(() => { void refreshDisplays(); }, [language]);
   const Current = pages[page];
   useEffect(() => { if (document.activeElement === document.body) focusMain(); }, [page]);
   useEffect(() => {
     if (!sessionStorage.getItem('restored')) return;
     sessionStorage.removeItem('restored');
-    toast.success('Backup restored.');
+    toast.success(t('Backup restored.'));
   }, []);
   const transport = useLive((s) => !!slideMedia(onAirSlide(s.state)));
   return (
@@ -65,7 +71,7 @@ export function App() {
       </div>
       <DialogHost />
       <DropTarget />
-      <Toaster position="bottom-right" offset={{ bottom: transport ? 140 : 92, right: 16 }} theme="dark" visibleToasts={3} icons={{ loading: <LoaderCircle size={16} className="animate-spin text-muted" /> }} toastOptions={{ unstyled: true, classNames: { toast: 'flex w-[340px] items-start gap-2.5 rounded-md border border-line bg-raised px-3.5 py-3 text-sm text-ink', icon: 'mt-0.5 shrink-0', description: 'text-muted', error: '[&_[data-icon]]:text-warn', warning: '[&_[data-icon]]:text-warn' } }} />
+      <Toaster position="bottom-right" containerAriaLabel={t('Notifications')} offset={{ bottom: transport ? 184 : 136, right: 16 }} theme="dark" visibleToasts={3} icons={{ loading: <LoaderCircle size={16} className="animate-spin text-muted" /> }} toastOptions={{ unstyled: true, classNames: { toast: 'flex w-[340px] items-start gap-2.5 rounded-md border border-line bg-raised px-3.5 py-3 text-sm text-ink', icon: 'mt-0.5 shrink-0', description: 'text-muted', error: '[&_[data-icon]]:text-warn', warning: '[&_[data-icon]]:text-warn' } }} />
     </TipProvider>
   );
 }

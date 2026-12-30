@@ -1,7 +1,7 @@
+import { t, tn } from '@shared/i18n';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { Slide } from '@shared/model';
 import { cn } from '@/lib/cn';
-import { plural } from '@/lib/format';
 import { Warning } from './ui/misc';
 
 /** Below this share of its set size, or this many stage pixels, text is hard to read from the back of a hall. */
@@ -34,7 +34,7 @@ export function ShrinkWatch({ slides, className, children, note = 'below', advic
     return () => mo.disconnect();
   }, [slides]);
   const advice = small && (
-    <div data-testid="shrink-advisory" className="shrink-0"><Warning className={adviceClass}><p>{slides.length > 1 ? `${plural(small.slides, 'slide')} ${small.slides === 1 ? 'has' : 'have'} very small text` : 'The text is very small'} ({small.px} of 1080 pixels high).</p><p className="text-muted">It was shrunk to fit. Shorten it or split it, so the back row can read it.</p></Warning></div>
+    <div data-testid="shrink-advisory" className="shrink-0"><Warning className={adviceClass}><p>{slides.length > 1 ? tn(small.slides, '{n} slide has very small text ({px} of 1080 pixels high).', '{n} slides have very small text ({px} of 1080 pixels high).', { px: small.px }) : t('The text is very small ({px} of 1080 pixels high).', { px: small.px })}</p><p className="text-muted">{t('It was shrunk to fit. Shorten it or split it, so the back row can read it.')}</p></Warning></div>
   );
   return <div className={cn('flex flex-col gap-2', className)}>{note === 'above' && advice}<div ref={ref} className="min-h-0 flex-1">{children}</div>{note === 'below' && advice}</div>;
 }

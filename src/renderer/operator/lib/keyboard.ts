@@ -7,7 +7,7 @@ import { api } from './api';
 import { commands, matchCommand, type Command } from './commands';
 import { reachedByKeyboard } from './focus';
 
-const NOT_TEXT = ['range', 'checkbox', 'radio', 'color', 'button', 'submit', 'reset', 'file'].map((t) => `:not([type=${t}])`).join('');
+const NOT_TEXT = ['range', 'checkbox', 'radio', 'color', 'button', 'submit', 'reset', 'file'].map((x1) => `:not([type=${x1}])`).join('');
 const TYPING = `input${NOT_TEXT}, textarea, [contenteditable]:not([contenteditable=false])`;
 const CONTROL = 'button, a, summary, select, input, [role=switch], [role=checkbox], [role=radio], [role=slider], [role=separator]';
 const TAKES_ARROWS = 'select, input[type=range], [role=radio], [role=slider], [role=separator]';

@@ -1,3 +1,4 @@
+import { t } from '@shared/i18n';
 import { useState } from 'react';
 import { Input, NumberInput } from './input';
 import { Popover, PopoverContent, PopoverTrigger } from './overlay';
@@ -18,7 +19,7 @@ export function ColorInput({ value, onChange, label, alpha = true, className }: 
   };
   return (
     <Popover>
-      <PopoverTrigger className={cn('field flex items-center gap-2 bg-raised px-1.5', className)} aria-label={`${label}: ${rgb}${a < 1 ? `, ${Math.round(a * 100)}% opaque` : ''}`}>
+      <PopoverTrigger className={cn('field flex items-center gap-2 bg-raised px-1.5', className)} aria-label={`${label}: ${rgb}${a < 1 ? `, ${t('{n}% opaque', { n: Math.round(a * 100) })}` : ''}`}>
         <span className="checker size-4 shrink-0 overflow-hidden rounded-[3px] border border-muted/50"><span className="block size-full" style={{ background: value }} /></span>
         <span className="truncate tabular-nums">{rgb}{a < 1 && <span className="text-muted"> {Math.round(a * 100)}%</span>}</span>
       </PopoverTrigger>
@@ -27,9 +28,9 @@ export function ColorInput({ value, onChange, label, alpha = true, className }: 
           {PRESETS.map((c) => <button key={c} type="button" aria-label={c} aria-pressed={c === rgb} onClick={() => emit(c, a)} className="size-7 rounded-sm border border-line aria-pressed:outline-2 aria-pressed:outline-offset-1 aria-pressed:outline-ink" style={{ background: c }} />)}
         </div>
         <div className="mt-3 flex gap-1.5">
-          <input type="color" aria-label={`${label}, custom colour`} value={rgb.toLowerCase()} onChange={(e) => emit(e.target.value, a)} className="h-7 w-9 shrink-0 rounded-sm border border-line bg-booth p-0.5" />
-          <Input aria-label={`${label}, hex value`} value={text ?? rgb} onChange={(e) => setText(e.target.value)} onBlur={commit} onKeyDown={(e) => { if (e.key === 'Enter') commit(); }} />
-          {alpha && <NumberInput aria-label={`${label}, opacity`} className="w-20 shrink-0" value={Math.round(a * 100)} min={0} max={100} step={5} suffix="%" onChange={(v) => emit(rgb, v / 100)} />}
+          <input type="color" aria-label={t('{label}, custom colour', { label })} value={rgb.toLowerCase()} onChange={(e) => emit(e.target.value, a)} className="h-7 w-9 shrink-0 rounded-sm border border-line bg-booth p-0.5" />
+          <Input aria-label={t('{label}, hex value', { label })} value={text ?? rgb} onChange={(e) => setText(e.target.value)} onBlur={commit} onKeyDown={(e) => { if (e.key === 'Enter') commit(); }} />
+          {alpha && <NumberInput aria-label={t('{label}, opacity', { label })} className="w-20 shrink-0" value={Math.round(a * 100)} min={0} max={100} step={5} suffix="%" onChange={(v) => emit(rgb, v / 100)} />}
         </div>
       </PopoverContent>
     </Popover>

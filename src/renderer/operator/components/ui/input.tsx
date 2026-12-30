@@ -1,3 +1,4 @@
+import { t } from '@shared/i18n';
 import { ChevronDown, Search, X } from 'lucide-react';
 import { useId, useRef, useState, type ComponentProps, type CSSProperties, type ReactNode } from 'react';
 import { cn } from '@/lib/cn';
@@ -34,7 +35,7 @@ export function SearchInput({ value, onChange, label, className, ...props }: Omi
       <Search size={14} className="pointer-events-none absolute left-2 top-1/2 -translate-y-1/2 text-muted" aria-hidden />
       <Input aria-label={label} placeholder={label} value={value} onChange={(e) => onChange(e.target.value)} className="pl-7 pr-7"
         onKeyDown={(e) => { if (e.key === 'Escape' && value) { e.preventDefault(); e.stopPropagation(); onChange(''); } }} {...props} />
-      {value && <button type="button" aria-label="Clear search" onClick={() => onChange('')} className="absolute right-0 top-0 grid size-7 place-items-center text-muted hover:text-ink"><X size={14} /></button>}
+      {value && <button type="button" aria-label={t('Clear search')} onClick={() => onChange('')} className="absolute right-0 top-0 grid size-7 place-items-center text-muted hover:text-ink"><X size={14} /></button>}
     </div>
   );
 }

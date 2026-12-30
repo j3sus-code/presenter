@@ -1,3 +1,4 @@
+import { t } from '@shared/i18n';
 import { create } from 'zustand';
 import type { DisplayInfo, LiveCommand, LiveScreen, LiveState, MediaProgress } from '@shared/live';
 import type { Slide } from '@shared/model';
@@ -19,7 +20,9 @@ export const onAirSlide = (s: LiveState | null): Slide | null => (s?.live ? (s.p
 /** The media the transport controls act on: foreground video or audio, not a background loop. */
 export const slideMedia = (slide: Slide | null) => slide?.elements.find((e) => e.type === 'video') ?? null;
 
-const unseen = (s: LiveState | null): boolean => !!s?.live && (!s.output.open || s.output.health !== 'ok');
+/** Something is meant for the audience: slides, a message or a countdown. */
+export const isShowing = (s: LiveState | null | undefined): boolean => !!s && (s.live || !!s.message || !!s.countdown);
+const unseen = (s: LiveState | null): boolean => !!s && isShowing(s) && (!s.output.open || s.output.health !== 'ok');
 let darkTimer: ReturnType<typeof setTimeout> | undefined;
 function watchOutput(): void {
   const { state, dark } = useLive.getState();
@@ -39,13 +42,15 @@ function accept(next: LiveState): void {
   watchOutput();
 }
 
+export const refreshDisplays = (): Promise<unknown> => act(api.live.displays().then((displays) => useLive.setState({ displays })));
+
 export async function startLive(): Promise<void> {
   api.on('live.state', accept);
   api.on('live.displays', (displays) => useLive.setState({ displays }));
   api.on('live.mediaProgress', (progress) => useLive.setState({ progress }));
   await Promise.all([
     act(api.live.state().then(accept)),
-    act(api.live.displays().then((displays) => useLive.setState({ displays }))),
+    refreshDisplays(),
     act(api.live.previousSession().then((previous) => useLive.setState({ previous }))),
   ]);
 }
@@ -58,11 +63,14 @@ export async function send(command: LiveCommand): Promise<LiveState | undefined>
 }
 export const output = async (action: Promise<LiveState>): Promise<void> => { const next = await act(action); if (next) accept(next); };
 /** Sending the active cover again would uncover, which is what a toggle button wants. */
-export const cover = (screen: LiveScreen): void => { if (useLive.getState().state?.live) void send({ type: 'screen', screen }); };
-export const restore = (): void => { const s = useLive.getState().state; if (s?.live && s.screen !== 'slides') void send({ type: 'screen', screen: 'slides' }); };
+export const cover = (screen: LiveScreen): void => { if (isShowing(useLive.getState().state)) void send({ type: 'screen', screen }); };
+export const restore = (): void => { const s = useLive.getState().state; if (s && isShowing(s) && s.screen !== 'slides') void send({ type: 'screen', screen: 'slides' }); };
 export async function endLive(): Promise<void> {
-  if (!useLive.getState().state?.live) return;
-  if (await confirm({ title: 'End the live session?', body: 'The audience screen goes black. You can go live again at any time.', confirm: 'End live session' })) await send({ type: 'stop' });
+  const now = useLive.getState().state;
+  if (!isShowing(now)) return;
+  // Without slides there is no place to lose, so nothing needs asking.
+  if (!now?.live) { await send({ type: 'stop' }); return; }
+  if (await confirm({ title: t('End the live session?'), body: t('The audience screen goes black. You can go live again at any time.'), confirm: t('End live session') })) await send({ type: 'stop' });
 }
 export async function resumePrevious(resume: boolean): Promise<void> {
   if (resume) {

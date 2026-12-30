@@ -1,3 +1,4 @@
+import { t } from '@shared/i18n';
 import { X } from 'lucide-react';
 import { AlertDialog as RAlert, Dialog as RDialog, Popover as RPopover, Tooltip as RTooltip } from 'radix-ui';
 import { useState, type ComponentProps, type ReactNode } from 'react';
@@ -41,7 +42,7 @@ export function Dialog({ open, onClose, title, description, width = 480, childre
               <RDialog.Title className="text-md font-semibold">{title}</RDialog.Title>
               {description && <RDialog.Description className="mt-1 text-muted">{description}</RDialog.Description>}
             </div>
-            <RDialog.Close aria-label="Close" className="-mr-1.5 grid size-7 place-items-center rounded-sm text-muted hover:bg-hover hover:text-ink"><X size={16} /></RDialog.Close>
+            <RDialog.Close aria-label={t('Close')} className="-mr-1.5 grid size-7 place-items-center rounded-sm text-muted hover:bg-hover hover:text-ink"><X size={16} /></RDialog.Close>
           </header>
           <div className="min-h-0 flex-1 overflow-y-auto px-5 pb-5">{children}</div>
           {footer && <footer className="flex justify-end gap-2 border-t border-line px-5 py-3">{footer}</footer>}

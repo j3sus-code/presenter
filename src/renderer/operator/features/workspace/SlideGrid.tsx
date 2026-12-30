@@ -1,3 +1,4 @@
+import { t } from '@shared/i18n';
 import { closestCenter, DndContext, KeyboardSensor, PointerSensor, useSensor, useSensors, type DragEndEvent } from '@dnd-kit/core';
 import { rectSortingStrategy, SortableContext, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
@@ -7,15 +8,18 @@ import type { LiveGroup, Playlist } from '@shared/live';
 import type { Slide } from '@shared/model';
 import { LazySlide } from '@/components/slides';
 import { ContextMenu, type MenuEntry } from '@/components/ui/menu';
-import { headingKind } from '@shared/generate';
+import { labelKind, shownLabel, shownName, slideNumber } from '@/lib/format';
 import { cn } from '@/lib/cn';
+import { hintOf } from '@/lib/commands';
+import { dragSpeech, sortableRole } from '@/lib/dnd';
 import { useData } from '@/stores/data';
 import { useLive } from '@/stores/live';
 import * as W from '@/stores/workspace';
 import { useWorkspace } from '@/stores/workspace';
+import { isCovered } from './PreviewStack';
 
 export function sectionTone(label: string): string {
-  const kind = headingKind(label);
+  const kind = labelKind(label);
   return kind === 'verse' ? 'text-verse' : kind === 'chorus' || kind === 'pre-chorus' ? 'text-chorus' : kind === 'bridge' ? 'text-bridge' : 'text-muted';
 }
 
@@ -31,21 +35,23 @@ const click = (e: MouseEvent, index: number) => {
 };
 
 function menuFor(index: number, editable: boolean): MenuEntry[] {
-  const send: MenuEntry = { label: 'Send to screen', onSelect: () => void W.sendSelected(index) };
-  if (!editable) return [send, { label: 'Copy slide', onSelect: W.copy }];
-  return [send, null, { label: 'Edit slide', onSelect: () => useWorkspace.setState({ mode: 'edit' }) }, { label: 'Duplicate', hint: 'Ctrl + D', onSelect: W.duplicate }, { label: 'Copy', hint: 'Ctrl + C', onSelect: W.copy }, { label: 'Cut', hint: 'Ctrl + X', onSelect: W.cut },
-    { label: 'Paste after', hint: 'Ctrl + V', disabled: !useWorkspace.getState().clipboard, onSelect: W.paste }, null, { label: 'Delete', hint: 'Del', danger: true, onSelect: W.deleteSlides }];
+  const send: MenuEntry = { label: t('Send to screen'), onSelect: () => void W.sendSelected(index) };
+  if (!editable) return [send, { label: t('Copy slide'), onSelect: W.copy }];
+  return [send, null, { label: t('Edit slide'), onSelect: () => useWorkspace.setState({ mode: 'edit' }) }, { label: t('Duplicate'), hint: hintOf('duplicate'), onSelect: W.duplicate }, { label: t('Copy'), hint: hintOf('copy'), onSelect: W.copy }, { label: t('Cut'), hint: hintOf('cut'), onSelect: W.cut },
+    { label: t('Paste after'), hint: hintOf('paste'), disabled: !useWorkspace.getState().clipboard, onSelect: W.paste }, null, { label: t('Delete'), hint: hintOf('remove'), danger: true, onSelect: W.deleteSlides }];
 }
 
 const Thumb = memo(function Thumb({ slide, index, width, height, live, covered, armed, next, selected, song, editable, rail }: ThumbProps) {
-  const { setNodeRef, setActivatorNodeRef, attributes, listeners, transform, transition, isDragging } = useSortable({ id: slide.id, disabled: !editable });
+  const { setNodeRef, setActivatorNodeRef, attributes, listeners, transform, transition, isDragging } = useSortable({ id: slide.id, disabled: !editable, attributes: sortableRole() });
   const ref = useRef<HTMLDivElement | null>(null);
   useEffect(() => { if (armed) ref.current?.scrollIntoView({ block: 'nearest' }); }, [armed]);
   const dark = useLive((s) => s.dark);
-  const badge = live ? (dark ? 'Not showing' : covered ? 'On air, covered' : 'On air') : armed ? (next ? 'Next' : 'Selected') : null;
+  // This is memoised, so it has to follow the language itself.
+  useData((s) => s.settings.language);
+  const badge = live ? (dark ? t('Not showing') : covered ? t('On air, covered') : t('On air')) : armed ? (next ? t('Next') : t('Selected')) : null;
   return (
     <ContextMenu entries={() => menuFor(index, editable)} onOpen={() => { if (!useWorkspace.getState().selection.includes(slide.id)) W.select(index); }}>
-      <div ref={(n) => { setNodeRef(n); ref.current = n; }} role="option" aria-selected={selected || armed} aria-current={live ? 'true' : undefined} aria-label={`Slide ${index + 1}${slide.label ? `, ${slide.label}` : ''}${badge ? `, ${badge}` : ''}`}
+      <div ref={(n) => { setNodeRef(n); ref.current = n; }} role="option" aria-selected={selected || armed} aria-current={live ? 'true' : undefined} aria-label={[slideNumber(index), shownLabel(slide.label), badge].filter(Boolean).join(', ')}
         tabIndex={armed ? 0 : -1} data-testid="slide-thumb" data-index={index} data-live={live} data-selected={armed} data-slide-id={slide.id}
         onPointerDown={(e) => { if (e.target !== e.currentTarget.querySelector('[data-grip]')) listeners?.onPointerDown?.(e); }} onClick={(e) => click(e, index)} onDoubleClick={() => { W.select(index); if (rail) return; void W.sendSelected(index); }}
         style={{ transform: CSS.Translate.toString(transform), transition }} className={cn('group relative scroll-my-4 rounded-sm outline-offset-2', isDragging && 'z-10 opacity-70')}>
@@ -54,12 +60,12 @@ const Thumb = memo(function Thumb({ slide, index, width, height, live, covered, 
         </div>
         <div className="mt-1 flex h-5 items-center gap-1.5 text-xs">
           <span className="min-w-4 tabular-nums text-muted">{index + 1}</span>
-          <span className={cn('min-w-0 flex-1 truncate', song && sectionTone(slide.label))}>{slide.label}</span>
-          {slide.notes && <StickyNote size={12} className="shrink-0 text-muted" aria-label="Has notes" />}
-          {slide.autoAdvanceSec !== null && <span className="flex shrink-0 items-center gap-0.5 tabular-nums text-muted"><Timer size={12} aria-label="Moves on after" />{slide.autoAdvanceSec}s</span>}
+          <span className={cn('min-w-0 flex-1 truncate', song && sectionTone(slide.label))}>{song ? shownLabel(slide.label) : shownName(slide.label)}</span>
+          {slide.notes && <StickyNote size={12} className="shrink-0 text-muted" aria-label={t('Has notes')} />}
+          {slide.autoAdvanceSec !== null && <span className="flex shrink-0 items-center gap-0.5 tabular-nums text-muted"><Timer size={12} aria-label={t('Moves on automatically')} />{t('{n} s', { n: slide.autoAdvanceSec })}</span>}
           {badge && !(rail && !live) && <span className={cn('shrink-0 rounded-[3px] px-1 font-medium', live ? (dark ? 'bg-warn text-black' : 'bg-live text-black') : 'bg-next text-black')}>{badge}</span>}
         </div>
-        {editable && <button type="button" data-grip ref={setActivatorNodeRef} {...attributes} tabIndex={armed ? 0 : -1} onKeyDown={(e) => listeners?.onKeyDown?.(e)} onPointerDown={(e) => listeners?.onPointerDown?.(e)} aria-label={`Move slide ${index + 1}`} className="absolute right-1 top-1 grid h-7 w-5 place-items-center rounded-[3px] bg-booth/85 text-ink opacity-0 focus-visible:opacity-100 group-hover:opacity-100"><GripVertical size={14} aria-hidden /></button>}
+        {editable && <button type="button" data-grip ref={setActivatorNodeRef} {...attributes} tabIndex={armed ? 0 : -1} onKeyDown={(e) => listeners?.onKeyDown?.(e)} onPointerDown={(e) => listeners?.onPointerDown?.(e)} aria-label={t('Move slide {n}', { n: index + 1 })} className="absolute right-1 top-1 grid h-7 w-5 place-items-center rounded-[3px] bg-booth/85 text-ink opacity-0 focus-visible:opacity-100 group-hover:opacity-100"><GripVertical size={14} aria-hidden /></button>}
       </div>
     </ContextMenu>
   );
@@ -97,14 +103,14 @@ export function SlideGrid({ playlist, editable, rail = false, header }: { playli
     if (to >= 0) { W.select(to); all[to]?.focus({ preventScroll: true }); }
   };
   const thumb = (slide: Slide, index: number, song: boolean) => (
-    <Thumb key={slide.id} slide={slide} index={index} width={playlist.width} height={playlist.height} live={index === liveIndex} covered={state?.screen !== 'slides'} armed={index === cursor} next={liveIndex >= 0 && index === liveIndex + 1} selected={selection.length > 1 && picked.has(slide.id)} song={song} editable={editable} rail={rail} />
+    <Thumb key={slide.id} slide={slide} index={index} width={playlist.width} height={playlist.height} live={index === liveIndex} covered={isCovered(state)} armed={index === cursor} next={liveIndex >= 0 && index === liveIndex + 1} selected={selection.length > 1 && picked.has(slide.id)} song={song} editable={editable} rail={rail} />
   );
   return (
-    <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={end}>
+    <DndContext accessibility={dragSpeech(ids)} sensors={sensors} collisionDetection={closestCenter} onDragEnd={end}>
       <SortableContext items={ids} strategy={rail ? verticalListSortingStrategy : rectSortingStrategy} disabled={!editable}>
-        <div role="listbox" aria-label="Slides" aria-multiselectable={editable} onKeyDown={keys} data-testid="slide-grid" className={cn('min-h-0 flex-1 overflow-y-auto', 'overflow-x-hidden', rail ? 'p-3' : 'px-5', !rail && !header && 'py-4')}>
+        <div role="listbox" aria-label={t('Slides')} aria-multiselectable={editable} onKeyDown={keys} data-testid="slide-grid" className={cn('min-h-0 flex-1 overflow-y-auto', 'overflow-x-hidden', rail ? 'p-3' : 'px-5', !rail && !header && 'py-4')}>
           {playlist.groups.map((g) => (
-            <div key={g.id} role="group" aria-label={g.title} id={`group-${g.id}`} className={cn(header ? 'grid grid-cols-[168px_minmax(0,1fr)] gap-x-5 border-b border-line py-4 last:border-b-0 min-[1500px]:grid-cols-[220px_minmax(0,1fr)]' : 'not-last:mb-6')}>
+            <div key={g.id} role="group" aria-label={shownName(g.title)} id={`group-${g.id}`} className={cn(header ? 'grid grid-cols-[168px_minmax(0,1fr)] gap-x-5 border-b border-line py-4 last:border-b-0 min-[1500px]:grid-cols-[220px_minmax(0,1fr)]' : 'not-last:mb-6')}>
               {header?.(g, liveIndex >= g.start && liveIndex < g.start + g.count)}
               <div className="grid gap-x-4 gap-y-3" style={{ gridTemplateColumns: rail ? 'minmax(0, 1fr)' : `repeat(auto-fill, minmax(min(100%, ${size}px), 1fr))` }}>
                 {playlist.slides.slice(g.start, g.start + g.count).map((s, i) => thumb(s, g.start + i, g.kind === 'song' || playlist.source.type === 'song'))}

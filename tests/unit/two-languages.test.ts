@@ -1,6 +1,6 @@
 import { BUILT_IN_THEMES } from '../../src/main/modules/builtin-themes';
 import { parseReference } from '../../src/shared/bible-ref';
-import { applyThemeToSlide, bibleSlides, parseLyrics, referenceOf, songSlides, splitInto } from '../../src/shared/generate';
+import { applyThemeToSlide, bibleSlides, localTitle, parseLyrics, referenceOf, songSlides, splitInto } from '../../src/shared/generate';
 import { defaultSettings, type ResolvedPassage, type Slide, type Song } from '../../src/shared/model';
 import { setLanguage, t, tn } from '../../src/shared/i18n';
 
@@ -68,4 +68,15 @@ test('translation: parameters, plurals and English as the fallback', () => {
 test('new section labels are written in the current language', () => {
   setLanguage('mn');
   try { expect(parseLyrics('Verse 2\na\nChorus 1\nb\nChorus\nc').map((s) => [s.kind, s.label])).toEqual([['verse', '2-р бадаг'], ['chorus', 'Дахилт 1'], ['chorus', 'Дахилт']]); } finally { setLanguage('en'); }
+});
+
+test('names stored in English reach the slide in Mongolian; names of one\'s own are left alone', () => {
+  setLanguage('mn');
+  try {
+    const labels = slidesOf('a', '', { showLabels: true }).flatMap((s) => [s.label, ...texts(s)]);
+    expect(labels).toEqual(['1-р бадаг', 'lyrics: a', 'label: 1-р бадаг']);
+    expect(localTitle('Worship')).not.toMatch(/[A-Za-z]/);
+    expect([localTitle('Youth choir'), localTitle('constructor')]).toEqual(['Youth choir', 'constructor']);
+  } finally { setLanguage('en'); }
+  expect(localTitle('Worship')).toBe('Worship');
 });
