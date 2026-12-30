@@ -23,7 +23,14 @@ export function useServiceRefs() {
       case 'bible': return bibles.data!.find((x1) => x1.id === i.passage.translationId)?.name ?? null;
     }
   };
+  /** "KJV / WEB" for a reading in two languages, null for one. */
+  const bothCodes = (i: ServiceItem): string | null => {
+    if (i.type !== 'bible' || !i.secondTranslationId || i.secondTranslationId === i.passage.translationId) return null;
+    const code = (id: string) => bibles.data?.find((x) => x.id === id)?.code;
+    const [first, second] = [code(i.passage.translationId), code(i.secondTranslationId)];
+    return first && second ? `${first} / ${second}` : null;
+  };
   const arrangementsOf = (songId: string) => songs.data?.find((s) => s.id === songId)?.arrangements ?? [];
-  return { nameOf, arrangementsOf, translations: bibles.data ?? [] };
+  return { nameOf, bothCodes, arrangementsOf, translations: bibles.data ?? [] };
 }
 export type ServiceRefs = ReturnType<typeof useServiceRefs>;

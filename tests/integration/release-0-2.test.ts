@@ -43,7 +43,7 @@ test('a library made by 0.1 opens with everything in it, and a copy is kept', ()
 
 test('a new library and one opened twice are both at the latest version, without a needless copy', () => {
   const file = join(tempDir(), 'x.db');
-  for (let i = 0; i < 2; i++) { const db = new Database(file); db.open(); expect(db.version).toBe(2); db.close(); }
+  for (let i = 0; i < 2; i++) { const db = new Database(file); db.open(); expect(db.version).toBe(MIGRATIONS.length); db.close(); }
   expect(existsSync(`${file}.v1.bak`)).toBe(false);
 });
 

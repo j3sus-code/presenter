@@ -1,0 +1,3 @@
+/* Nothing here may paint a background: the page lies over the camera picture. */
+html, body, #root { margin: 0; height: 100%; overflow: hidden; background: transparent; }
+.stage { position: absolute; left: 0; bottom: 0; transform-origin: 0 100%; }

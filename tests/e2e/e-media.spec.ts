@@ -27,7 +27,7 @@ test.describe('E. Media', () => {
     for (const f of files) rmSync(f);
 
     await test.step('preview on the operator screen only', async () => {
-      await card(op, 'clip').getByRole('button', { name: 'clip, video' }).dblclick();
+      await card(op, 'clip').getByRole('button', { name: 'clip, Video' }).dblclick();
       const video = op.getByTestId('media-preview').locator('video');
       await expect.poll(() => video.evaluate((v) => (v as HTMLVideoElement).currentTime)).toBeGreaterThan(0.3);
       expect(chancel.audienceOpen()).toBe(false);

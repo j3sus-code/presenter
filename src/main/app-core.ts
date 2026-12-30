@@ -7,6 +7,7 @@ import type { EventPayloads } from '../shared/contract';
 import { setLanguage, t } from '../shared/i18n';
 import type { MusicState } from '../shared/live';
 import type { Language } from '../shared/model';
+import { sharedAreas } from '../shared/sharing';
 import { Database } from './core/database';
 import { Logger } from './core/logger';
 import { dataPaths } from './core/paths';
@@ -21,6 +22,12 @@ import { Ffmpeg } from './modules/ffmpeg';
 import { clipIsHeard, LiveController } from './modules/live';
 import { LiveSessionStore, type SavedSession } from './modules/live-session';
 import { Media } from './modules/media';
+import { Documents } from './modules/documents';
+import type { OfficeInstall } from './modules/office';
+import { PdfStalled, type PdfHost } from './modules/pdf';
+import { Network } from './modules/network/server';
+import type { StaticFile } from './modules/network/requests';
+import { Sharing } from './modules/sharing/sharing';
 import { MusicController, SILENT_HOST, type PlayerEvents, type PlayerHost } from './modules/music';
 import { Playlists } from './modules/playlists';
 import { Presentations } from './modules/presentations';
@@ -38,12 +45,27 @@ export interface CoreOptions {
   locale?: string;
   /** Makes the background music heard. Without one it plays in silence. */
   player?: (events: PlayerEvents) => PlayerHost;
+  /** Draws PDF pages. Without one no PDF can be opened. */
+  pdf?: PdfHost;
+  /** The pages for phones and OBS, by path. */
+  networkFiles?: () => Map<string, StaticFile>;
+  /** Finds PowerPoint or LibreOffice; replaced in tests. */
+  office?: () => OfficeInstall | null;
+  version?: string; hostName?: string;
+  /** false: the shared library syncs only when asked, for tests. */
+  automaticSync?: boolean;
 }
 export const languageOf = (locale: string): Language => (/^mn\b/i.test(locale) ? 'mn' : 'en');
+const NO_PDF: PdfHost = { run: () => Promise.reject(new PdfStalled('no window')), close: () => undefined };
+const SHARED_AREAS = new Set<string>(sharedAreas);
 export type AppCore = ReturnType<typeof createCore>;
 
 export function createCore(o: CoreOptions) {
-  const emit: Emit = o.emit ?? (() => undefined);
+  const emit: Emit = (event, payload) => {
+    o.emit?.(event, payload);
+    // Everything that changes a shared document says so here.
+    if (event === 'data.changed' && (payload as EventPayloads['data.changed']).areas.some((a) => SHARED_AREAS.has(a))) sharing.nudge();
+  };
   const paths = dataPaths(o.dataDir);
   const log = new Logger(paths.log);
   // Leftovers of an import or backup that was cut short.
@@ -114,15 +136,27 @@ export function createCore(o: CoreOptions) {
     emit('live.state', s);
   });
 
+  const documents = new Documents({ archive, media, presentations, paths, pdf: o.pdf ?? NO_PDF, office: o.office, progress: (p) => emit('documents.progress', p) });
+  const network = new Network({
+    live, settings: () => settings.get(), devicesFile: paths.devices, files: o.networkFiles ?? (() => new Map<string, StaticFile>()),
+    onStatus: (s) => emit('network.status', s), onError: (e) => log.error('The web server failed', e),
+  });
+  const sharing = new Sharing({
+    db, paths, log, backups, live, music, songs, presentations, services, announcements, themes, media, bible, version: o.version ?? '', hostName: o.hostName ?? 'Chancel', automatic: o.automaticSync,
+    // Not through emit(): what came from the folder need not be sent back at once.
+    onStatus: (s) => emit('sharing.status', s), onChanged: (areas) => o.emit?.('data.changed', { areas }),
+  });
+
   const settingsChanged = () => {
     setLanguage(settings.get().language);
     music.settingsChanged();
     duck();
+    network.apply();
   };
 
   let closing = false;
   return {
-    paths, log, db, settings, ffmpeg, media, themes, songs, bible, presentations, announcements, services, recents, playlists, archive, backups, live, music, emit, playMusic, settingsChanged,
+    paths, log, db, settings, ffmpeg, media, themes, songs, bible, presentations, announcements, services, recents, playlists, archive, backups, live, music, emit, documents, network, sharing, playMusic, settingsChanged,
     previousSession: () => (live.state.live ? null : previous),
     discardSession: () => { previous = null; sessions.clear(); },
 
@@ -142,6 +176,9 @@ export function createCore(o: CoreOptions) {
     shutdown(): void {
       if (closing) return;
       closing = true;
+      network.stop();
+      sharing.close();
+      documents.stop();
       live.stop();
       music.dispose();
       ffmpeg.killAll();

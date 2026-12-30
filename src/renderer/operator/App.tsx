@@ -2,6 +2,7 @@ import { t } from '@shared/i18n';
 import { lazy, Suspense, useEffect, useState } from 'react';
 import { toast, Toaster } from 'sonner';
 import { LoaderCircle, Upload } from 'lucide-react';
+import { DeletionQuestion } from './components/sharing';
 import { Loading } from './components/ui/misc';
 import { TipProvider } from './components/ui/overlay';
 import { focusMain } from './lib/focus';
@@ -70,6 +71,7 @@ export function App() {
         <LiveBar />
       </div>
       <DialogHost />
+      <DeletionQuestion />
       <DropTarget />
       <Toaster position="bottom-right" containerAriaLabel={t('Notifications')} offset={{ bottom: transport ? 184 : 136, right: 16 }} theme="dark" visibleToasts={3} icons={{ loading: <LoaderCircle size={16} className="animate-spin text-muted" /> }} toastOptions={{ unstyled: true, classNames: { toast: 'flex w-[340px] items-start gap-2.5 rounded-md border border-line bg-raised px-3.5 py-3 text-sm text-ink', icon: 'mt-0.5 shrink-0', description: 'text-muted', error: '[&_[data-icon]]:text-warn', warning: '[&_[data-icon]]:text-warn' } }} />
     </TipProvider>

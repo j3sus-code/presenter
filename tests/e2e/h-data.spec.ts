@@ -65,7 +65,7 @@ test.describe('H. Data', () => {
     await expect(row(op, 'Amazing Grace')).toHaveCount(0);
     await newSong(op, 'Written after the backup', 'New');
     await goTo(op, 'media');
-    await op.getByTestId('media-card').getByRole('button', { name: 'banner, image' }).click();
+    await op.getByTestId('media-card').getByRole('button', { name: 'banner, Picture' }).click();
     await op.getByTestId('media-delete').click();
     await op.getByTestId('confirm-ok').click();
     await expect(op.getByTestId('media-card')).toHaveCount(0);
@@ -85,7 +85,7 @@ test.describe('H. Data', () => {
     await expect(op.getByLabel('Lyrics of Verse 1')).toHaveValue('Original words');
     await goTo(op, 'media');
     await expect(op.getByTestId('media-card')).toHaveCount(1);
-    await op.getByTestId('media-card').getByRole('button', { name: 'banner, image' }).dblclick();
+    await op.getByTestId('media-card').getByRole('button', { name: 'banner, Picture' }).dblclick();
     await expect.poll(() => op.getByTestId('media-preview').locator('img').evaluate((i) => (i as HTMLImageElement).naturalWidth)).toBe(320);
     await op.keyboard.press('Escape');
     await openBackups(op);
@@ -146,7 +146,7 @@ test.describe('H. Data', () => {
       await op.getByTestId('confirm-ok').click();
       await expect(op.getByTestId('presentation-card')).toHaveCount(0);
       await goTo(op, 'media');
-      await op.getByTestId('media-card').getByRole('button', { name: 'map, image' }).click();
+      await op.getByTestId('media-card').getByRole('button', { name: 'map, Picture' }).click();
       await op.getByTestId('media-delete').click();
       await op.getByTestId('confirm-ok').click();
       await expect(op.getByTestId('media-card')).toHaveCount(0);

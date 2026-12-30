@@ -1,5 +1,7 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { toast } from 'sonner';
 import { create } from 'zustand';
+import { changedElsewhere, contentOf } from '@/stores/documents';
 import { useGuard } from '@/stores/nav';
 
 /**
@@ -9,7 +11,16 @@ import { useGuard } from '@/stores/nav';
 export function useDraft<T>(source: T, name: (d: T) => string, save: (d: T) => Promise<T | undefined>) {
   const [use] = useState(() => create(() => ({ draft: source, base: source, saving: false })));
   const { draft, base, saving } = use();
-  useEffect(() => { use.setState((s) => (s.draft === s.base ? { draft: source, base: source } : s)); }, [source, use]);
+  const told = useRef('');
+  useEffect(() => {
+    const s = use.getState();
+    if (s.draft === s.base) { use.setState({ draft: source, base: source }); return; }
+    // An unsaved edit stays. Say so once when what is stored has really become something else.
+    const text = contentOf(source);
+    if (s.saving || text === contentOf(s.base) || text === told.current || text === contentOf(s.draft)) return;
+    told.current = text;
+    toast.info(changedElsewhere());
+  }, [source, use]);
   const set = (change: (d: T) => T) => use.setState((s) => ({ draft: change(s.draft) }));
   /** Resolves to the saved document, or undefined when saving failed. */
   const commit = async (): Promise<T | undefined> => {

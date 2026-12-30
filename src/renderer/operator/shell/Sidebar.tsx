@@ -1,6 +1,7 @@
 import { language, t } from '@shared/i18n';
 import { BookOpen, CornerUpLeft, CalendarDays, GalleryThumbnails, Home, Image, LayoutTemplate, Megaphone, Music2, Presentation, Settings, type LucideIcon } from 'lucide-react';
 import { useEffect, useState } from 'react';
+import { SharingFoot } from '@/components/sharing';
 import { Tip } from '@/components/ui/overlay';
 import { cn } from '@/lib/cn';
 import { shownName } from '@/lib/format';
@@ -42,6 +43,7 @@ export function Sidebar() {
     <nav aria-label={t('Main')} className={cn('flex shrink-0 flex-col border-r border-line bg-panel p-2', collapsed ? 'w-13' : language() === 'mn' ? 'w-54' : 'w-48')}>
       <ul className="flex flex-col gap-0.5">{items().map(([id, label, icon]) => item(id, label, icon))}</ul>
       {(playlist || place) && <ul className="mt-2 flex flex-col gap-0.5 border-t border-line pt-2">{playlist && item('workspace', !onAir ? t('Loaded slides') : dark ? t('Slides, not showing') : t('Slides, on air'), GalleryThumbnails, shownName(playlist.title))}{place && item('back', t('Back to {name}', { name: shownName(place.name) }), CornerUpLeft, t('Slide {n} of {total}', { n: placeIndex(place) + 1, total: place.count }))}</ul>}
+      <SharingFoot collapsed={collapsed} />
     </nav>
   );
 }

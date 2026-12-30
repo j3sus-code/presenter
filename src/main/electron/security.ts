@@ -5,6 +5,9 @@ export const APP_ORIGIN = 'app://chancel';
 
 export const CSP = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' media: data: blob:; media-src media:; font-src 'self' data:; connect-src 'none'; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'";
 
+/** For the PDF window and its worker: may load its own fonts and decoders from the app, and run WebAssembly. Nothing else. */
+export const PDF_CSP = "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'; connect-src 'self'; font-src 'self' data: blob:; img-src data: blob:; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'";
+
 export const SECURE_PREFERENCES = { contextIsolation: true, nodeIntegration: false, sandbox: true, webviewTag: false, spellcheck: false, navigateOnDragDrop: false } as const;
 
 /** Windows never leave their own page, open others, or gain permissions. */

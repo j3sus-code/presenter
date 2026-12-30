@@ -1,4 +1,5 @@
 import { existsSync, mkdirSync, renameSync } from 'node:fs';
+import { hostname } from 'node:os';
 import { join, resolve } from 'node:path';
 import ffmpegPath from 'ffmpeg-static';
 import { app, BrowserWindow, dialog, Menu, powerSaveBlocker, screen, type Input } from 'electron';
@@ -9,12 +10,14 @@ import { createCore, languageOf, type AppCore, type Emit } from './app-core';
 import { toUserMessage, UserError } from './core/errors';
 import { registerIpc } from './electron/ipc';
 import { identifyDisplays, OutputWindow } from './electron/output-window';
+import { PdfWindow } from './electron/pdf-window';
 import { PlayerWindow } from './electron/player-window';
 import { handleSchemes, registerSchemes } from './electron/protocols';
 import { APP_ORIGIN, DEV_URL, lockDown, SECURE_PREFERENCES, secureSession } from './electron/security';
 import { createHandlers, type Shell } from './handlers';
 import { DisplayManager, type RawDisplay } from './modules/display';
 import { isShowing } from './modules/live';
+import { pageFiles } from './modules/network/files';
 
 
 const mac = process.platform === 'darwin';
@@ -54,7 +57,11 @@ function openCore(): AppCore {
   // For anything that goes wrong before the settings can be read.
   setLanguage(languageOf(systemLocale()));
   const dataDir = app.getPath('userData');
-  const make = () => createCore({ dataDir, ffmpegPath, emit, locale: systemLocale(), player: (events) => new PlayerWindow(events), onLibraryReplaced: () => operator?.webContents.reload() });
+  const pdf = new PdfWindow();
+  const make = () => createCore({
+    dataDir, ffmpegPath, emit, locale: systemLocale(), version: app.getVersion(), hostName: hostname(), pdf, networkFiles: () => pageFiles(join(import.meta.dirname, '../renderer')),
+    player: (events) => new PlayerWindow(events), onLibraryReplaced: () => operator?.webContents.reload(),
+  });
   try { return make(); } catch (e) {
     if (e instanceof UserError) throw e;
     // A damaged library must not lock a church out on Sunday; the file itself is always kept.
@@ -113,6 +120,8 @@ function start(): void {
   registerIpc(c, handlers, () => operator);
   setMenu();
   operator = createOperatorWindow(c);
+  c.network.apply();
+  c.sharing.start();
   operator.webContents.once('did-finish-load', () => {
     // After first paint: about a second of work, in small steps.
     setTimeout(() => { c.installBundledBibles(join(resources, 'bibles')).catch((e: unknown) => { if (!quitting) c.log.error('Installing the bundled Bibles failed', e); }); }, 400);
@@ -167,6 +176,10 @@ function createShell(list: () => ReturnType<DisplayManager['list']>): Shell {
     openFiles: async ({ title, filters, multiple }) => {
       const r = await dialog.showOpenDialog(operator!, { title, filters, properties: multiple ? ['openFile', 'multiSelections'] : ['openFile'] });
       return r.canceled || !r.filePaths.length ? null : r.filePaths;
+    },
+    openFolder: async ({ title }) => {
+      const r = await dialog.showOpenDialog(operator!, { title, properties: ['openDirectory', 'createDirectory'] });
+      return r.canceled ? null : (r.filePaths[0] ?? null);
     },
     saveFile: async ({ title, defaultName, filters }) => {
       const r = await dialog.showSaveDialog(operator!, { title, filters, defaultPath: join(app.getPath('documents'), defaultName) });

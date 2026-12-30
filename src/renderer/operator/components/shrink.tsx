@@ -26,6 +26,8 @@ export function ShrinkWatch({ slides, className, children, note = 'below', advic
         hit.add(el.slide);
         px = Math.min(px, share * el.size);
       }
+      // Two languages are given a smaller size from the start when they would not fit otherwise.
+      slides.forEach((s, i) => { if (s.elements.some((e) => e.role === 'translation')) for (const e of s.elements) if (e.type === 'text' && e.text.trim() && e.role !== 'reference' && e.role !== 'label' && e.style.fontSize < MIN_PX) { hit.add(i); px = Math.min(px, e.style.fontSize); } });
       setSmall((old) => (!hit.size ? null : old?.slides === hit.size && old.px === Math.round(px) ? old : { slides: hit.size, px: Math.round(px) }));
     };
     read();

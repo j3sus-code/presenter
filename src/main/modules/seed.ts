@@ -1,4 +1,6 @@
-import { uid, type Service, type ServiceItem, type SongSection } from '../../shared/model';
+import { mnEngine } from '../../shared/i18n/mn-engine';
+import { mnShared } from '../../shared/i18n/mn-shared';
+import { uid, type Song, type Service, type ServiceItem, type SongSection } from '../../shared/model';
 import { nowIso } from '../core/text';
 import type { Services } from './services';
 import { blankSong, type Songs } from './songs';
@@ -40,6 +42,19 @@ const segments = (): [ServiceItem['segment'], string, number][] => [
   ['opening', t('Opening'), 2], ['welcome', t('Welcome'), 5], ['opening-prayer', t('Opening prayer'), 5], ['worship', t('Worship'), 25], ['scripture', t('Scripture reading'), 5],
   ['announcements', t('Announcements'), 5], ['sermon', t('Sermon'), 35], ['closing-prayer', t('Closing prayer'), 5], ['benediction', t('Benediction'), 3],
 ];
+
+const wordsOf = (s: Pick<Song, 'title' | 'author' | 'copyright' | 'sections'>): string => JSON.stringify([s.title, s.author, s.copyright, ...s.sections.map((x) => [x.kind, x.label, x.text, x.translation])]);
+/** A song that came with Chancel and was never edited. Every computer has its own, so they are not shared. */
+export function isSample(song: Song): boolean {
+  return SONGS.some((s) => s.title === song.title && s.key === song.key && s.tempo === song.tempo && song.category === 'Hymn' && !song.ccli && song.themeId === null && JSON.stringify(song.arrangements.map((a) => a.sectionIds.map((id) => song.sections.findIndex((x) => x.id === id)))) === JSON.stringify(s.order ? [s.order] : [])
+    && wordsOf(song) === wordsOf({ title: s.title, author: s.author, copyright: 'Public domain', sections: s.parts.map(([kind, label, text]) => ({ id: '', kind, label, text, translation: '' })) }));
+}
+const DEFAULT_NAMES = new Set(['Sunday service', 'Opening', 'Welcome', 'Opening prayer', 'Worship', 'Scripture reading', 'Announcements', 'Sermon', 'Closing prayer', 'Benediction'].flatMap((n) => [n, mnEngine[n] ?? mnShared[n] ?? n]));
+/** The service template that came with Chancel, never edited, in any language it can have been made in. */
+export function isSampleTemplate(s: Service): boolean {
+  return s.isTemplate && !s.notes && DEFAULT_NAMES.has(s.name) && s.items.map((i) => `${i.segment}:${i.durationSec}`).join() === segments().map(([segment, , minutes]) => `${segment}:${minutes * 60}`).join()
+    && s.items.every((i) => !i.notes && !i.music && DEFAULT_NAMES.has(i.title) && (i.type === 'segment' ? i.showTitle : i.type === 'announcement' && i.announcementId === null));
+}
 
 /** Something to start from, in the language of the moment. Called once, for a library that has just been created. */
 export function seedLibrary(songs: Songs, services: Services): void {

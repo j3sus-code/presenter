@@ -16,7 +16,7 @@ import { focusTool, ToolPanel } from './parts';
 const BAR_LIMIT = 120;
 export const clearMessage = (): Promise<void> => output(api.overlay.clearMessage());
 
-const durations = () => [{ value: '10', label: t('{n} s', { n: 10 }) }, { value: '30', label: t('{n} s', { n: 30 }) }, { value: '60', label: t('{n} min', { n: 1 }) }, { value: '', label: t('Until cleared') }];
+const durations = () => [{ value: '10', label: t('{n} s', { n: 10 }) }, { value: '30', label: t('{n} s', { n: 30 }) }, { value: '60', label: t('{n} min', { n: 1 }) }, { value: '', label: t('Until taken down') }];
 
 /** Whole seconds until the message goes by itself. */
 function useSecondsLeft(until: number | null): number | null {
@@ -78,7 +78,7 @@ export function MessageTool() {
   const dark = useLive((s) => s.dark);
   const left = useSecondsLeft(message?.until ?? null);
   const hidden = black || dark;
-  const state = hidden ? t('Message, hidden now') : left === null ? t('On screen until cleared') : t('On screen, {n} s left', { n: left });
+  const state = hidden ? t('Message, hidden now') : left === null ? t('On screen until taken down') : t('On screen, {n} s left', { n: left });
   return (
     <div className="flex min-w-0 flex-1 basis-0 items-center gap-1.5" data-testid="message-zone">
       <ToolPanel tool="message" title={t('Message to the congregation')}

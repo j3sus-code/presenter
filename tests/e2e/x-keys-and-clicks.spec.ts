@@ -1,6 +1,6 @@
 /** Exploratory findings kept as tests: an impatient volunteer, five minutes before the service. */
 import { expect, test } from './support/app';
-import { goTo, liveStatus, pastGuard, presentSong, press, tap, thumb } from './support/ui';
+import { goTo, liveStatus, openTool, pastGuard, presentSong, press, tap, thumb } from './support/ui';
 
 test('X1 hammering the buttons: operator and audience always agree in the end', async ({ chancel }) => {
   const { op } = chancel;
@@ -86,4 +86,25 @@ test('X19 a double click on Black leaves the screen black', async ({ chancel }) 
   await expect(liveStatus(op)).toHaveAttribute('data-state', 'covered');
   await op.getByTestId('live-black').click();
   await expect(liveStatus(op)).toHaveAttribute('data-state', 'live');
+});
+
+test('X23 a deliberate press on a slide counts at once, also right after a panel: a double click closes the panel and sends; so do Enter after a click, and F5', async ({ chancel }) => {
+  const { op } = chancel;
+  await presentSong(op);
+  const index = () => op.evaluate(() => window.chancel.live.state().then((s) => s.index));
+  await openTool(op, 'message');
+  await thumb(op, 5).dblclick();
+  await expect.poll(index, { message: 'double click with a panel open' }).toBe(5);
+  await expect(op.getByTestId('panel-message')).toHaveCount(0);
+  await openTool(op, 'sermon');
+  await thumb(op, 3).click();
+  await op.waitForTimeout(200);
+  await op.keyboard.press('Enter');
+  await expect.poll(index, { message: 'a click, then Enter' }).toBe(3);
+  await thumb(op, 1).click();
+  await openTool(op, 'countdown');
+  await op.keyboard.press('Escape');
+  await expect(op.getByTestId('panel-countdown')).toHaveCount(0);
+  await op.keyboard.press('F5');
+  await expect.poll(index, { message: 'F5 right after a panel' }).toBe(1);
 });

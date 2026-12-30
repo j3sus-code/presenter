@@ -1,10 +1,9 @@
 /** The implementation of every contract channel. Electron is reached only through the injected `Shell`. */
-import { mkdir, open, readFile, rm } from 'node:fs/promises';
-import { basename, extname, join } from 'node:path';
+import { open, readFile } from 'node:fs/promises';
+import { basename, extname } from 'node:path';
 import type { Channel } from '../shared/channels';
 import { contract, type Args, type EventPayloads, type ImportSummary, type Result } from '../shared/contract';
 import { t, tn } from '../shared/i18n';
-import { uid } from '../shared/model';
 import type { AppCore } from './app-core';
 import { toUserMessage, UserError } from './core/errors';
 import { decodeText } from './core/text';
@@ -12,7 +11,6 @@ import { mediaIdsIn, type ArchiveType } from './modules/archive';
 import { parseBible } from './modules/bible-formats';
 import type { DisplayManager } from './modules/display';
 import { isShowing } from './modules/live';
-import { importPptx } from './modules/pptx';
 import { isSqlite, songsFromOpenLp } from './modules/openlp';
 import { songFromOpenLyrics, songFromText } from './modules/song-formats';
 
@@ -21,6 +19,7 @@ export interface FileFilter { name: string; extensions: string[] }
 export interface Shell {
   version: string;
   openFiles(o: { title: string; filters: FileFilter[]; multiple?: boolean }): Promise<string[] | null>;
+  openFolder(o: { title: string }): Promise<string | null>;
   saveFile(o: { title: string; defaultName: string; filters: FileFilter[] }): Promise<string | null>;
   openUserGuide(): void;
   toggleFullscreen(): void;
@@ -45,7 +44,7 @@ const CHANGES: Partial<Record<Channel, Area[]>> = {
   'settings.update': ['settings'],
   'songs.save': ['songs'], 'songs.remove': ['songs'], 'songs.setFavorite': ['songs'], 'songs.createPresentation': ['presentations'], 'songs.import': ['songs', 'themes', 'media'],
   'bible.resolve': ['bible'], 'bible.toPlaylist': ['bible'], 'bible.createPresentation': ['presentations', 'bible'], 'bible.setFavorite': ['bible'], 'bible.clearHistory': ['bible'], 'bible.importTranslation': ['bible'], 'bible.removeTranslation': ['bible'],
-  'presentations.create': ['presentations'], 'presentations.save': ['presentations'], 'presentations.duplicate': ['presentations'], 'presentations.remove': ['presentations'], 'presentations.applyTheme': ['presentations'], 'presentations.import': ['presentations', 'themes', 'media'],
+  'presentations.create': ['presentations'], 'presentations.save': ['presentations'], 'presentations.duplicate': ['presentations'], 'presentations.remove': ['presentations'], 'presentations.applyTheme': ['presentations'], 'documents.import': ['presentations', 'themes', 'media'],
   'themes.save': ['themes'], 'themes.duplicate': ['themes'], 'themes.remove': ['themes', 'settings'], 'themes.import': ['themes', 'media'],
   'media.import': ['media'], 'media.importPaths': ['media'], 'media.update': ['media'], 'media.remove': ['media'], 'media.saveCollection': ['media'], 'media.removeCollection': ['media'],
   'announcements.save': ['announcements'], 'announcements.remove': ['announcements'],
@@ -107,16 +106,6 @@ export function createHandlers(core: AppCore, displays: DisplayManager, shell: S
     const song = songs.save(/^\s*(\uFEFF)?</.test(text) ? songFromOpenLyrics(text, title) : songFromText(text, title));
     return { imported: 1, names: [song.title], ids: [song.id], warnings: [] };
   };
-  const importPresentationFile = async (path: string): Promise<ImportSummary> => {
-    if (extname(path).toLowerCase() !== '.pptx') return archive.import(path, 'presentation');
-    const temp = join(core.paths.temp, `pptx-${uid()}`);
-    await mkdir(temp, { recursive: true });
-    try {
-      const { presentation, warnings } = await importPptx(path, basename(path, extname(path)), media, temp);
-      const saved = presentations.save(presentation);
-      return { imported: 1, names: [saved.name], ids: [saved.id], warnings };
-    } finally { await rm(temp, { recursive: true, force: true }); }
-  };
 
   const mustNotBeLive = () => { if (live.state.live) throw new UserError(t('A presentation is live. Stop the live output before restoring a backup.')); };
   const restore = async (file: string) => {
@@ -125,7 +114,7 @@ export function createHandlers(core: AppCore, displays: DisplayManager, shell: S
     live.stop();
     music.stop();
     displays.close();
-    await backups.restore(file);
+    await core.sharing.duringRestore(() => backups.restore(file));
   };
 
   return {
@@ -141,13 +130,13 @@ export function createHandlers(core: AppCore, displays: DisplayManager, shell: S
     'settings.update': (patch) => {
       const saved = settings.update(patch);
       if ('logoMediaId' in patch) live.refresh();
-      if (patch.language || patch.music) core.settingsChanged();
+      if (patch.language || patch.music || patch.network || patch.lowerThird || patch.churchName !== undefined) core.settingsChanged();
       return saved;
     },
 
     'songs.list': (filter) => songs.list(filter),
     'songs.get': (id) => { const s = songs.get(id); recents.touch('song', id); return s; },
-    'songs.save': (song) => songs.save(song),
+    'songs.save': (song) => { core.sharing.beforeSave('songs', song); return songs.save(song); },
     'songs.remove': (id) => songs.remove(id),
     'songs.setFavorite': (id, favorite) => songs.setFavorite(id, favorite),
     'songs.toPlaylist': (id, arrangementId) => playlists.song(id, arrangementId),
@@ -179,16 +168,15 @@ export function createHandlers(core: AppCore, displays: DisplayManager, shell: S
     'presentations.list': (filter) => presentations.list(filter),
     'presentations.get': (id) => { const p = presentations.get(id); recents.touch('presentation', id); return p; },
     'presentations.create': (input) => presentations.create(input),
-    'presentations.save': (p) => presentations.save(p),
+    'presentations.save': (p) => { core.sharing.beforeSave('presentations', p); return presentations.save(p); },
     'presentations.duplicate': (id) => presentations.duplicate(id),
     'presentations.remove': (id) => presentations.remove(id),
     'presentations.applyTheme': (id, themeId) => presentations.applyTheme(id, themeId),
     'presentations.export': (id) => exportTo(t('Export presentation'), presentations.get(id).name, (p) => archive.exportPresentation(id, p)),
-    'presentations.import': () => importFiles({ title: t('Import a presentation'), multiple: true, filters: [{ name: t('Presentations'), extensions: ['chancel', 'pptx'] }] }, importPresentationFile),
     'presentations.toPlaylist': (id) => playlists.presentation(id),
 
     'themes.list': () => themes.list(),
-    'themes.save': (t) => themes.save(t),
+    'themes.save': (t) => { core.sharing.beforeSave('themes', t); return themes.save(t); },
     'themes.duplicate': (id) => themes.duplicate(id),
     'themes.remove': (id) => themes.remove(id),
     'themes.export': (id) => exportTo(t('Export theme'), themes.get(id).name, (p) => archive.exportTheme(id, p)),
@@ -216,13 +204,13 @@ export function createHandlers(core: AppCore, displays: DisplayManager, shell: S
     'media.toPlaylist': (id) => playlists.mediaAsset(id),
 
     'announcements.list': () => announcements.list(),
-    'announcements.save': (a) => announcements.save(a),
+    'announcements.save': (a) => { core.sharing.beforeSave('announcements', a); return announcements.save(a); },
     'announcements.remove': (id) => announcements.remove(id),
     'announcements.toPlaylist': (id) => playlists.announcement(id),
 
     'services.list': () => services.list(),
     'services.get': (id) => { const s = services.get(id); recents.touch('service', id); return s; },
-    'services.save': (s) => services.save(s),
+    'services.save': (s) => { core.sharing.beforeSave('services', s); return services.save(s); },
     'services.duplicate': (id, options) => services.duplicate(id, options),
     'services.remove': (id) => services.remove(id),
     'services.export': (id) => exportTo(t('Export service'), services.get(id).name, (p) => archive.exportService(id, p)),
@@ -281,6 +269,31 @@ export function createHandlers(core: AppCore, displays: DisplayManager, shell: S
     'music.setRepeat': (repeat) => { music.setRepeat(repeat); return music.state; },
     'music.fadeOut': () => { music.fadeOut(); return music.state; },
     'music.stop': () => { music.stop(); return music.state; },
+
+    'documents.open': async () => {
+      const files = await shell.openFiles({ title: t('Import a presentation'), filters: [{ name: t('Presentations'), extensions: ['chancel', 'pdf', 'pptx'] }] });
+      return files?.[0] ? core.documents.open(files[0]) : null;
+    },
+    'documents.import': (o) => core.documents.import(o),
+    'documents.cancel': (ticket) => core.documents.cancel(ticket),
+
+    'network.status': () => core.network.status(),
+    'network.newCode': () => core.network.newCode(),
+    'network.pageLink': (role) => core.network.pageLink(role),
+    'network.removeDevice': (id) => core.network.removeDevice(id),
+    'network.removeAllDevices': () => core.network.removeAllDevices(),
+
+    'sharing.status': () => core.sharing.status(),
+    'sharing.choose': async () => {
+      const folder = await shell.openFolder({ title: t('Choose the folder for the shared library') });
+      return folder ? core.sharing.inspect(folder) : null;
+    },
+    'sharing.join': () => core.sharing.join(),
+    'sharing.leave': () => core.sharing.leave(),
+    'sharing.syncNow': () => core.sharing.syncNow(),
+    'sharing.setComputerName': (name) => core.sharing.setComputerName(name),
+    'sharing.answerDeletions': (choice) => core.sharing.answerDeletions(choice),
+    'sharing.dismissConflict': (id) => core.sharing.dismissConflict(id),
 
     'backup.list': () => backups.list(),
     'backup.create': (o) => backups.create(o),

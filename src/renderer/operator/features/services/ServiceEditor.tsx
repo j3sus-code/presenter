@@ -49,7 +49,7 @@ function Row({ item, start, refs, open, first, last, onToggle, onReplace, onMove
   const found = refs.nameOf(item);
   if (found === null) missing = { segment: '', song: t('The song was deleted'), bible: t('The translation was deleted'), presentation: t('The presentation was deleted'), media: t('The file was deleted'), announcement: t('The announcement was deleted') }[item.type];
   else if (item.type === 'announcement' && !item.announcementId) detail = t('All active announcements');
-  else if (item.type !== 'segment') detail = found === undefined || found === item.title ? kind : `${kind}: ${found}`;
+  else if (item.type !== 'segment') detail = found === undefined || found === item.title ? kind : `${kind}: ${refs.bothCodes(item) ?? found}`;
   const arrangements = item.type === 'song' ? refs.arrangementsOf(item.songId) : [];
   const jump = item.type === 'song' && !missing ? () => void go('songs', item.songId) : item.type === 'presentation' && !missing ? () => void openPresentation(item.presentationId, 'edit') : null;
   return (

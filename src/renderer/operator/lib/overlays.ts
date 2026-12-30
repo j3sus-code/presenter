@@ -9,13 +9,15 @@ const PANEL = '[data-side-panel]';
 const SETTLE_MS = 700;
 
 let closedAt = -Infinity;
+/** The pointer is down on the page itself. A panel that closes because of that has nothing left to protect from. */
+let outside = false;
 export const noteClosed = (): void => { closedAt = performance.now(); };
 /** Something has just closed: what comes now may still have been meant for it. */
 export const settling = (): boolean => performance.now() - closedAt < SETTLE_MS;
 
 const holds = (n: Node, what: string): boolean => n instanceof Element && (n.matches(what) || !!n.querySelector(what));
 // Everything that opens over the page is a child of the body.
-new MutationObserver((changes) => { if (changes.some((c) => [...c.removedNodes].some((n) => holds(n, LAYER)))) noteClosed(); }).observe(document.body, { childList: true });
+new MutationObserver((changes) => { if (changes.some((c) => [...c.removedNodes].some((n) => holds(n, LAYER))) && !outside) noteClosed(); }).observe(document.body, { childList: true });
 
 export const panelOpen = (): boolean => !!document.querySelector(PANEL);
 export const inPanel = (el: Element): boolean => !!el.closest(PANEL);
@@ -42,12 +44,24 @@ for (const end of ['pointerup', 'pointercancel']) document.addEventListener(end,
 
 /* ---------- Clicks ---------- */
 
+// Pressing on the page is a new intention and taken at its word, unless it is the second half of a double click that began in something now closed.
+let lastInLayer: { x: number; y: number; at: number } | null = null;
+document.addEventListener('pointerdown', (e) => {
+  if (!(e.target instanceof Element) || e.target.closest(LAYER)) return;
+  const l = lastInLayer;
+  if (l && performance.now() - l.at < SETTLE_MS && Math.hypot(e.clientX - l.x, e.clientY - l.y) < 10) return;
+  outside = true;
+  closedAt = -Infinity;
+}, true);
+for (const end of ['pointerup', 'pointercancel']) document.addEventListener(end, () => { setTimeout(() => { outside = false; }); }, true);
+
 interface Hit { target: Element; layer: Element | null }
 let hits: [Hit | null, Hit | null] = [null, null];
 document.addEventListener('click', (e) => {
   // detail 0 is a click made with the keyboard.
   if (!(e.target instanceof Element) || e.detail === 0) return;
   const before = hits[1];
+  lastInLayer = e.target.closest(LAYER) ? { x: e.clientX, y: e.clientY, at: performance.now() } : null;
   hits = [e.detail > 1 ? before : null, { target: e.target, layer: e.target.closest(LAYER) }];
   // The second half of a double click, whose first half closed what was here.
   if (e.detail > 1 && before?.layer && !before.layer.isConnected) { e.preventDefault(); e.stopImmediatePropagation(); }

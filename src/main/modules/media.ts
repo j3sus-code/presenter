@@ -128,13 +128,13 @@ export class Media {
   /* ---------- Import ---------- */
 
   /** One file at a time, however many windows or archives ask: conversions are heavy. */
-  import(files: { path: string; name?: string; category?: MediaAsset['category'] }[]): Promise<MediaImportResult> {
+  import(files: { path: string; name?: string; category?: MediaAsset['category'] }[], o: { quiet?: boolean } = {}): Promise<MediaImportResult> {
     const work = this.queue.then(async () => {
       const result: MediaImportResult = { imported: [], failed: [] };
       for (const [done, f] of files.entries()) {
         const label = f.name ?? basename(f.path);
         try {
-          result.imported.push(await this.importOne(f.path, label, f.category ?? 'general', (stage) => this.onProgress({ file: label, done, total: files.length, stage })));
+          result.imported.push(await this.importOne(f.path, label, f.category ?? 'general', (stage) => { if (!o.quiet) this.onProgress({ file: label, done, total: files.length, stage }); }));
         } catch (e) { result.failed.push({ file: label, reason: toUserMessage(e) }); }
       }
       return result;
@@ -143,7 +143,22 @@ export class Media {
     return work;
   }
 
-  private async importOne(source: string, originalName: string, category: MediaAsset['category'], stage: (s: Stage) => void): Promise<MediaAsset> {
+  /** A file from the shared library, which keeps its id. It is checked like any import, but must be playable as it is. */
+  adopt(path: string, as: { id: string; name: string; originalName: string; category: MediaAsset['category'] }): Promise<MediaAsset> {
+    const work = this.queue.then(() => this.importOne(path, as.originalName, as.category, () => undefined, as));
+    this.queue = work.catch(() => undefined);
+    return work;
+  }
+  /** Gives an asset another id, with its places in collections. Documents that mention the old id are not touched. */
+  changeId(from: string, to: string): void {
+    this.db.tx(() => {
+      this.db.run('PRAGMA defer_foreign_keys = ON');
+      this.db.run('UPDATE media_assets SET id = ? WHERE id = ?', to, from);
+      this.db.run('UPDATE media_collection_items SET media_id = ? WHERE media_id = ?', to, from);
+    });
+  }
+
+  private async importOne(source: string, originalName: string, category: MediaAsset['category'], stage: (s: Stage) => void, as?: { id: string; name: string }): Promise<MediaAsset> {
     stage('checking');
     const info = await stat(source);
     if (!info.isFile()) throw new UserError(t('That is a folder, not a file. Drop the files inside it instead.'));
@@ -151,10 +166,11 @@ export class Media {
     const head = await readHead(source, 256 * 1024);
     const family = identify(head);
     const sourceSha = await sha256(source);
-    const known = this.db.get<Row>('SELECT * FROM media_assets WHERE source_sha = ?1 OR file_sha = ?1 LIMIT 1', sourceSha);
+    const known = as ? this.row(as.id) : this.db.get<Row>('SELECT * FROM media_assets WHERE source_sha = ?1 OR file_sha = ?1 LIMIT 1', sourceSha);
     if (known && existsSync(join(this.paths.media, known.file_name))) return this.find(known.id)!;
 
     const plan = await this.plan(source, family, head, info.size);
+    if (as && plan.convert) throw new UserError(t('This is not a picture, video or sound file that Chancel can use.'));
     const key = uid();
     const fileName = `${key}.${plan.format.ext}`;
     const target = join(this.paths.media, fileName);
@@ -174,8 +190,8 @@ export class Media {
       thumbName = await this.thumbnail(target, key, plan, family);
       const size = (await stat(target)).size;
       const fileSha = plan.convert ? await sha256(target) : sourceSha;
-      const id = known?.id ?? key;
-      const name = known?.name ?? (basename(originalName, extname(originalName)).trim().slice(0, 200) || t('Untitled'));
+      const id = known?.id ?? as?.id ?? key;
+      const name = known?.name ?? as?.name ?? (basename(originalName, extname(originalName)).trim().slice(0, 200) || t('Untitled'));
       this.db.tx(() => {
         // A known asset whose file went missing gets its file back under the same id.
         if (known) this.db.run('UPDATE media_assets SET file_name = ?, thumb_name = ?, mime = ?, size = ?, width = ?, height = ?, duration_sec = ?, converted = ?, file_sha = ? WHERE id = ?',

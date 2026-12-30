@@ -7,6 +7,7 @@ import { api } from '@/lib/api';
 import { cn } from '@/lib/cn';
 import { commands, hintOf, type Command, type CommandId } from '@/lib/commands';
 import { shownName, titles } from '@/lib/format';
+import { NetworkSign } from '@/shell/NetworkSign';
 import { useQuery } from '@/lib/query';
 import { useData } from '@/stores/data';
 import { go } from '@/stores/nav';
@@ -25,7 +26,7 @@ const menus = (): [string, string, Entry[]][] => [
   ['presentation', t('Presentation'), ['goLive', 'next', 'previous', null, 'black', 'clear', 'logo', 'restore', null, 'updateLive', 'showLive', 'backToService', 'endLive', null, 'themeSelected', 'themeAll']],
   ['media', t('Media'), ['mediaLibrary', 'mediaImport', null, 'slideBackground', null, 'playPause', 'mute', null, 'musicChoose', 'musicToggle', 'musicNext', 'musicFade']],
   ['bible', t('Bible'), ['biblePassage', 'bibleSearch', 'bibleHistory', null, 'bibleImport']],
-  ['tools', t('Tools'), ['message', 'messageClear', 'countdown', 'sermonTimer', null, 'outputToggle', 'identify', 'displays', null, 'backupNow', 'backups', null, 'shortcutSettings', 'settings']],
+  ['tools', t('Tools'), ['message', 'messageClear', 'countdown', 'sermonTimer', null, 'outputToggle', 'identify', 'displays', null, 'networkSettings', 'sharingSettings', 'syncNow', null, 'backupNow', 'backups', null, 'shortcutSettings', 'settings']],
   ['window', t('Window'), ['minimize', 'fullscreen', null, 'outputToggle', 'outputFullscreen']],
   ['help', t('Help'), ['guide', 'shortcuts', null, 'about']],
 ];
@@ -78,6 +79,7 @@ export function TopBar() {
           </M.Menu>
         ))}
       </M.Root>
+      <NetworkSign onOpen={() => void go('settings', 'network')} />
     </header>
   );
 }

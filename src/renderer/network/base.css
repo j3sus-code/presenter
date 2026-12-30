@@ -1,0 +1,27 @@
+/* Shared by the phone pages. System fonts: they are on every phone, in every alphabet, and nothing has to be loaded. */
+:root { color-scheme: dark; --booth: #111315; --panel: #191c1f; --raised: #23272b; --line: #3a4148; --ink: #eceae4; --muted: #adb3b9; --live: #e5483b; --next: #4fb477; --warn: #e0a63a; --focus: #8ab4f8; }
+* { box-sizing: border-box; margin: 0; }
+html, body, #root { height: 100%; }
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+body { background: var(--booth); color: var(--ink); font: 16px/1.4 system-ui, -apple-system, 'Segoe UI', Roboto, 'Noto Sans', sans-serif; overscroll-behavior: none; -webkit-tap-highlight-color: transparent; }
+h1, h2, h3 { font-size: inherit; line-height: 1.3; }
+button, input { font: inherit; color: inherit; }
+button { min-height: 48px; min-width: 48px; border: 1px solid var(--line); border-radius: 8px; background: var(--raised); padding: 0 14px; font-weight: 600; touch-action: manipulation; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+button:active:not(:disabled) { background: #343b42; }
+button:disabled { color: #7d848b; background: var(--panel); }
+button:focus-visible, input:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+.muted { color: var(--muted); }
+.warn { color: var(--warn); }
+.num { font-variant-numeric: tabular-nums; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+.pairing { min-height: 100%; display: flex; align-items: center; justify-content: center; padding: 24px 20px; }
+.pairing > * { width: 100%; max-width: 400px; }
+.pairing h1 { font-size: 24px; margin-bottom: 8px; }
+.pairing label { display: block; margin: 20px 0 6px; font-weight: 600; }
+.pairing input { width: 100%; height: 52px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); padding: 0 14px; font-size: 18px; }
+.pairing .code { height: 68px; font-size: 34px; letter-spacing: 0.3em; text-align: center; padding-left: 0.3em; font-variant-numeric: tabular-nums; }
+.pairing [role=alert] { min-height: 22px; margin-top: 6px; }
+.main { width: 100%; height: 56px; margin-top: 24px; background: var(--ink); border-color: var(--ink); color: var(--booth); font-size: 18px; }
+.main:active:not(:disabled) { background: #cfcdc6; }
+.main:disabled { border-color: var(--line); }

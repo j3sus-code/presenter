@@ -1,6 +1,7 @@
 import { t } from '@shared/i18n';
 import { useState } from 'react';
 import { presentationKinds } from '@shared/model';
+import { ImportDocument } from '@/components/ImportDocument';
 import { MusicPicker } from '@/components/MusicPicker';
 import { MediaPicker, ThemePicker } from '@/components/pickers';
 import { Button } from '@/components/ui/button';
@@ -31,6 +32,7 @@ function One({ d }: { d: DialogRequest }) {
     case 'media': return <MediaPicker {...d.options} onDone={(v) => { close(); d.resolve(v); }} />;
     case 'music': return <MusicPicker {...d.options} onDone={(v) => { close(); d.resolve(v); }} />;
     case 'theme': return <ThemePicker {...d.options} onDone={(v) => { close(); d.resolve(v); }} />;
+    case 'document': return <ImportDocument doc={d.doc} onClose={close} />;
     case 'new-presentation': return <NewPresentation onClose={close} />;
     case 'open': return <QuickOpen onClose={close} />;
     case 'shortcuts': return <Shortcuts onClose={close} />;

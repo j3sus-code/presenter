@@ -56,9 +56,10 @@ export class Bible {
   }
 
   /** `second`: also returns the same verses in another translation, or null when it is the same one, not installed or lacks them. */
-  resolve(p: Passage, o: { record?: boolean; second?: string | null } = {}): ResolvedPassage {
-    const translation = this.translations().find((x) => x.id === p.translationId);
+  resolve(asked: Passage, o: { record?: boolean; second?: string | null } = {}): ResolvedPassage {
+    const translation = this.installed(asked.translationId);
     if (!translation) throw new UserError(t('That Bible translation is not installed.'));
+    const p = { ...asked, translationId: translation.id };
     const book = this.books(p.translationId).find((b) => b.number === p.book);
     if (!book) throw new UserError(t('That book is not in {translation}.', { translation: translation.name }));
     const content = this.versesOf(p, book);
@@ -71,6 +72,12 @@ export class Bible {
     };
     if (o.record ?? true) this.touch(passage);
     return { ...passage, bookName: book.name, translationCode: translation.code, copyright: translation.copyright, reference: referenceOf(book.name, content), content, second: this.second(o.second ?? null, p, content) };
+  }
+
+  /** By id, or by code: services from the shared library name translations as "code:web", because ids differ between computers. */
+  installed(id: string | null): BibleTranslation | null {
+    const all = this.translations();
+    return all.find((x) => x.id === id) ?? (id?.startsWith('code:') ? (all.find((x) => `code:${x.code.toLowerCase()}` === id) ?? null) : null);
   }
 
   private versesOf(p: Passage, book: BibleBook): BibleVerse[] {
@@ -93,8 +100,8 @@ export class Bible {
   }
 
   private second(id: string | null, p: Passage, content: BibleVerse[]): ResolvedPassage['second'] {
-    const other = id && id !== p.translationId ? this.translations().find((x) => x.id === id) : undefined;
-    if (!other) return null;
+    const other = this.installed(id);
+    if (!other || other.id === p.translationId) return null;
     const wanted = new Set(content.map((v) => `${v.chapter}:${v.verse}`));
     const [first, last] = [content[0]!, content.at(-1)!];
     const same = this.range(other.id, p.book, first.chapter, first.verse, last.chapter, last.verse).filter((v) => wanted.has(`${v.chapter}:${v.verse}`));

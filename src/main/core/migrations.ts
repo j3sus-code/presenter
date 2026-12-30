@@ -107,4 +107,14 @@ export const MIGRATIONS: readonly string[] = [
   DROP TABLE bible_passages;
   ALTER TABLE bible_passages_new RENAME TO bible_passages;
   `,
+  // 0.3: what the shared library needs to know about each document.
+  `
+  CREATE TABLE share_base (
+    area TEXT NOT NULL, id TEXT NOT NULL, hash TEXT NOT NULL, seen TEXT NOT NULL, taken_at TEXT, taken_from TEXT,
+    PRIMARY KEY (area, id)
+  ) WITHOUT ROWID;
+  CREATE TABLE share_conflicts (id TEXT PRIMARY KEY, area TEXT NOT NULL, name TEXT NOT NULL, copy_name TEXT NOT NULL, at TEXT NOT NULL);
+  -- Codes of translations met so far, so a service keeps its translation after that one was removed here.
+  CREATE TABLE share_translations (id TEXT PRIMARY KEY, code TEXT NOT NULL) WITHOUT ROWID;
+  `,
 ];

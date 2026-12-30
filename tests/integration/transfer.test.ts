@@ -19,7 +19,7 @@ describe('.chancel files', () => {
     expect(a.dialogs.suggested).toBe('Talk 1 2.chancel');
 
     b.dialogs.open = [a.dialogs.save];
-    const r = (await b.call('presentations.import'))!;
+    const r = (await b.importDocument())!;
     expect(r).toMatchObject({ imported: 1, names: ['Talk: 1/2?'], warnings: [] });
     const copy = b.core.presentations.get(r.ids[0]!);
     const media = b.core.media.list()[0]!;
@@ -29,7 +29,7 @@ describe('.chancel files', () => {
     expect(b.core.themes.get(copy.themeId!)).toMatchObject({ name: 'Ours', background: { mediaId: media.id }, builtIn: false });
     expect(readFileSync(b.core.media.file(media.id, 'asset')!.path).equals(readFileSync(join(dir, 'Logo.png')))).toBe(true);
     expect(readdirSync(b.core.paths.temp)).toEqual([]);
-    await b.call('presentations.import');
+    await b.importDocument();
     expect(b.core.media.list()).toHaveLength(1);
     expect(b.core.presentations.list()).toHaveLength(2);
   }, 30_000);
@@ -92,7 +92,7 @@ describe('hostile and damaged archives', () => {
     const a = openApp(); const file = await makeZip(join(tempDir(), 'x.chancel'), entries);
     if (patch) writeFileSync(file, patch(readFileSync(file)));
     a.dialogs.open = [file];
-    return { a, file, run: () => a.call('presentations.import') };
+    return { a, file, run: () => a.importDocument() };
   };
   test('names that climb out of the folder are refused and write nothing', async () => {
     const { a, file, run } = await attempt({ 'manifest.json': manifest(), 'media/aaaa.png': 'x' }, (b) => Buffer.from(b.toString('latin1').replaceAll('media/aaaa.png', '../../evil.png'), 'latin1'));
@@ -113,7 +113,7 @@ describe('hostile and damaged archives', () => {
     ['invalid contents', () => makeZip(join(tempDir(), 'x.chancel'), { 'manifest.json': manifest({ presentations: [{ name: 5 }] }) }), /do not follow/], ['a newer version', () => makeZip(join(tempDir(), 'x.chancel'), { 'manifest.json': manifest({ version: 2 }) }), /newer version/],
   ])('%s', async (_name, make, message) => {
     const a = openApp(); a.dialogs.open = [await make()];
-    await expect(a.call('presentations.import')).rejects.toThrow(message);
+    await expect(a.importDocument()).rejects.toThrow(message);
     expect(a.core.presentations.list()).toEqual([]);
   });
   test('a zip bomb and too many entries are refused before unpacking', async () => {
@@ -177,8 +177,8 @@ describe('PowerPoint', () => {
   test('text, style, pictures, groups, inheritance, order and notes', async () => {
     const dir = tempDir(); const a = openApp();
     a.dialogs.open = [await makeZip(join(dir, 'Sermon.pptx'), files(readFileSync(makeImage(join(dir, 'a.png')))))];
-    const r = (await a.call('presentations.import'))!;
-    expect(r).toMatchObject({ imported: 1, names: ['Sermon'], warnings: ['Not imported: 1 table, 1 animation.'] });
+    const r = (await a.importDocument())!;
+    expect(r).toMatchObject({ imported: 1, names: ['Sermon'], warnings: ['Not imported from slide 2: 1 table.'] });
     const p = a.core.presentations.get(r.ids[0]!);
     expect(p.slides.map((s) => s.label)).toEqual(['The title', 'Slide 2']);
     expect(p.slides[0]).toMatchObject({ background: { color: '#EEEEEE' }, elements: [{ role: 'title', x: 96, y: 48, width: 1728, height: 192, style: { fontSize: 108, align: 'center', vAlign: 'middle', color: '#111111' } }] });
@@ -194,19 +194,19 @@ describe('PowerPoint', () => {
   test('something else renamed to .pptx', async () => {
     const a = openApp();
     a.dialogs.open = [await makeZip(join(tempDir(), 'x.pptx'), { 'word/document.xml': '<a/>' })];
-    await expect(a.call('presentations.import')).rejects.toThrow(/not a PowerPoint/);
+    await expect(a.importDocument()).rejects.toThrow(/not a PowerPoint/);
   });
 });
 
 test('a PowerPoint file written by other software (python-pptx, default template)', async () => {
   const a = openApp();
   a.dialogs.open = [join(__dirname, 'files/python-pptx.pptx')];
-  const r = (await a.call('presentations.import'))!;
+  const r = (await a.importDocument())!;
   const p = a.core.presentations.get(r.ids[0]!);
-  expect(r.warnings).toEqual(['Not imported: 1 table.']);
+  expect(r.warnings).toEqual([]);
   expect([p.width, p.height]).toEqual([1440, 1080]);
   const texts = p.slides.map((x) => x.elements.map((e) => (e.type === 'text' ? `${e.role}: ${e.text}` : e.type)));
-  expect(texts).toEqual([['title: Гэгээн ирээдүй', 'body: Sermon, part one'], ['title: Three points', 'body: Faith\nHope\nLove'], ['body: Styled', 'image']]);
+  expect(texts).toEqual([['title: Гэгээн ирээдүй', 'body: Sermon, part one'], ['title: Three points', 'body: Faith\nHope\nLove'], ['body: Styled', 'image', 'shape', 'shape', 'shape', 'shape']]);
   expect(p.slides[1]!.notes).toBe('Pause here');
   expect(p.slides[2]!.elements[0]).toMatchObject({ x: 144, y: 144, width: 864, style: { bold: true, fontSize: 80, color: '#FF0000' } });
 });

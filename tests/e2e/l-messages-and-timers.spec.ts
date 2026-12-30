@@ -38,7 +38,7 @@ test.describe('L. Messages and timers', () => {
       await op.getByTestId('message-text').fill('');
       await op.getByTestId('message-preset').click();
       await panel.getByRole('button', { name: 'At the top' }).click();
-      await panel.getByRole('button', { name: 'Until cleared' }).click();
+      await panel.getByRole('button', { name: 'Until taken down' }).click();
       await op.getByTestId('message-show').click();
       await expect(out.message).toHaveText('Children to room 4');
       await expect(out.message).toHaveAttribute('data-position', 'top');
@@ -211,7 +211,7 @@ test.describe('L. Messages and timers', () => {
   test('L3 a countdown before the service: opens the window, message over it, minutes, pause, closing words; going live ends it', async ({ chancel }) => {
     const { op } = chancel;
     expect(chancel.audienceOpen()).toBe(false);
-    await showMessage(op, 'Doors open', 'Until cleared');
+    await showMessage(op, 'Doors open', 'Until taken down');
     const out = await chancel.audience();
     await expect(out.message).toBeVisible();
     await expect(out.root).toHaveAttribute('data-live', 'false');
@@ -339,7 +339,7 @@ test.describe('L. Messages and timers', () => {
     await op.evaluate((path) => window.chancel.media.importPaths([path]), mp3(chancel.files, 'Piano.mp3', 60));
     await presentSong(op);
     await tap(op, 'next');
-    await showMessage(op, CAR, 'Until cleared');
+    await showMessage(op, CAR, 'Until taken down');
     await startCountdown(op, { length: '9:00', label: 'Break', corner: true });
     await startSermonTimer(op, '30:00', 5);
     await expect.poll(() => { try { return (JSON.parse(readFileSync(join(chancel.dataDir, 'live-session.json'), 'utf8')) as { stageTimer: unknown }).stageTimer; } catch { return null; } }).toBeTruthy();

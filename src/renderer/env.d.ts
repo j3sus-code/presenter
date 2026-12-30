@@ -1,4 +1,5 @@
 import type { PlayerCommand, PlayerReport } from '../preload/player-protocol';
+import type { PdfDone, PdfJob, PdfPage } from '../preload/pdf-protocol';
 import type { ChancelApi } from '../shared/contract';
 import type { MediaProgress, OutputFrame } from '../shared/live';
 
@@ -15,5 +16,7 @@ declare global {
     };
     /** Hidden music window only. */
     chancelPlayer: { ready(): void; onCommand(listener: (command: PlayerCommand) => void): void; report(r: PlayerReport): void };
+    /** Hidden PDF window only. */
+    chancelPdf: { ready(): void; onJob(listener: (job: PdfJob) => void): void; page(p: PdfPage): Promise<void>; done(d: PdfDone): void };
   }
 }

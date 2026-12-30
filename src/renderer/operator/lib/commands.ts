@@ -9,9 +9,11 @@ import { presentationDoc, serviceDoc } from '@/stores/documents';
 import { canRestore, cover, endLive, isShowing, onAirSlide, output, restore, send, slideMedia, useLive } from '@/stores/live';
 import { chooseMusic, hasMusic, music, useMusic } from '@/stores/music';
 import { activeGuard, go, goWith, useNav } from '@/stores/nav';
+import { sharing, useSharing } from '@/stores/sharing';
 import { openTool } from '@/stores/tools';
 import * as W from '@/stores/workspace';
 import { act, attempt, api } from './api';
+import { importDocument } from './documents';
 import { shownName } from './format';
 import { exported, importDocs, importMedia } from './importing';
 import { once } from './once';
@@ -57,7 +59,7 @@ export const commands = {
   newSong: cmd(() => t('New song'), () => go('songs', 'new')),
   open: cmd(() => t('Open…'), () => openDialog({ type: 'open' }), { keys: ['Ctrl+O'] }),
   save: cmd(() => t('Save'), save, { keys: ['Ctrl+S'], enabled: () => !!activeGuard() || (store()?.use.getState().status ?? 'saved') !== 'saved' }),
-  importPresentation: cmd(() => t('Presentation (.chancel, .pptx)…'), async () => { const r = await importDocs(api.presentations.import); if (r?.ids[0]) await W.openPresentation(r.ids[0]); }),
+  importPresentation: cmd(() => t('Presentation (.chancel, PDF, PowerPoint)…'), importDocument),
   importSongs: cmd(() => t('Songs (text, OpenLyrics, OpenLP)…'), () => opened('songs', importDocs(api.songs.import))),
   importService: cmd(() => t('Service…'), () => opened('services', importDocs(api.services.import))),
   importTheme: cmd(() => t('Theme…'), async () => { if (await importDocs(api.themes.import)) await go('templates'); }),
@@ -123,7 +125,7 @@ export const commands = {
   mute: cmd(() => (transport()?.muted ? t('Unmute') : t('Mute')), () => { const now = transport(); if (now) void send({ type: 'transport', patch: { muted: !now.muted } }); }, { enabled: () => !!transport() }),
 
   message: cmd(() => t('Message to the congregation…'), () => openTool('message'), { keys: ['Ctrl+Shift+M'] }),
-  messageClear: cmd(() => t('Clear the message'), () => output(api.overlay.clearMessage()), { enabled: () => !!live()?.message }),
+  messageClear: cmd(() => t('Take down message'), () => output(api.overlay.clearMessage()), { enabled: () => !!live()?.message }),
   countdown: cmd(() => t('Countdown for the congregation…'), () => openTool('countdown')),
   sermonTimer: cmd(() => t('Sermon timer…'), () => openTool('sermon')),
   musicChoose: cmd(() => t('Choose background music…'), chooseMusic),
@@ -139,6 +141,9 @@ export const commands = {
   backupNow: cmd(() => t('Back up now'), () => once('backup', () => attempt(api.backup.create({ includeMedia: false }), t('Backup created. Media files are not included.')))),
   backups: cmd(() => t('Backup and restore'), () => go('settings', 'backup')),
   shortcutSettings: cmd(() => t('Customise live shortcuts'), () => go('settings', 'shortcuts')),
+  networkSettings: cmd(() => t('Phones and livestream'), () => go('settings', 'network')),
+  sharingSettings: cmd(() => t('Shared library'), () => go('settings', 'sharing')),
+  syncNow: cmd(() => t('Sync the shared library now'), sharing.syncNow, { enabled: () => ['idle', 'unreachable'].includes(useSharing.getState().status?.state ?? 'off') }),
   settings: cmd(() => t('Settings'), () => go('settings')),
 
   outputToggle: cmd(() => (live()?.output.open ? t('Close audience window') : t('Open audience window')), () => output(live()?.output.open ? api.live.closeOutput() : api.live.openOutput())),

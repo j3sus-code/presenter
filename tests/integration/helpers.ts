@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import ffmpegPath from 'ffmpeg-static';
-import { createCore, type AppCore, type Emit } from '../../src/main/app-core';
+import { createCore, type AppCore, type CoreOptions } from '../../src/main/app-core';
 import { writeZip, type ZipInput } from '../../src/main/core/zip';
 import { createHandlers, dispatch, type Handlers, type Shell } from '../../src/main/handlers';
 import { DisplayManager, type OutputHost } from '../../src/main/modules/display';
@@ -19,8 +19,8 @@ export function tempDir(): string {
   cleanups.push(() => rmSync(dir, { recursive: true, force: true, maxRetries: 5 }));
   return dir;
 }
-export function openCore(dataDir = tempDir(), o: { emit?: Emit; ffmpeg?: boolean; locale?: string; onLibraryReplaced?: () => void } = {}): AppCore {
-  const core = createCore({ dataDir, ffmpegPath: o.ffmpeg === false ? null : ffmpegPath, emit: o.emit, locale: o.locale, onLibraryReplaced: o.onLibraryReplaced });
+export function openCore(dataDir = tempDir(), { ffmpeg = true, ...o }: Omit<Partial<CoreOptions>, 'dataDir' | 'ffmpegPath'> & { ffmpeg?: boolean } = {}): AppCore {
+  const core = createCore({ automaticSync: false, office: () => null, ...o, dataDir, ffmpegPath: ffmpeg ? ffmpegPath : null });
   cleanups.push(() => core.shutdown());
   return core;
 }
@@ -30,17 +30,17 @@ export class FakeHost implements OutputHost {
   open() { this.isOpen = true; } place() { /* nowhere to go */ } hide() { /* not shown */ } close() { this.isOpen = false; } reload() { /* nothing to load */ }
 }
 /** The whole backend behind the real IPC dispatcher; only windows and file dialogs are replaced. */
-export function openApp(dataDir = tempDir(), onLibraryReplaced?: () => void) {
+export function openApp(dataDir = tempDir(), onLibraryReplaced?: () => void, options: Partial<CoreOptions> = {}) {
   const events: [string, unknown][] = [];
-  const core = openCore(dataDir, { emit: (e, p) => { events.push([e, p]); }, onLibraryReplaced });
+  const core = openCore(dataDir, { emit: (e, p) => { events.push([e, p]); }, onLibraryReplaced, ...options });
   const host = new FakeHost();
   const displays = new DisplayManager({
     screen: { all: () => [{ id: 1, label: 'Laptop', bounds: { x: 0, y: 0, width: 1440, height: 900 }, workArea: { x: 0, y: 0, width: 1440, height: 860 }, scaleFactor: 1 }], primaryId: () => 1, operatorId: () => 1 },
     host, now: () => Date.now(), rememberedKey: () => core.settings.get().audienceDisplayKey, remember: (audienceDisplayKey) => { core.settings.update({ audienceDisplayKey }); }, onStatus: (s) => core.live.setOutput(s), onDisplays: () => undefined,
   });
-  const dialogs = { open: null as string[] | null, save: null as string | null, suggested: '' };
+  const dialogs = { open: null as string[] | null, save: null as string | null, folder: null as string | null, suggested: '' };
   const none = () => undefined;
-  const shell: Shell = { version: '0.0.0', openFiles: async () => dialogs.open, saveFile: async (o) => { dialogs.suggested = o.defaultName; return dialogs.save; }, openUserGuide: none, toggleFullscreen: none, zoom: none, minimize: none, quit: none, identifyDisplays: none };
+  const shell: Shell = { version: '0.0.0', openFiles: async () => dialogs.open, openFolder: async () => dialogs.folder, saveFile: async (o) => { dialogs.suggested = o.defaultName; return dialogs.save; }, openUserGuide: none, toggleFullscreen: none, zoom: none, minimize: none, quit: none, identifyDisplays: none };
   const handlers: Handlers = createHandlers(core, displays, shell);
   const raw = (channel: Channel, ...args: unknown[]) => dispatch(handlers, core, channel, args);
   const call = async <C extends Channel>(channel: C, ...args: Args<C>): Promise<Result<C>> => {
@@ -48,7 +48,12 @@ export function openApp(dataDir = tempDir(), onLibraryReplaced?: () => void) {
     if (!r.ok) throw new Error(r.message);
     return r.data as Result<C>;
   };
-  return { core, host, displays, dialogs, events, handlers, raw, call };
+  /** Opens the chosen file and imports it the way the dialog's defaults do. */
+  const importDocument = async (o: Partial<Args<'documents.import'>[0]> = {}) => {
+    const doc = await call('documents.open');
+    return doc && call('documents.import', { ticket: doc.ticket, mode: 'editable', pages: null, steps: false, ...o });
+  };
+  return { importDocument, core, host, displays, dialogs, events, handlers, raw, call };
 }
 
 export function ffmpeg(...args: string[]): void { execFileSync(ffmpegPath!, ['-hide_banner', '-loglevel', 'error', '-y', ...args], { windowsHide: true }); }

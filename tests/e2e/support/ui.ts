@@ -160,7 +160,7 @@ export async function closePanel(op: Page, name: ToolName): Promise<void> {
   await op.keyboard.press('Escape');
   await expect(op.getByTestId(`panel-${name}`)).toHaveCount(0);
 }
-/** choices are the buttons to press first, by their names: 'Moving', 'At the top', 'Until cleared'. */
+/** choices are the buttons to press first, by their names: 'Moving', 'At the top', 'Until taken down'. */
 export async function showMessage(op: Page, text: string, ...choices: string[]): Promise<void> {
   const panel = await openTool(op, 'message');
   await op.getByTestId('message-text').fill(text);

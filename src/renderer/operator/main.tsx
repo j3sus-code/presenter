@@ -10,9 +10,11 @@ import { startImportProgress } from './lib/importing';
 import { handleKey, handleKeyFirst } from './lib/keyboard';
 import { startData } from './stores/data';
 import { confirm } from './stores/dialogs';
-import { presentationDoc, serviceDoc } from './stores/documents';
+import { presentationDoc, serviceDoc, startDocuments } from './stores/documents';
 import { startLive } from './stores/live';
 import { startMusic } from './stores/music';
+import { startNetwork } from './stores/network';
+import { startSharing } from './stores/sharing';
 import { activeGuard, passGuard } from './stores/nav';
 import { startWorkspace } from './stores/workspace';
 
@@ -51,6 +53,7 @@ window.addEventListener('beforeunload', (e) => {
 window.addEventListener('keydown', handleKeyFirst, true);
 window.addEventListener('keydown', handleKey);
 startImportProgress();
-await Promise.all([startData(), startLive(), startMusic()]);
+await Promise.all([startData(), startLive(), startMusic(), startNetwork(), startSharing()]);
 startWorkspace();
+startDocuments();
 createRoot(document.getElementById('root')!).render(<Boundary><App /></Boundary>);

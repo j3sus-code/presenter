@@ -51,7 +51,7 @@ export function PresentationsPage() {
       </PageHeader>
       <div className="min-h-0 flex-1 overflow-y-auto px-5 py-4">
         {list.error ? <LoadError message={list.error} onRetry={list.reload} /> : !list.data ? <Loading /> : !list.data.length ? (
-          q || kind !== 'all' ? <Empty title={t('No presentations match')} body={t('Try another word or show all types.')} /> : <Empty title={t('No presentations yet')} body={t('Make one for a sermon or a welcome loop, or import a PowerPoint file. Only text and pictures come across from PowerPoint.')}><Button onClick={() => openDialog({ type: 'new-presentation' })}>{t('New presentation')}</Button><Button onClick={commands.importPresentation.run}>{t('Import…')}</Button></Empty>
+          q || kind !== 'all' ? <Empty title={t('No presentations match')} body={t('Try another word or show all types.')} /> : <Empty title={t('No presentations yet')} body={t('Make one for a sermon or a welcome loop, or import a PDF or PowerPoint file.')}><Button onClick={() => openDialog({ type: 'new-presentation' })}>{t('New presentation')}</Button><Button onClick={commands.importPresentation.run}>{t('Import…')}</Button></Empty>
         ) : (
           <ul className="grid grid-cols-[repeat(auto-fill,minmax(210px,1fr))] gap-x-4 gap-y-5">
             {list.data.map((p) => (

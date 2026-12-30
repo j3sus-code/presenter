@@ -25,7 +25,7 @@ test.describe('X. Impatient volunteer, 0.2', () => {
     await startCountdown(op, { length: '8:00', corner: true, label: 'Break' });
     await startSermonTimer(op, '30:00', 5);
     await op.getByTestId('live-black').click();
-    await showMessage(op, 'Car 1234', 'Until cleared');
+    await showMessage(op, 'Car 1234', 'Until taken down');
     await expect(out.message).toBeHidden();
     await op.getByTestId('live-black').click();
     await expect(out.message).toBeVisible();

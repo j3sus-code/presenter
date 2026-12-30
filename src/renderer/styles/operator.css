@@ -70,6 +70,13 @@
 .range::-webkit-slider-thumb { appearance: none; width: 12px; height: 12px; margin-top: -4px; border-radius: 50%; background: var(--color-ink); }
 .range:disabled { opacity: 0.4; }
 
+.progress { appearance: none; height: 6px; border: 0; border-radius: 3px; overflow: hidden; background: var(--color-line); }
+.progress::-webkit-progress-bar { background: var(--color-line); }
+.progress::-webkit-progress-value { background: var(--color-ink); transition: width 200ms linear; }
+.progress:indeterminate { background: linear-gradient(90deg, var(--color-line) 40%, var(--color-muted) 50%, var(--color-line) 60%) 0 0 / 200% 100%; animation: progress-wait 1.6s linear infinite; }
+.progress:indeterminate::-webkit-progress-bar { background: transparent; }
+@keyframes progress-wait { from { background-position: 100% 0; } to { background-position: -100% 0; } }
+
 /* Transparency grid behind slides with no background and colour swatches with alpha. */
 .checker { background: repeating-conic-gradient(#2a2f34 0% 25%, #1d2125 0% 50%) 0 0 / 16px 16px; }
 

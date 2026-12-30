@@ -18,11 +18,11 @@ import { go, useNav } from '@/stores/nav';
 import { BibleOptionsEditor } from '../bible/BibleOptionsEditor';
 import { LyricOptionsEditor } from '../songs/SongPreview';
 import { BackupSettings } from './BackupSettings';
+import { Block } from './Block';
+import { NetworkSettings } from './NetworkSettings';
+import { SharingSettings } from './SharingSettings';
 import { ShortcutSettings } from './ShortcutSettings';
 
-export const Block = ({ title, hint, children, action }: { title: string; hint?: string; children: ReactNode; action?: ReactNode }) => (
-  <section className="grid max-w-4xl grid-cols-[minmax(0,260px)_minmax(0,1fr)] gap-x-10 border-b border-line py-4 first:pt-0 last:border-b-0"><div><h3 className="font-semibold leading-7">{title}</h3>{hint && <p className="text-xs text-muted">{hint}</p>}{action}</div><div className="max-w-lg">{children}</div></section>
-);
 
 function MediaSetting({ id, onChange, title, types, none }: { id: string | null; onChange: (id: string | null) => void; title: string; types: ('image' | 'video')[]; none: string }) {
   const asset = useData((s) => s.media.find((m) => m.id === id));
@@ -98,7 +98,7 @@ function About() {
 }
 
 const sections = (): Record<string, [string, ComponentType]> => ({
-  general: [t('General'), General], output: [t('Audience display'), Output], live: [t('Live behaviour'), LiveSettings], defaults: [t('Song and Bible slides'), Defaults], shortcuts: [t('Keyboard shortcuts'), ShortcutSettings], backup: [t('Backup and restore'), BackupSettings], about: [t('About Chancel'), About],
+  general: [t('General'), General], output: [t('Audience display'), Output], live: [t('Live behaviour'), LiveSettings], defaults: [t('Song and Bible slides'), Defaults], shortcuts: [t('Keyboard shortcuts'), ShortcutSettings], network: [t('Phones and livestream'), NetworkSettings], sharing: [t('Shared library'), SharingSettings], backup: [t('Backup and restore'), BackupSettings], about: [t('About Chancel'), About],
 });
 export function SettingsPage() {
   const id = useNav((s) => s.ids.settings) ?? 'general';

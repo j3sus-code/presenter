@@ -24,8 +24,8 @@ function live(e: KeyboardEvent, action: ShortcutAction): void {
     return;
   }
   e.preventDefault();
-  // A held key must never run through the slides. One meant for a panel that is open, or has just closed, must never send one.
-  if (e.repeat || (action === 'goLive' && (panelOpen() || settling()))) return;
+  // A held key must never run through the slides. One meant for a panel that is open, or has just closed, must never send one. F5 is never meant for a panel.
+  if (e.repeat || (action === 'goLive' && e.code !== 'F5' && (panelOpen() || settling()))) return;
   const c: Command = commands[action];
   if (c.enabled?.() !== false) c.run();
 }
