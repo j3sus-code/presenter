@@ -108,4 +108,5 @@ test('links carry the code for a phone and a token for OBS, in the part that is 
   await until(() => obs.views.length === 2); expect(obs.views[1]).toMatchObject({ look: { fontSize: 80 } });
   const old = a.core.network.status().code; await a.call('network.newCode'); expect(a.core.network.status().code).not.toBe(old);
   a.core.shutdown(); await until(() => obs.state.ended, 500);
-});
+// Drawing a QR code takes seconds inside Jest, 15 ms outside.
+}, 30_000);

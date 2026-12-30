@@ -22,3 +22,7 @@ All text search is Unicode-aware and case-insensitive (SQLite `LIKE` is ASCII-on
 ## Version 2 (0.2)
 
 `song_sections.translation` holds the second language. `bible_passages` stores where a reading ends when it runs into a later chapter; its unique key includes that. The file from before the change is kept as `chancel.db.v1.bak`.
+
+## Version 3 (0.3)
+
+Three `share_*` tables hold what this computer last had in common with the shared folder, its conflicts and its problems. They never travel in the folder.

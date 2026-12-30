@@ -33,3 +33,7 @@ As in 0.1 (text, pictures, simple shapes, solid backgrounds, notes), and now:
 - Whatever is left out is listed, with the slide's number, and "As pictures" is suggested when it is available.
 
 Complete PowerPoint compatibility is not claimed.
+
+## As built
+
+Tested with LibreOffice on Windows. The PowerPoint route and LibreOffice on macOS and Linux are written but have not been run. The slices of a pie chart are one picture with text labels. Arrows and other special shapes, and scatter, area and radar charts, are reported instead of imported.

@@ -59,7 +59,7 @@ try {
 export function powerPointCommand(dir: string, systemRoot: string): OfficeCommand {
   return {
     file: `${systemRoot}\\System32\\WindowsPowerShell\\v1.0\\powershell.exe`,
-    args: ['-NoLogo', '-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-EncodedCommand', Buffer.from(POWERPOINT_SCRIPT, 'utf16le').toString('base64')],
+    args: ['-NoLogo', '-NoProfile', '-NonInteractive', '-EncodedCommand', Buffer.from(POWERPOINT_SCRIPT, 'utf16le').toString('base64')],
     env: { CHANCEL_SOURCE: join(dir, 'slides.pptx'), CHANCEL_TARGET: join(dir, 'slides.pdf') },
   };
 }

@@ -1,8 +1,9 @@
+import { execFileSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { PdfHost } from '../../src/main/modules/pdf';
 import { PdfStalled } from '../../src/main/modules/pdf';
-import { findOffice, LIBREOFFICE_PROFILE, libreOfficeCommand, POWERPOINT_SCRIPT, powerPointCommand } from '../../src/main/modules/office';
+import { convertToPdf, findOffice, LIBREOFFICE_PROFILE, libreOfficeCommand, POWERPOINT_SCRIPT, powerPointCommand } from '../../src/main/modules/office';
 import { parsePages } from '../../src/main/modules/documents';
 import { axis, drawChart, readChart } from '../../src/main/modules/pptx-chart';
 import { parseXml } from '../../src/main/core/xml';
@@ -10,6 +11,7 @@ import type { Presentation, SlideElement } from '../../src/shared/model';
 import { makeImage, openApp, tempDir, writeText } from './helpers';
 
 const FILES = join(__dirname, 'files');
+const office = findOffice();
 /** Stands in for the hidden window: any PDF has five pages, all pictures differ. */
 function fakePdf(patch: Partial<{ count: number; problem: 'password' | 'damaged'; failOn: number; stallOn: number; onPage: (n: number) => void }> = {}) {
   const jobs: (number[] | null)[] = [];
@@ -113,7 +115,6 @@ describe('PowerPoint and LibreOffice', () => {
     const doc = (await a.call('documents.open'))!; expect(doc).toMatchObject({ type: 'pptx', pages: 7, exactWith: null });
     await expect(a.call('documents.import', { ticket: doc.ticket, mode: 'pictures', pages: null, steps: false })).rejects.toThrow(/LibreOffice is free/);
   });
-  const office = findOffice();
   (office?.kind === 'libreoffice' ? test : test.skip)('LibreOffice really makes the PDF; notes and titles come from the slides, hidden ones are left out', async () => {
     const { host, jobs } = fakePdf({ count: 6 }); const a = app(host, { office: () => office }); a.dialogs.open = [join(FILES, 'rich.pptx')];
     const doc = (await a.call('documents.open'))!; expect(doc.exactWith).toBe('libreoffice');
@@ -123,6 +124,19 @@ describe('PowerPoint and LibreOffice', () => {
     expect(readdirSync(a.core.paths.temp)).toEqual([]);
   }, 90_000);
 });
+
+(office?.kind === 'libreoffice' && process.platform === 'win32' ? test : test.skip)('ending a conversion ends only what was started: another LibreOffice goes on', async () => {
+  const running = () => execFileSync('tasklist', ['/FI', 'IMAGENAME eq soffice*', '/FO', 'CSV', '/NH'], { encoding: 'utf8', windowsHide: true }).split('\n').flatMap((l) => /^"soffice[^"]*","(\d+)"/.exec(l)?.[1] ?? []).sort();
+  const before = running();
+  for (const how of ['timeout', 'cancel'] as const) {
+    const stop = new AbortController(); const dir = tempDir();
+    const work = convertToPdf(office!, join(FILES, 'rich.pptx'), dir, stop.signal, how === 'timeout' ? 1200 : 60_000);
+    if (how === 'cancel') setTimeout(() => stop.abort(new Error('cancelled')), 1200);
+    await expect(work).rejects.toThrow(how === 'timeout' ? /took too long/ : /cancelled/);
+    for (let i = 0; i < 50 && running().length > before.length; i++) await new Promise((r) => setTimeout(r, 100));
+    expect(running()).toEqual(before);
+  }
+}, 60_000);
 
 describe('editable PowerPoint slides', () => {
   const load = async (o: Parameters<ReturnType<typeof openApp>['importDocument']>[0] = {}, office: Parameters<typeof openApp>[2] = {}) => {
@@ -147,6 +161,7 @@ describe('editable PowerPoint slides', () => {
     for (const t of ['Ирц', '2023', '2025', 'Насанд хүрэгчид', 'Хүүхэд', '120', '72']) expect(texts(bars)).toContain(t);
     const columns = shapes(bars, 'rect').filter((e) => e.x < 900 && e.height > e.width); expect(columns).toHaveLength(6);
     const [first, last] = [columns[0]!, columns[4]!]; expect(last.height / first.height).toBeCloseTo(160 / 120, 1);
+    const years = bars.filter((e) => e.type === 'text' && e.text === '2023' && e.x > 900)[0]!; expect(years.y).toBeGreaterThan(bars.filter((e) => e.type === 'text' && e.text === '2025' && e.x > 900)[0]!.y);
     expect(texts(lines)).toEqual(expect.arrayContaining(['1-р сар', '2.5', '-1.2', '4.75', 'Туслалцаа: 50%', 'Байр: 30%']));
     // The missing month leaves a gap: only the last two are joined.
     expect(shapes(lines, 'line').filter((e) => e.stroke !== '#00000040')).toHaveLength(1);

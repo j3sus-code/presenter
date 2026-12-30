@@ -4,7 +4,7 @@ import { locale } from '../../shared/i18n';
 import { child, childrenOf, textOf, type XmlNode } from '../core/xml';
 
 interface Series { name: string; color: string; values: (number | null)[]; percent: boolean; points: Map<number, string>; kind: 'bar' | 'line' | 'pie' }
-export interface ChartData { title: string; categories: string[]; series: Series[]; horizontal: boolean; stacked: 'no' | 'yes' | 'percent'; /** Colours for slices that have none of their own: the design's accents, as in PowerPoint. */ slices: string[] }
+export interface ChartData { title: string; categories: string[]; series: Series[]; horizontal: boolean; /** The first name stands at the bottom, as PowerPoint draws bars unless told otherwise. */ upwards: boolean; stacked: 'no' | 'yes' | 'percent'; /** Colours for slices that have none of their own: the design's accents, as in PowerPoint. */ slices: string[] }
 interface Area { x: number; y: number; width: number; height: number }
 
 const KINDS: Record<string, Series['kind']> = { barChart: 'bar', bar3DChart: 'bar', lineChart: 'line', line3DChart: 'line', pieChart: 'pie', pie3DChart: 'pie', doughnutChart: 'pie' };
@@ -16,7 +16,8 @@ const MAX_MARKS = 90;
 /** null for kinds that are not drawn: area, scatter, radar, stock, surface and mixtures with them. */
 export function readChart(root: XmlNode | null, color: (fill: XmlNode | null) => string | null, colors: ReadonlyMap<string, string>): ChartData | null {
   const chart = child(root, 'chart');
-  const plots = childrenOf(child(chart, 'plotArea')).filter((n) => n.name.endsWith('Chart'));
+  const plotArea = child(chart, 'plotArea');
+  const plots = childrenOf(plotArea).filter((n) => n.name.endsWith('Chart'));
   if (!plots.length || plots.some((p) => !KINDS[p.name])) return null;
   const cache = (n: XmlNode | null): { points: Map<number, string>; count: number; format: string } => {
     const from = childrenOf(childrenOf(n)[0]).find((c) => /Cache$/.test(c.name)) ?? childrenOf(n).find((c) => /Lit$/.test(c.name)) ?? null;
@@ -54,7 +55,7 @@ export function readChart(root: XmlNode | null, color: (fill: XmlNode | null) =>
   const written = childrenOf(child(chart, 'title', 'tx', 'rich'), 'p').map((p) => childrenOf(p, 'r').map((r) => textOf(child(r, 't'))).join('')).join(' ').trim();
   const automatic = child(chart, 'autoTitleDeleted')?.attrs.val !== '1' && series.length === 1 ? series[0]!.name : '';
   return {
-    title: written || automatic, horizontal, stacked: grouping === 'stacked' ? 'yes' : grouping === 'percentStacked' ? 'percent' : 'no', series,
+    title: written || automatic, horizontal, upwards: horizontal && child(plotArea, 'catAx', 'scaling', 'orientation')?.attrs.val !== 'maxMin', stacked: grouping === 'stacked' ? 'yes' : grouping === 'percentStacked' ? 'percent' : 'no', series,
     slices: ACCENTS.map((a, i) => colors.get(a) ?? SLICES[i]!),
     categories: Array.from({ length: count }, (_, i) => categories[i] ?? String(i + 1)),
   };
@@ -87,7 +88,8 @@ export function drawChart(c: ChartData, box: Area, ink: string): { elements: Sli
     elements.push({ type: 'shape', id: uid(), ...base, x: (x1 + x2) / 2 - width / 2, y: (y1 + y2) / 2 - strokeWidth / 2, width, height: Math.max(1, strokeWidth), rotation: (Math.atan2(y2 - y1, x2 - x1) * 180) / Math.PI, shape: 'line', fill: stroke, stroke, strokeWidth, radius: 0 });
   };
 
-  let { x, y, width, height } = box;
+  const { x, width } = box;
+  let { y, height } = box;
   if (c.title) { text(c.title, { x, y, width, height: size * 2 }, 'center', Math.round(size * 1.3), true); y += size * 2.2; height -= size * 2.2; }
   const pie = c.series[0]!.kind === 'pie';
   const named = pie ? [] : c.series.filter((s) => s.name);
@@ -152,7 +154,7 @@ export function drawChart(c: ChartData, box: Area, ink: string): { elements: Sli
   }
   const slot = (flat ? plot.height : plot.width) / n;
   const labelled = n * c.series.length <= 24;
-  const start = (i: number) => (flat ? plot.y : plot.x) + i * slot;
+  const start = (i: number) => (flat ? plot.y : plot.x) + (c.upwards ? n - 1 - i : i) * slot;
   const lanes = c.stacked === 'no' ? Math.max(1, bars.length) : 1;
   const thick = (slot * 0.76) / lanes;
   c.categories.forEach((name, i) => {
@@ -165,7 +167,7 @@ export function drawChart(c: ChartData, box: Area, ink: string): { elements: Sli
       let from = 0;
       if (c.stacked !== 'no') { if (v >= 0) { from = up; up += v; } else { from = down; down += v; } }
       const [a, b] = [at(from), at(from + v)];
-      const across = start(i) + slot * 0.12 + (c.stacked === 'no' ? k * thick : 0);
+      const across = start(i) + slot * 0.12 + (c.stacked === 'no' ? (c.upwards ? lanes - 1 - k : k) * thick : 0);
       const fill = s.points.get(i) ?? s.color;
       const [near, length] = [Math.min(a, b), Math.abs(b - a)];
       rect(flat ? { x: near, y: across, width: length, height: thick * 0.94 } : { x: across, y: near, width: thick * 0.94, height: length }, fill);

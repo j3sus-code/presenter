@@ -2,7 +2,7 @@ import { copyFileSync, existsSync, readdirSync, readFileSync, rmSync, writeFileS
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { ZipReader } from '../../src/main/core/zip';
-import { playlist, slide, song } from '../fixtures';
+import { playlist, slide, song, section } from '../fixtures';
 import { makeImage, makeZip, openApp, tempDir } from './helpers';
 
 const titles = (a: ReturnType<typeof openApp>) => a.core.songs.list().map((s) => s.title);
@@ -64,6 +64,16 @@ test('a backup made on another computer can be restored from a file', async () =
   b.dialogs.open = null;
   expect(await b.call('backup.restoreFromFile')).toBeNull();
 });
+
+test('a backup taken while the library is being written to is complete', async () => {
+  const a = openApp();
+  for (let i = 0; i < 300; i++) a.core.songs.save(song({ title: `Before ${i}`, sections: [section('v', 'x'.repeat(4000))] }));
+  let busy = true;
+  const writing = (async () => { for (let i = 0; busy; i++) { a.core.songs.save(song({ title: `During ${i}` })); await new Promise((r) => setImmediate(r)); } })();
+  const made = await a.call('backup.create', { includeMedia: false }); busy = false; await writing;
+  const check = await a.call('backup.validate', made.id);
+  expect(check).toMatchObject({ valid: true, problems: [] }); expect(check.counts.songs).toBeGreaterThanOrEqual(303);
+}, 30_000);
 
 test('restoring is refused while live', async () => {
   const a = openApp(); const b = await a.call('backup.create', { includeMedia: false });

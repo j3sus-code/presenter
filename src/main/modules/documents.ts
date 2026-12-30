@@ -74,13 +74,13 @@ export class Documents {
     const stop = new AbortController();
     this.running = { ticket: o.ticket, stop };
     const dir = join(this.d.paths.temp, `document-${uid()}`);
-    const before = new Set(this.d.media.list().map((m) => m.id));
+    this.before = new Set(this.d.media.list().map((m) => m.id));
     try {
       await mkdir(dir, { recursive: true });
       return o.mode === 'editable' ? await this.editable(file.path, o, dir, stop.signal) : await this.pictures(file, o, dir, stop.signal);
     } catch (e) {
       // Pictures already in the library before stay; what this import added goes.
-      for (const m of this.d.media.list()) if (!before.has(m.id) && this.made.has(m.id)) await this.d.media.remove(m.id);
+      await this.undo();
       if (stop.signal.aborted) throw new UserError(t('The import was cancelled.'));
       throw e;
     } finally {
@@ -89,14 +89,23 @@ export class Documents {
       await rm(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }).catch(() => undefined);
     }
   }
-  /** Media this import used. */
+  /** Media this import used, and what the library held before it. */
   private readonly made = new Set<string>();
+  private before = new Set<string>();
+  private async undo(): Promise<void> { await Promise.all([...this.made].filter((id) => !this.before.has(id)).map((id) => this.d.media.remove(id))); }
 
   cancel(ticket: string): void {
     this.tickets.delete(ticket);
     if (this.running?.ticket === ticket) this.running.stop.abort(new Error('cancelled'));
   }
-  stop(): void { this.running?.stop.abort(new Error('closing')); this.d.pdf.close(); }
+  /** The app is closing: the library is still open now, but not a moment later. */
+  stop(): void {
+    if (!this.running) return;
+    void this.undo().catch(() => undefined);
+    this.made.clear();
+    this.running.stop.abort(new Error('closing'));
+    this.d.pdf.close();
+  }
 
   private now(): number { return this.d.clock?.() ?? Date.now(); }
   private office(): OfficeInstall | null { return (this.d.office ?? findOffice)(); }

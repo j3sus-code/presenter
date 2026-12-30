@@ -36,3 +36,10 @@ Chancel shared library/
 - Before the first join and before any guarded deletion, a backup is made.
 - **Not shared:** settings, displays, shortcuts, backups, Bible translations (licences are per church), history, favourites, and sample songs that were never edited.
 - Leaving keeps everything on this computer and removes nothing from the folder.
+
+## As built
+
+- Each item file also lists the versions it replaces (`seen`), so two computers writing at the same moment cannot lose an edit unnoticed.
+- All media are shared, used or not. The sample service template is not.
+- **Restoring a backup turns sharing off**, because the next sync would otherwise undo the restore. Join again afterwards.
+- Known limits: the same file imported separately on two computers appears twice after joining. If two people rename the same media file, the folder's name wins and the other is reported. Use the same version of Chancel on all computers: an older one drops fields it does not know when it saves.

@@ -68,7 +68,16 @@ export class Database {
   get version(): number { return Number(this.db.prepare('PRAGMA user_version').get()?.user_version); }
 
   /** Consistent copy taken in small steps, so the live output is never held up. */
-  async copyTo(target: string): Promise<void> { await backup(this.db, target, { rate: 200 }); }
+  async copyTo(target: string): Promise<void> {
+    if (!this.handle) throw new UserError(t('The library is not open.'));
+    // Over a connection of its own that keeps to one moment: a write on the main one would make the copy fail.
+    const source = new DatabaseSync(this.file, { readOnly: true });
+    try {
+      source.exec('BEGIN');
+      source.prepare('SELECT count(*) FROM meta').get();
+      await backup(source, target, { rate: 200 });
+    } finally { source.close(); }
+  }
 
   integrityProblems(): string[] {
     const rows = this.db.prepare('PRAGMA integrity_check').all().map((r) => String(Object.values(r)[0]));

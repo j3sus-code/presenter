@@ -41,6 +41,15 @@ test('a library made by 0.1 opens with everything in it, and a copy is kept', ()
   expect(copy.prepare('PRAGMA user_version').get()).toEqual({ user_version: 1 }); copy.close();
 });
 
+test('a library made by 0.2 opens unchanged', () => {
+  const dir = tempDir(); const file = join(dir, 'chancel.db');
+  const old = new DatabaseSync(file); for (const m of MIGRATIONS.slice(0, 2)) old.exec(m);
+  old.exec(`PRAGMA user_version = 2; INSERT INTO songs VALUES ('s', 'Дуу', '', '', '', '', NULL, '', 1, NULL, 'дуу', 'дуу уг', '2025', '2025'); INSERT INTO song_sections VALUES ('s', 'v', 0, 'verse', 'Verse 1', 'үг', 'word');`); old.close();
+  const c = openCore(dir, { ffmpeg: false });
+  expect(c.songs.list()).toMatchObject([{ id: 's', favorite: true, sections: [{ text: 'үг', translation: 'word' }] }]);
+  expect([c.db.version, existsSync(`${file}.v2.bak`), c.sharing.status().state, c.settings.get().network.enabled]).toEqual([MIGRATIONS.length, true, 'off', false]);
+});
+
 test('a new library and one opened twice are both at the latest version, without a needless copy', () => {
   const file = join(tempDir(), 'x.db');
   for (let i = 0; i < 2; i++) { const db = new Database(file); db.open(); expect(db.version).toBe(MIGRATIONS.length); db.close(); }
