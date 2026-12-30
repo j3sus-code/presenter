@@ -20,6 +20,8 @@ extraResources:
     to: guide
   - from: resources/icon.png
     to: icon.png
+  - from: resources/THIRD_PARTY_LICENSES.txt
+    to: THIRD_PARTY_LICENSES.txt
 electronLanguages: [en-US]
 npmRebuild: false
 artifactName: ${productName}-${version}-${os}-${arch}.${ext}

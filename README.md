@@ -1,8 +1,14 @@
 # Chancel
 
-Offline-first church presentation and worship management for the desktop: lyrics, Bible passages, sermon slides, announcements and media, with a separate audience display. Electron, React, TypeScript, SQLite.
+Offline-first church presentation and worship management for Windows, macOS and Linux, in English and Mongolian. Electron, React, TypeScript, SQLite.
 
-**Status:** 0.1, pre-release. Read [docs/RELEASE_READINESS.md](docs/RELEASE_READINESS.md) before using it in a service.
+- Lyrics, Bible passages, sermon slides, announcements and media on a separate audience display; also two languages on one slide
+- Service plans, background music, countdowns, a sermon timer, and messages over the slide
+- PDF and PowerPoint import; OpenLP and OpenLyrics songs
+- Phone remote, speaker view and a livestream lower third for OBS, over the church's own network
+- A library shared between computers through any folder, without a server
+
+**Status:** pre-release. Read [docs/RELEASE_READINESS.md](docs/RELEASE_READINESS.md) before using it in a service.
 
 ## Run it
 
@@ -59,5 +65,6 @@ Chancel's own code is under the [MIT License](LICENSE). The software and texts i
 - `ffmpeg-static` ships a **GPL-3.0** FFmpeg build. Distributing it carries GPL obligations; swap in an LGPL build if that does not suit you.
 - World English Bible: public domain. King James Version: public domain except in the United Kingdom.
 - Bundled fonts: SIL Open Font License.
+- Everything else that ships in the app: `resources/THIRD_PARTY_LICENSES.txt`, made by `node scripts/licenses.mjs`.
 
 The Windows installer shows the MIT License and installs it as `LICENSE.txt`.
