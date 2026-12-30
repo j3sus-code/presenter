@@ -108,7 +108,7 @@ describe('services', () => {
     const saved = c.services.save(service([
       { type: 'segment', ...itemBase('Welcome', 'welcome'), showTitle: true }, { type: 'segment', ...itemBase('Silence', 'opening-prayer'), showTitle: false },
       { type: 'song', ...itemBase('A'), songId: s.id, arrangementId: 'gone' }, { type: 'song', ...itemBase('Again'), songId: s.id, arrangementId: null }, { type: 'song', ...itemBase('Lost song'), songId: 'gone', arrangementId: null },
-      { type: 'bible', ...itemBase('Reading', 'scripture'), passage: { translationId, book: 1, chapter: 1, verses: [1], to: null } }, { type: 'bible', ...itemBase('Lost reading'), passage: { translationId: 'gone', book: 1, chapter: 1, verses: [1], to: null } },
+      { type: 'bible', secondTranslationId: null, ...itemBase('Reading', 'scripture'), passage: { translationId, book: 1, chapter: 1, verses: [1], to: null } }, { type: 'bible', secondTranslationId: null, ...itemBase('Lost reading'), passage: { translationId: 'gone', book: 1, chapter: 1, verses: [1], to: null } },
       { type: 'presentation', ...itemBase('Talk', 'sermon'), presentationId: p.id }, { type: 'presentation', ...itemBase('Lost talk'), presentationId: 'gone' }, { type: 'media', ...itemBase('Lost media'), mediaId: 'gone' },
       { type: 'announcement', ...itemBase('News', 'announcements'), announcementId: null }, { type: 'announcement', ...itemBase('Lost news'), announcementId: 'gone' },
     ]));

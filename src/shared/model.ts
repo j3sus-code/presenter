@@ -240,7 +240,8 @@ export const serviceItemSchema = z.discriminatedUnion('type', [
   /** A moment with nothing prepared (prayer, welcome). Shows its title on screen, or stays blank. */
   z.object({ type: z.literal('segment'), ...itemBase, showTitle: z.boolean() }),
   z.object({ type: z.literal('song'), ...itemBase, songId: id, arrangementId: id.nullable() }),
-  z.object({ type: z.literal('bible'), ...itemBase, passage: passageSchema }),
+  /** The second translation belongs to the item, so changing the setting never changes a planned service. */
+  z.object({ type: z.literal('bible'), ...itemBase, passage: passageSchema, secondTranslationId: id.nullable().default(null) }),
   z.object({ type: z.literal('presentation'), ...itemBase, presentationId: id }),
   z.object({ type: z.literal('media'), ...itemBase, mediaId: id }),
   /** null = every announcement that is active on the day. */

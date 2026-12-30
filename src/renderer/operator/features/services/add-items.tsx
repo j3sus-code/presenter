@@ -12,7 +12,7 @@ type Segment = (typeof segmentKinds)[number];
 export const newItem = {
   segment: (segment: Segment): ServiceItem => ({ type: 'segment', id: uid(), title: segment === 'custom' ? t('New item') : titles.segment[segment], segment, durationSec: segment === 'sermon' ? 1500 : 180, notes: '', music: null, showTitle: segment !== 'custom' }),
   song: (songId: string, title: string): ServiceItem => ({ type: 'song', id: uid(), title, segment: 'worship', durationSec: 240, notes: '', music: null, songId, arrangementId: null }),
-  bible: (passage: Passage, title: string): ServiceItem => ({ type: 'bible', id: uid(), title, segment: 'scripture', durationSec: 120, notes: '', music: null, passage }),
+  bible: (passage: Passage, title: string, secondTranslationId: string | null = null): ServiceItem => ({ type: 'bible', id: uid(), title, segment: 'scripture', durationSec: 120, notes: '', music: null, passage, secondTranslationId }),
   presentation: (presentationId: string, title: string): ServiceItem => ({ type: 'presentation', id: uid(), title, segment: 'sermon', durationSec: 600, notes: '', music: null, presentationId }),
   media: (mediaId: string, title: string, sec: number | null): ServiceItem => ({ type: 'media', id: uid(), title, segment: 'custom', durationSec: Math.round(sec ?? 60), notes: '', music: null, mediaId }),
   announcement: (announcementId: string | null, title: string): ServiceItem => ({ type: 'announcement', id: uid(), title, segment: 'announcements', durationSec: 180, notes: '', music: null, announcementId }),

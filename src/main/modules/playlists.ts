@@ -109,7 +109,7 @@ export class Playlists {
         return s;
       }
       case 'bible':
-        try { return this.bibleSection(item.passage, { themeId: null, options: null }, false); } catch (e) {
+        try { return this.bibleSection(item.passage, { themeId: null, options: { ...this.d.settings.get().bible, secondTranslationId: item.secondTranslationId } }, false); } catch (e) {
           if (e instanceof UserError) return this.blank('missing', item.id, 'bible', `${e.message} ${t('A blank slide will be shown.')}`);
           throw e;
         }

@@ -53,7 +53,7 @@ describe('.chancel files', () => {
     const passage = (translationId: string) => ({ translationId, book: 1, chapter: 1, verses: [1], to: null });
     const original = a.core.services.save(service([
       { type: 'song', ...itemBase('Song'), songId: s.id, arrangementId: 'arr' }, { type: 'presentation', ...itemBase('Talk'), presentationId: p.id }, { type: 'media', ...itemBase('Picture'), mediaId: picture.id },
-      { type: 'bible', ...itemBase('Reading'), passage: passage(bibleA.id) }, { type: 'announcement', ...itemBase('News'), announcementId: null }, { type: 'song', ...itemBase('Gone'), songId: 'gone', arrangementId: null },
+      { type: 'bible', secondTranslationId: null, ...itemBase('Reading'), passage: passage(bibleA.id) }, { type: 'announcement', ...itemBase('News'), announcementId: null }, { type: 'song', ...itemBase('Gone'), songId: 'gone', arrangementId: null },
     ]));
     a.dialogs.save = join(dir, 'x.chancel'); await a.call('services.export', original.id);
     b.dialogs.open = [a.dialogs.save];

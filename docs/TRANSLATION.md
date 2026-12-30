@@ -20,7 +20,7 @@ Address the operator politely and briefly. Buttons are verbal nouns (Хадга�
 | Verse (Bible) | Эшлэл | Off air | Гараагүй |
 | Chapter, book | Бүлэг, ном | Not showing | Харагдахгүй байна |
 | Chorus, bridge | Дахилт, гүүр | Selected, next, previous | Сонгосон, дараах, өмнөх |
-| Arrangement | Дуулах дараалал | Black, clear, logo, restore | Хар, арилгах, лого, буцаах |
+| Arrangement | Дуулах дараалал | Black, clear, logo, restore | Хар, арилгах, лого, сэргээх |
 | Presentation | Үзүүлэн | End | Дуусгах |
 | Service, Service Planner | Цуглаан, Цуглааны төлөвлөгөө | Audience window | Үзэгчдийн цонх |
 | Announcement | Зарлал | Display | Дэлгэц |

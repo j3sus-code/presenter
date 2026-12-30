@@ -123,11 +123,12 @@ describe('readings', () => {
     expect(both.slides.map((s) => s.id)).toEqual(a.core.playlists.bible(passage(), o(null)).slides.slice(0, both.slides.length).map((s) => s.id));
     expect(a.core.playlists.bible(passage(), o(one.id)).warnings).toEqual([]);
     for (const [p, second] of [[passage(), 'gone'], [passage({ book: 19, verses: [1], to: null }), two.id]] as const) expect(a.core.playlists.bible(p, o(second)).warnings).toEqual([expect.stringMatching(/^The second Bible translation is not/)]);
-    // The setting is used where no options are given, by services too, and goes with its translation.
+    // A service keeps what was chosen for each item, whatever the setting says. The setting goes with its translation.
     await a.call('settings.update', { bible: { ...defaultSettings.bible, secondTranslationId: two.id } });
     expect((await a.call('bible.resolve', passage())).second?.translationCode).toBe('TWO');
-    const w = a.core.services.save(service([{ type: 'bible', ...itemBase('R'), passage: passage() }]));
-    expect(a.core.playlists.service(w.id).slides[0]!.elements).toHaveLength(3);
+    const w = a.core.services.save(service([null, two.id].map((id) => ({ type: 'bible', secondTranslationId: id, ...itemBase('R'), passage: passage() }))));
+    const shown = a.core.playlists.service(w.id);
+    expect(shown.groups.map((g) => shown.slides[g.start]!.elements.length)).toEqual([2, 3]);
     await a.call('bible.removeTranslation', two.id);
     expect(a.core.settings.get().bible.secondTranslationId).toBeNull();
   });
@@ -139,7 +140,7 @@ test('a service file carries readings with an end, translations and background m
   const t = await a.core.bible.importTranslation(smallBible({ books })); await b.core.bible.importTranslation(smallBible({ books }));
   const pad = await audio(a); const s = a.core.songs.save(song({ sections: [{ ...section('v', 'үг'), translation: 'secondwords' }] }));
   const original = a.core.services.save(service([
-    { type: 'bible', ...itemBase('Reading'), passage: { translationId: t.id, book: 1, chapter: 1, verses: [2], to: { chapter: 2, verse: 1 } }, music: { action: 'play', mediaIds: [pad.id, 'gone'] } },
+    { type: 'bible', secondTranslationId: null, ...itemBase('Reading'), passage: { translationId: t.id, book: 1, chapter: 1, verses: [2], to: { chapter: 2, verse: 1 } }, music: { action: 'play', mediaIds: [pad.id, 'gone'] } },
     { type: 'song', ...itemBase('Song'), songId: s.id, arrangementId: null, music: { action: 'stop' } }, { type: 'segment', ...itemBase('Prayer'), showTitle: true, music: { action: 'play', mediaIds: ['gone'] } },
   ]));
   expect(a.core.media.usage(pad.id)).toEqual(['Sunday (service)']);

@@ -30,6 +30,18 @@ describe('songs in two languages', () => {
       expect(b!.y + b!.height).toBeLessThanOrEqual(other.body.box.y + other.body.box.height);
     }
   });
+
+  test('long lines are broken for the size they get, so the first language stays the larger one on every theme', () => {
+    const long = 'Аугаа их Эзэний хайр энэрэл хязгааргүй юм\nӨглөө бүр шинэчлэгдэн бидний зүрх сэтгэлийг дүүргэж байдаг билээ';
+    for (const other of BUILT_IN_THEMES) {
+      const [a, b] = songSlides(songOf(long, 'The love of the Lord never ends\nIt is new every morning'), other, defaultSettings.lyrics, { arrangementId: null })[0]!.elements;
+      if (a?.type !== 'text' || b?.type !== 'text') throw new Error('two texts expected');
+      expect(a.text.replace(/\n/g, ' ')).toBe(long.replace(/\n/g, ' '));
+      expect(a.text.split('\n').length * a.style.fontSize * a.style.lineHeight).toBeLessThanOrEqual(a.height);
+      expect(a.style.fontSize).toBeGreaterThan(b.style.fontSize);
+      expect(b.style.fontSize).toBeGreaterThanOrEqual(Math.min(40, Math.round(a.style.fontSize * 0.9)));
+    }
+  });
 });
 
 describe('readings across chapters', () => {

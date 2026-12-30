@@ -85,7 +85,7 @@ export class Archive {
       const theme = id && !have.has(id) ? this.d.themes.find(id) : null;
       if (theme && !theme.builtIn) { have.add(theme.id); c.themes.push(theme); }
     }
-    const passages = (c.service?.items ?? []).flatMap((i) => (i.type === 'bible' ? [i.passage.translationId] : []));
+    const passages = (c.service?.items ?? []).flatMap((i) => (i.type === 'bible' ? [i.passage.translationId, i.secondTranslationId] : []));
     const translations = this.d.bible.translations().filter((t) => passages.includes(t.id)).map(({ id, code }) => ({ id, code }));
     const files: ZipInput[] = [];
     const media: Manifest['media'] = [];
@@ -199,13 +199,18 @@ export class Archive {
         case 'media': { const id = media.get(i.mediaId); return id ? { ...i, mediaId: id } : i; }
         case 'announcement': { if (!i.announcementId) return i; const id = announcements.get(i.announcementId); return id ? { ...i, announcementId: id } : dangling(i); }
         case 'bible': {
-          const code = codes.get(i.passage.translationId);
-          const found = installed.find((x) => x.id === i.passage.translationId) ?? installed.find((x) => x.code.toLowerCase() === code);
-          if (found) return { ...i, passage: passageSchema.parse({ ...i.passage, translationId: found.id }) };
-          warnings.push(code
-            ? t('“{name}” uses a Bible translation ({code}) that is not installed here.', { name: i.title, code: code.toUpperCase() })
-            : t('“{name}” uses a Bible translation that is not installed here.', { name: i.title }));
-          return i;
+          const here = (id: string) => (installed.find((x) => x.id === id) ?? installed.find((x) => x.code.toLowerCase() === codes.get(id)))?.id ?? null;
+          const missing = (id: string) => {
+            const code = codes.get(id);
+            warnings.push(code
+              ? t('“{name}” uses a Bible translation ({code}) that is not installed here.', { name: i.title, code: code.toUpperCase() })
+              : t('“{name}” uses a Bible translation that is not installed here.', { name: i.title }));
+          };
+          const first = here(i.passage.translationId);
+          const second = i.secondTranslationId && here(i.secondTranslationId);
+          if (!first) missing(i.passage.translationId);
+          if (i.secondTranslationId && !second) missing(i.secondTranslationId);
+          return { ...i, passage: passageSchema.parse({ ...i.passage, translationId: first ?? i.passage.translationId }), secondTranslationId: second };
         }
         case 'segment': return i;
       }

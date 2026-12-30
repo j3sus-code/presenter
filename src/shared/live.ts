@@ -26,6 +26,11 @@ export interface MediaTransport { playing: boolean; muted: boolean; volume: numb
 /** Text shown over whatever is on air, without leaving the slide. */
 export interface LiveMessage { id: string; text: string; position: 'top' | 'bottom'; style: 'bar' | 'ticker'; /** Epoch ms; null = until cleared. */ until: number | null }
 
+/** Stage pixels per second of a moving message: about four words a second. */
+export const TICKER_SPEED = 180;
+/** Seconds one whole pass takes, estimated on the generous side. A moving message is never cut off before its first pass is over. */
+export const tickerPassSec = (text: string, stageWidth = 1920): number => (stageWidth + text.length * 62 * 0.75) / TICKER_SPEED;
+
 /** Running: `endsAt` is set (epoch ms). Paused: `endsAt` is null and `remainingMs` holds. Windows count by themselves from these. */
 export interface TimerCore { id: string; label: string; endsAt: number | null; remainingMs: number; durationMs: number }
 /** Shown to the congregation, live or not. 'full' fills the screen; 'corner' sits over the slide. */

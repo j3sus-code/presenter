@@ -1,4 +1,5 @@
 import type { Countdown, LiveCommand, LiveGroup, LiveMessage, LiveScreen, LiveState, MediaProgress, OutputFrame, OutputStatus, Playlist, StageTimer, TimerKind } from '../../shared/live';
+import { tickerPassSec } from '../../shared/live';
 import { uid, type Slide } from '../../shared/model';
 import { extended, newTimer, paused, remainingOf, resumed } from './timers';
 
@@ -118,7 +119,7 @@ export class LiveController {
 
   showMessage(m: Omit<LiveMessage, 'id' | 'until'> & { durationSec: number | null }): void {
     const { durationSec, ...rest } = m;
-    this.set({ message: { ...rest, id: uid(), until: durationSec === null ? null : this.d.clock() + durationSec * 1000 } });
+    this.set({ message: { ...rest, id: uid(), until: durationSec === null ? null : this.d.clock() + 1000 * (m.style === 'ticker' ? Math.max(durationSec, tickerPassSec(m.text)) : durationSec) } });
   }
   clearMessage(): void { if (this.s.message) this.set({ message: null }); }
 

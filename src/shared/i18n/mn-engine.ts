@@ -83,7 +83,7 @@ export const mnEngine: Record<string, string> = {
   'The audience window is restarting.': 'Үзэгчдийн цонх дахин эхэлж байна.',
   'The audience window keeps failing. Close the audience window and open it again.': 'Үзэгчдийн цонх дахин дахин гацаж байна. Цонхыг хаагаад дахин нээнэ үү.',
   'The audience window was closed. Open the audience window to show it again.': 'Үзэгчдийн цонх хаагдлаа. Дахин харуулахын тулд үзэгчдийн цонхыг нээнэ үү.',
-  'Next': 'Дараах', 'Previous': 'Өмнөх', 'Go live': 'Дэлгэцэнд гаргах', 'Black': 'Хар', 'Clear': 'Арилгах', 'Logo': 'Лого', 'Restore': 'Буцаах', 'Leave full screen': 'Бүтэн дэлгэцээс гарах',
+  'Next': 'Дараах', 'Previous': 'Өмнөх', 'Go live': 'Дэлгэцэнд гаргах', 'Black': 'Хар', 'Clear': 'Арилгах', 'Logo': 'Лого', 'Restore': 'Сэргээх', 'Leave full screen': 'Бүтэн дэлгэцээс гарах',
   ' and ': ' ба ',
   '{key} is already used for {actions}. Choose another key.': '“{key}” товчийг аль хэдийн ашиглаж байна: {actions}. Өөр товч сонгоно уу.',
 

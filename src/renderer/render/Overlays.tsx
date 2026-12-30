@@ -4,12 +4,10 @@
  * not a message) and hidden while the screen is black. Used by the audience window and the operator's preview.
  */
 import { memo, useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
-import type { Countdown, LiveMessage, TimerCore } from '../../shared/live';
+import { TICKER_SPEED, type Countdown, type LiveMessage, type TimerCore } from '../../shared/live';
 import type { TextStyle } from '../../shared/model';
 import { BackgroundLayer } from './SlideView';
 
-/** Ticker speed in stage pixels per second: about four words a second at the size used here. */
-const TICKER_SPEED = 180;
 const BAR: CSSProperties = { position: 'absolute', left: 0, right: 0, boxSizing: 'border-box', overflow: 'hidden', background: '#0B0D0F', color: '#F7F5EF' };
 const fonts = (first: string): string => `"${first}", "Noto Sans", "Mongolian Baiti", "Noto Sans Mongolian", sans-serif`;
 

@@ -74,8 +74,19 @@ export function twoLanguageParts(body: { box: Box; style: TextStyle }): { first:
   const gap = Math.round(box.height * 0.04);
   return {
     first: { box: { ...box, height: top }, style: { ...style, vAlign: 'bottom' } },
-    second: { box: { ...box, y: box.y + top + gap, height: box.height - top - gap }, style: { ...style, vAlign: 'top', bold: false, uppercase: false, fontSize: Math.max(24, Math.round(style.fontSize * 0.62)) } },
+    second: { box: { ...box, y: box.y + top + gap, height: box.height - top - gap }, style: { ...style, vAlign: 'top', bold: false, uppercase: false, fontSize: secondSize(style.fontSize) } },
   };
+}
+/** Clearly the smaller of the two, but never too small for the back row. */
+const secondSize = (first: number): number => Math.round(Math.min(first * 0.9, Math.max(40, first * 0.62)));
+
+/** Breaks lines for the size they will really have: the largest that fits the box, down to half. Breaking for the full size and shrinking afterwards leaves a narrow column. */
+function fitLines(text: string, { box, style }: { box: Box; style: TextStyle }): { text: string; fontSize: number } {
+  for (let k = 1; ; k -= 0.05) {
+    const fontSize = Math.round(style.fontSize * k);
+    const lines = text.split('\n').flatMap((l) => splitLongLine(l, estimateLineChars({ ...style, fontSize }, box.width)));
+    if (k <= 0.5 || lines.length * fontSize * style.lineHeight <= box.height) return { text: lines.join('\n'), fontSize };
+  }
 }
 
 const captionText = (theme: Theme, text: string, role: 'label' | 'reference') => newTextElement(text, theme.caption, role);
@@ -94,11 +105,16 @@ export function songSlides(song: Song, theme: Theme, options: LyricOptions, pick
   const slides = sections.flatMap((section) => {
     const total = lyricLines(section.text).length;
     const two = options.showTranslation && section.translation.trim() ? twoLanguageParts({ box: theme.body.box, style }) : null;
-    return lyricChunks(section.text, options.linesPerSlide, maxChars).map(({ text, from, count }) => {
+    return lyricChunks(section.text, options.linesPerSlide, two ? Infinity : maxChars).map(({ text, from, count }) => {
       const slide = newSlide(theme, localLabel(section.label));
       if (options.background) slide.background = structuredClone(options.background);
-      slide.elements.push(newTextElement(text, two?.first ?? { box: theme.body.box, style }, 'lyrics'));
-      if (two) slide.elements.push(newTextElement(translationOf(section.translation, from, count, total), two.second, 'translation'));
+      if (two) {
+        const fit = fitLines(text, two.first);
+        slide.elements.push(
+          newTextElement(fit.text, { box: two.first.box, style: { ...two.first.style, fontSize: fit.fontSize } }, 'lyrics'),
+          newTextElement(translationOf(section.translation, from, count, total), { box: two.second.box, style: { ...two.second.style, fontSize: Math.min(two.second.style.fontSize, secondSize(fit.fontSize)) } }, 'translation'),
+        );
+      } else slide.elements.push(newTextElement(text, { box: theme.body.box, style }, 'lyrics'));
       if (options.showLabels) slide.elements.push(captionText(theme, localLabel(section.label), 'label'));
       return slide;
     });
