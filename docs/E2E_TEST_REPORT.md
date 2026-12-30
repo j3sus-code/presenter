@@ -1,5 +1,82 @@
 # E2E test report
 
+## Release 0.3, 30 December 2026
+
+Build tested: the packaged Windows app of commit `705c60b` (`CHANCEL_EXE`). `ff0d10f` and anything later is **not** covered. By reading only: its `server.ts` still has BUG-201.
+
+| | |
+|---|---|
+| Tests in the complete run | 110: 84 from before 0.3, 3 by the GUI builder (N1 to N3), 23 new. X23 came after the run |
+| Passed | **99** |
+| Failed because of an app defect | **7** (BUG-201 to BUG-207, marked `test.fail()`) |
+| Failed for another reason | **3** (J1, L4, X20; see "Old tests") |
+| Skipped | 1 (J3, cannot run on a packaged app) |
+| Open defects | 2 high, 2 medium, 4 low |
+
+One complete run, 29.5 min, one worker, no retries, on a computer short of memory. Playwright prints "106 passed, 3 failed", because an expected failure counts as passed. The three failures were then looked into and the tests corrected, and X23 was added for BUG-208; those were run again on their own, **not** as another complete run. `tsc` and `eslint` are clean. Over the one-minute aim: `q-shared-library` 176 s (up to six starts of the app in one test), `p-live-undisturbed` 97 s, `r-documents` 72 s.
+
+### Defects
+
+Each has a correct test marked `test.fail()`. When it is fixed the test reports "Expected to fail, but passed": remove the marker then. Lines are those of `705c60b`.
+
+| ID | Severity | What happens | Cause | Test |
+|---|---|---|---|---|
+| BUG-202 | **High** | While a PDF or PowerPoint is being imported, the clicker, the keys and the live bar do nothing. The dialog cannot be put aside, only cancelled, and a long file takes minutes. A phone still works | `components/ImportDocument.tsx:57,94` keeps a modal dialog open while working; `lib/overlays.ts:25` and `lib/keyboard.ts:38,62` ignore every key while a dialog is open | P5 |
+| BUG-207 | **High** | A service with a Bible reading that was planned before the computer joined does not receive changes from other computers until Chancel is restarted. "1 change waiting" never goes away. Nothing is lost: after a restart the change arrives | `sharing/sharing.ts:254` counts what is waiting before `:264` learns the translation codes, so the service is hashed with its internal translation id; `sharing/library.ts:56` keeps that hash. `sharing.ts:424` then sees a different hash each time and puts the change off. Not seen by the integration tests, because nothing saved in the last 2 s is kept | Q10 |
+| BUG-201 | Medium | The operator presses Black and, before the phone has heard of it, the phone presses Black too: the screen is **uncovered**. Same for Logo and Clear | The phone names the screen it wants, but `network/server.ts:201` passes it to `live.ts:228`, which switches a cover that is already on off again | P2 |
+| BUG-205 | Medium | Cancelling a PDF import says "Nothing was added", but one page can stay in the media library | `documents.ts:83` tidies up while the page of that moment is still being stored; it is added to the list at `:167`, after the tidying | R3 |
+| BUG-204 | Low | Song editor: "Discard" after a version from another computer arrived shows the old words, not the stored ones. Saving from there makes an unnecessary copy; nothing is lost. The announcement and theme editors share the code (not tested) | `lib/draft.ts:17-22` does not take the new version over as the one to go back to; `:35` goes back to the old one | Q9 |
+| BUG-203 | Low | After a restore the reason why sharing is off is shown nowhere. The question before the restore does mention it | `sharing.ts:204` writes the sentence into `problems`; `features/settings/SharingSettings.tsx:103` does not show them while sharing is off | Q7 |
+| BUG-208 | Low | "Update live" pressed within about a third of a second after saving a second correction sends the first one. The button stays, so a second press corrects it | `stores/workspace.ts:234-242` works out the new version only after 350 ms, and the button meanwhile sends the old one | X23 |
+| BUG-206 | Low | Closing Chancel during an import leaves picture files in `media/` and `thumbs/` that belong to nothing | `documents.ts:104` starts deleting without waiting, and the app ends first | R4 |
+
+### What was tested
+
+| ID | Scenario | Result |
+|---|---|---|
+| N1 to N3 | Written by the GUI builder. N2 now also checks the table, the notes and the clicks; N3 uses a free port instead of a fixed one | Pass |
+| O1 | Five wrong codes lock the address out, the right code included; a removed phone loses control at once | Pass |
+| O2 | Speaker and remote in Mongolian; notes in the speaker view only; a speaker token refused; livestream empty under black, logo, clear and off air | Pass |
+| O3 | From Node: foreign Host and Origin, no or wrong token, 17 paths, 3 MB and chunked bodies, wrong JSON; audience unchanged | Pass |
+| P1 | Two phone commands and a key at once are one step; an old show gets 409; phone out of reach, pressed, back; server off and on during the show | Pass |
+| P2 | Phone and operator both press Black | **Fail: BUG-201** |
+| P3 | Shared folder changed, taken away and returned while live: audience and library unchanged, all caught up after the end, both versions kept | Pass |
+| P4 | A 40-page PDF imported while live: no change, no stall over 1 s, a phone command shown within 1.5 s | Pass |
+| P5 | Clicker during that import | **Fail: BUG-202** |
+| Q1 | A service with song, picture and announcement arrives on a second computer and runs there without the folder | Pass |
+| Q2 | Edits on both sides, deletion against edit both ways | Pass |
+| Q3 | 24 songs deleted elsewhere: later, restart, keep, delete with a valid backup | Pass |
+| Q4 | Folder unplugged, empty, another library, documents removed by hand | Pass |
+| Q5 | Process killed while sending and while receiving 400 songs | Pass |
+| Q6, Q7 | Restore turns sharing off; the operator is told | Pass; **Fail: BUG-203** |
+| Q8, Q9 | A version arrives during an unsaved edit: save; discard | Pass; **Fail: BUG-204** |
+| Q10 | Service with a reading, planned before joining | **Fail: BUG-207** |
+| R1 | Chosen pages, sharpness, words in the notes, five broken files | Pass |
+| R2, R4 | Closed and killed during an import: library; files on disk | Pass; **Fail: BUG-206** |
+| R3 | Import cancelled at different moments | **Fail: BUG-205** |
+| X23 | "Update live" right after a second correction | **Fail: BUG-208** |
+| H8 | A library in the 0.2 format opens, runs and can be shared (H7 does the same for 0.1) | Pass |
+
+Two computers ran one after the other. In P3, Q8, Q9 and Q10 the other computer is a file written in the app's own format.
+
+### Old tests
+
+- **J1** failed because the Presentations page now names PDF, which is intended. PDF, OBS, Wi-Fi and similar names are allowed now, and the two new settings pages are searched as well.
+- **L4** failed in the complete run and passed twice alone: its 7-second countdown was over before the slow computer had the song on air. It is 15 seconds now.
+- **X20** failed in the complete run and passed twice alone: it met BUG-208. It waits a moment now; the defect has its own test, X23.
+- **J3** is skipped on a packaged app, which takes no code to run first. It passed on `out/`, whose main program is identical to the packaged one.
+- `pastGuard` waits 300 ms instead of 200, because `ff0d10f` raises the double-press guard to 250 ms. `startAgain` starts the packaged app when that is tested.
+
+### Not covered
+
+- PowerPoint as exact pictures: not run on purpose, because LibreOffice was open with the owner's document
+- A real phone, Wi-Fi, the Windows firewall question and OBS. The server was only used with "This computer only"
+- Two computers writing at the same moment in the real app (covered by the integration tests), and a real network or cloud folder
+- How the pages look, a second display, macOS and Linux
+- The libraries of H7 and H8 are written with the old schemas, not by the old programs
+
+---
+
 ## Release 0.2, 30 December 2026
 
 Build tested: `out/` of 08:05, which is commit `6737098`. The source moved on to `06433e9` while testing went on and `out/` was not rebuilt, so **nothing here is evidence about `06433e9`**. Run the suite again on the release build.

@@ -5,6 +5,7 @@ import type { Page } from '@playwright/test';
 import { MIGRATIONS } from '../../src/main/core/migrations';
 import { expect, test } from './support/app';
 import { png, sha256, text } from './support/media';
+import { itemsIn, joinShare, readSong, statusOf } from './support/sharing';
 import { confirmDialog, endLive, goTo, moreActions, newPresentation, newSong, openPresentation, openSong, presentSong, retype, saved, saveSong, subMenu, tap, thumbs, toast } from './support/ui';
 
 const row = (op: Page, title: string) => op.getByTestId('song-row').filter({ hasText: title });
@@ -38,6 +39,24 @@ function libraryOf01(dataDir: string): void {
   add('settings', { key: 'churchName', value: '"Our church"' });
   add('settings', { key: 'lyrics', value: JSON.stringify({ linesPerSlide: 1, fontSize: null, align: null, vAlign: null, background: null, showLabels: false, showCopyright: false }) });
   add('settings', { key: 'bible', value: JSON.stringify({ versesPerSlide: 1, maxChars: 260, showVerseNumbers: true, showReference: true, translationId: 'tr' }) });
+  db.close();
+}
+
+/** A library exactly as 0.2 wrote it: the second language in songs, readings into a later chapter, music and a second translation in the plan. */
+function libraryOf02(dataDir: string): void {
+  libraryOf01(dataDir);
+  const db = new DatabaseSync(join(dataDir, 'chancel.db'));
+  db.exec(`${MIGRATIONS[1]} PRAGMA user_version = 2;`);
+  db.prepare("UPDATE song_sections SET translation = 'One line\nTwo lines' WHERE id = 'v1'").run();
+  db.prepare("INSERT INTO bible_chapters (translation_id, book, chapter, verse_count) VALUES ('tr', 43, 2, 1)").run();
+  db.prepare("INSERT INTO bible_verses (translation_id, book, chapter, verse, text) VALUES ('tr', 43, 2, 1, 'Next chapter')").run();
+  db.prepare("INSERT INTO bible_passages (id, translation_id, book, chapter, verses, until, favorite, in_history, used_at) VALUES ('p2', 'tr', 43, 1, '[3]', '2:1', 1, 1, '2026-12-21T08:00:00.000Z')").run();
+  const change = (id: string, patch: object) => { const old = db.prepare('SELECT data FROM service_items WHERE id = ?').get(id) as { data: string }; db.prepare('UPDATE service_items SET data = ? WHERE id = ?').run(JSON.stringify({ ...JSON.parse(old.data) as object, ...patch }), id); };
+  change('i1', { music: { action: 'stop' } });
+  change('i3', { music: null, passage: { translationId: 'tr', book: 43, chapter: 1, verses: [3], to: { chapter: 2, verse: 1 } }, secondTranslationId: null });
+  const set = db.prepare('INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)');
+  set.run('language', '"mn"');
+  set.run('doubleTriggerGuardMs', '200');
   db.close();
 }
 
@@ -253,6 +272,53 @@ test.describe('H. Data', () => {
         await chancel.restart();
         await openSong(chancel.op, 'Хуучин дуу');
         await expect(chancel.op.getByTestId('section-translation').first()).toHaveValue('One line\nTwo lines');
+      });
+    });
+  });
+
+  test.describe('coming from 0.2', () => {
+    test.use({ launch: { prepare: libraryOf02 } });
+    test('H8 a library made by 0.2 opens in its language with everything in it; phones and sharing are off until asked for; it can be shared at once', async ({ chancel }) => {
+      const { op } = chancel;
+      await expect(op.locator('html')).toHaveAttribute('lang', 'mn');
+      await expect(op.getByRole('heading', { name: 'Our church' })).toBeVisible();
+      const copy = new DatabaseSync(join(chancel.dataDir, 'chancel.db.v2.bak'), { readOnly: true });
+      expect(copy.prepare('PRAGMA user_version').get()).toEqual({ user_version: 2 });
+      expect(copy.prepare("SELECT translation FROM song_sections WHERE id = 'v1'").get()).toEqual({ translation: 'One line\nTwo lines' });
+      copy.close();
+      const now = await op.evaluate(async () => {
+        const c = window.chancel;
+        const settings = await c.settings.get();
+        return { network: settings.network, guard: settings.doubleTriggerGuardMs, running: (await c.network.status()).running, sharing: (await c.sharing.status()).state, saved: (await c.bible.saved()).filter((p) => p.favorite).length };
+      });
+      expect(now).toMatchObject({ network: { enabled: false }, guard: 200, running: false, sharing: 'off', saved: 2 });
+      await openSong(op, 'Хуучин дуу');
+      await expect(op.getByTestId('section-translation').first()).toHaveValue('One line\nTwo lines');
+      await goTo(op, 'services');
+      await op.getByTestId('service-row').filter({ hasText: 'Last Sunday' }).click();
+      await expect(op.getByTestId('service-item')).toHaveCount(3);
+      await op.getByTestId('service-start').click();
+      await op.getByTestId('live-go').click();
+      const out = await chancel.audience();
+      const said: string[] = [];
+      const count = await thumbs(op).count();
+      for (let i = 0; i < count; i++) {
+        await expect.poll(() => op.evaluate(() => window.chancel.live.state().then((s) => s.index))).toBe(i);
+        said.push((await out.slide.textContent()) ?? '');
+        if (i < count - 1) { await op.waitForTimeout(100); await tap(op, 'next'); }
+      }
+      const all = said.join(' ');
+      // The section's stock name is shown in the language of the app.
+      for (const words of ['Мэндчилгээ', 'Дахилтын мөр', 'Нэг мөр', 'One line', 'Old verse 3', 'Next chapter']) expect(all).toContain(words);
+      await endLive(op);
+      await test.step('shared straight away: the old documents go into the folder unharmed', async () => {
+        const drive = join(chancel.files, 'drive');
+        mkdirSync(drive);
+        await joinShare(chancel, drive, 'Church');
+        expect((['songs', 'services', 'announcements', 'media'] as const).map((a) => itemsIn(drive, a).length)).toEqual([1, 1, 1, 1]);
+        // That nothing is left waiting is Q10's question (BUG-207).
+        expect(await statusOf(op)).toMatchObject({ problems: [], conflicts: [] });
+        expect(readSong(drive, 's1').data.sections[0]).toMatchObject({ text: 'Нэг мөр\nХоёр мөр', translation: 'One line\nTwo lines' });
       });
     });
   });

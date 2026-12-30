@@ -1,6 +1,6 @@
 /** Exploratory findings kept as tests: an impatient volunteer, five minutes before the service. */
 import { expect, test } from './support/app';
-import { confirmDialog, goTo, liveStatus, moreActions, newPresentation, newSong, openSong, presentSong, retype, saved, tap, thumb, thumbs } from './support/ui';
+import { confirmDialog, goTo, liveStatus, moreActions, newPresentation, newSong, openSong, presentSong, retype, saved, saveSong, tap, thumb, thumbs } from './support/ui';
 
 test('X2 deleting the song, then the presentation, that is on air leaves the audience alone', async ({ chancel }) => {
   const { op } = chancel;
@@ -126,4 +126,20 @@ test('X15 the same correction inside a running service does keep its place', asy
   await op.getByTestId('live-update').click();
   await out.shows('Two two');
   await expect(liveStatus(op)).toContainText('Slide 3 of 4');
+});
+
+// BUG-208: the button keeps offering the version from before the last save for about a third of a second.
+test.fail('X23 "Update live" pressed right after the second correction sends the second correction', async ({ chancel }) => {
+  const { op } = chancel;
+  await presentSong(op);
+  const out = await chancel.audience();
+  await openSong(op, 'Amazing Grace');
+  const words = op.getByLabel('Lyrics of Verse 1');
+  await words.fill('First correction');
+  await saveSong(op);
+  await expect(op.getByTestId('live-update')).toBeVisible();
+  await words.fill('Second correction');
+  await saveSong(op);
+  await op.getByTestId('live-update').click();
+  await out.shows('Second correction');
 });

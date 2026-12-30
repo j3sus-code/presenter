@@ -113,7 +113,7 @@ export class Chancel {
 
   /** A second launch on the same data folder; resolves to its exit code. */
   startAgain(): Promise<number | null> {
-    const child = spawn(electronPath, ['.'], { env: { ...process.env, CHANCEL_DATA_DIR: this.dataDir }, stdio: 'ignore', windowsHide: true, timeout: 30_000 });
+    const child = spawn(process.env.CHANCEL_EXE ?? electronPath, process.env.CHANCEL_EXE ? [] : ['.'], { env: { ...process.env, CHANCEL_DATA_DIR: this.dataDir }, stdio: 'ignore', windowsHide: true, timeout: 30_000 });
     return new Promise((done, fail) => { child.once('error', fail); child.once('exit', (code) => done(code)); });
   }
 
@@ -174,6 +174,27 @@ export class Audience {
   async record(): Promise<() => Promise<string>> {
     await this.page.evaluate(() => { const w = window as unknown as { chancelOutput: { onFrame(f: (x: unknown) => void): void }; seen: string }; w.seen = ''; w.chancelOutput.onFrame((x) => { w.seen += JSON.stringify(x); }); });
     return () => this.page.evaluate(() => (window as unknown as { seen: string }).seen);
+  }
+  /**
+   * Writes down every change of what the congregation sees, and the longest time this window did not run at all.
+   * Call the result to read it. The window is never throttled, so a long gap is a real stall.
+   */
+  async watch(): Promise<() => Promise<{ seen: string[]; stallMs: number }>> {
+    await this.page.evaluate(() => {
+      const w = window as unknown as { watched: { seen: string[]; stallMs: number } };
+      const watched = (w.watched = { seen: [] as string[], stallMs: 0 });
+      const look = () => {
+        const root = document.querySelector<HTMLElement>('[data-testid=output]');
+        const slide = document.querySelector('[data-layer=content]:not([data-phase=out])');
+        const now = root ? `${root.dataset.live}/${root.dataset.screen}: ${slide?.textContent ?? ''}` : 'nothing';
+        if (watched.seen.at(-1) !== now) watched.seen.push(now);
+      };
+      look();
+      new MutationObserver(look).observe(document.body, { subtree: true, childList: true, characterData: true, attributes: true });
+      let last = performance.now();
+      setInterval(() => { const now = performance.now(); watched.stallMs = Math.max(watched.stallMs, now - last - 50); last = now; }, 50);
+    });
+    return () => this.page.evaluate(() => (window as unknown as { watched: { seen: string[]; stallMs: number } }).watched);
   }
   slideId(): Promise<string | null> { return this.slide.getAttribute('data-slide-id'); }
 }

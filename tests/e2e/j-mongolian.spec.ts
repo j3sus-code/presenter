@@ -3,7 +3,7 @@ import { expect, test } from './support/app';
 import { addSong, endLive, goTo, liveStatus, openSong, openTool, planService, press, saved, startCountdown, tap, thumbs, useLanguage, type PageName } from './support/ui';
 
 /** Latin words the interface may show in Mongolian: names, formats, key names and what the operator typed. */
-const NAMES = /(Holy, Holy, Holy|Amazing Grace|It Is Well with My Soul)|\b(Chancel|English|KJV|WEB|CCLI|King James( Version)?|World English Bible|Public [Dd]omain|Ctrl|Shift|Alt|Esc|Enter|Space|Page (Up|Down)|PowerPoint|OpenLyrics|OpenLP|OpenSong|OSIS|Zefania|XML|JSON|MP3|MP4|WebM|FFmpeg|HDMI|TV|USB|Extend|John|bpm|alt\+T|Windows|Mac|Cmd)\b/g;
+const NAMES = /(Holy, Holy, Holy|Amazing Grace|It Is Well with My Soul)|\b(Chancel|English|KJV|WEB|CCLI|King James( Version)?|World English Bible|Public [Dd]omain|Ctrl|Shift|Alt|Esc|Enter|Space|Page (Up|Down)|PDF|PowerPoint|LibreOffice|Wi-Fi|OBS|Google Drive|OneDrive|Dropbox|OpenLyrics|OpenLP|OpenSong|OSIS|Zefania|XML|JSON|MP3|MP4|WebM|FFmpeg|HDMI|TV|USB|Extend|John|bpm|alt\+T|Private networks|Windows|Mac|Cmd)\b/g;
 
 /** Everything the page says or would read out that still holds an English word. */
 const leftInEnglish = (op: Page) => op.evaluate((names) => {
@@ -49,7 +49,7 @@ test.describe('J. Mongolian', () => {
       await openSong(op, 'Amazing Grace');
       await look('song editor');
       await goTo(op, 'settings');
-      for (const part of ['general', 'output', 'live', 'defaults', 'shortcuts', 'backup', 'about']) { await op.getByTestId(`settings-${part}`).click(); await look(`settings ${part}`); }
+      for (const part of ['general', 'output', 'live', 'defaults', 'shortcuts', 'network', 'sharing', 'backup', 'about']) { await op.getByTestId(`settings-${part}`).click(); await look(`settings ${part}`); }
       for (const name of ['message', 'countdown', 'sermon'] as const) { await openTool(op, name); await look(`panel ${name}`); await op.keyboard.press('Escape'); await expect(op.getByTestId(`panel-${name}`)).toHaveCount(0); }
       expect(left).toEqual({});
     });
@@ -124,6 +124,8 @@ test.describe('J. Mongolian', () => {
   test.describe('on a Mongolian computer', () => {
     // What such a computer answers. app.getLocale() stays "en-US" there: Chromium has no Mongolian, as "electron --lang=mn" shows.
     test.use({ launch: { runFirst: `const { app } = require('electron'); app.getPreferredSystemLanguages = () => ['mn-MN', 'en-US']; app.getSystemLocale = () => 'mn-MN';` } });
+    // Set before the fixture starts the app: a packaged app takes no code to run first.
+    test.skip(!!process.env.CHANCEL_EXE, 'The answers of a Mongolian computer can only be put into the unpacked app.');
     test('J3 the very first start is in Mongolian, seeded plan included', async ({ chancel }) => {
       const { op } = chancel;
       await expect(op.locator('html')).toHaveAttribute('lang', 'mn');

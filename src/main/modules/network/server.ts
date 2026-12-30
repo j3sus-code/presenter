@@ -201,7 +201,8 @@ export class Network {
       else if (c.type === 'screen') {
         // Restore on the phone does what it does on the computer: it also ends a countdown that covers the slide.
         if (c.screen === 'slides' && live.state.countdown?.mode === 'full') live.stopTimerOf('audience');
-        if (c.screen !== 'slides' || live.state.screen !== 'slides') live.command({ type: 'screen', screen: c.screen });
+        // A phone says which screen it wants. The controller would toggle, and uncover what the operator has just covered.
+        if (c.screen !== live.state.screen) live.command({ type: 'screen', screen: c.screen });
       }
       else live.command({ type: c.type });
       return true;

@@ -42,6 +42,8 @@ test.describe('X. Impatient volunteer, 0.2', () => {
     await openSong(op, 'Amazing Grace');
     await op.getByTestId('section-text').first().fill('Amazing grace! how sweet the sound,\nThat saved a wretch like me!\nI once was LOST, but now am found,\nWas blind, but now I see.');
     await saveSong(op);
+    // The language change has already made an update available, and for a moment the button still means that one: BUG-208, tested in X23.
+    await op.waitForTimeout(800);
     await op.getByTestId('live-update').click();
     await out.shows('I once was LOST');
     await expect(liveStatus(op)).toContainText('Слайд 2 / 8');

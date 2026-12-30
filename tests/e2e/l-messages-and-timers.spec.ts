@@ -259,15 +259,16 @@ test.describe('L. Messages and timers', () => {
 
   test('L4 a corner countdown over the slides goes away at zero; one until a time of day, also from the service plan', async ({ chancel }) => {
     const { op } = chancel;
-    await startCountdown(op, { length: '0:07', label: 'Break', corner: true });
+    // Long enough for a slow computer to open the audience window and put the song on air.
+    await startCountdown(op, { length: '0:15', label: 'Break', corner: true });
     const out = await chancel.audience();
     await presentSong(op);
     await out.shows('Amazing grace!');
     await expect(out.countdown).toHaveAttribute('data-mode', 'corner');
-    await expect(out.countdown).toContainText(/00:0[1-7]/);
+    await expect(out.countdown).toContainText(/00:(0[1-9]|1[0-5])/);
     await tap(op, 'next');
     await out.shows('I once was lost');
-    await expect(out.countdown).toHaveCount(0);
+    await expect(out.countdown).toHaveCount(0, { timeout: 18_000 });
     await expect(tool(op, 'countdown')).toHaveText('Countdown');
     await out.shows('I once was lost');
     await endLive(op);

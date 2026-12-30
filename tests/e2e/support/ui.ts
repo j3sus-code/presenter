@@ -129,8 +129,8 @@ export async function lookUp(op: Page, reference: string): Promise<void> {
 
 /* ---------- Live ---------- */
 
-/** Longer than the double-press guard, which is measured in real time in the main process. */
-export const pastGuard = (op: Page): Promise<void> => op.waitForTimeout(200);
+/** Longer than the double-press guard (150 ms in 0.3.0 as frozen, 250 ms after it), which is measured in real time in the main process. */
+export const pastGuard = (op: Page): Promise<void> => op.waitForTimeout(300);
 export async function press(op: Page, key: string): Promise<void> {
   await op.keyboard.press(key);
   await pastGuard(op);

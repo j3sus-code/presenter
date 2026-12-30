@@ -1,6 +1,7 @@
 import { join } from 'node:path';
 import { chromium, type Browser } from '@playwright/test';
 import { expect, test } from './support/app';
+import { freePort } from './support/network';
 import { goTo, pastGuard, presentSong, subMenu, thumbs } from './support/ui';
 
 const file = (name: string) => join(__dirname, '../integration/files', name);
@@ -48,13 +49,24 @@ test.describe('N. Documents, phones and the livestream', () => {
     await expect(op.getByTestId('import-warnings').getByRole('listitem').first()).toBeVisible({ timeout: 30_000 });
     await op.getByTestId('import-open').click();
     await expect(op.getByLabel('Presentation name')).toHaveValue('rich');
-    await expect(thumbs(op)).not.toHaveCount(0);
+    // Seven slides, the last of them four clicks long.
+    await expect(thumbs(op)).toHaveCount(10);
+    await test.step('the table, the notes and the clicks are really there', async () => {
+      await op.getByTestId('live-go').click();
+      const out = await chancel.audience();
+      for (const words of ['Цуглааны хуваарь', 'Их танхим', 'Залуучууд']) await out.shows(words);
+      const slides = await op.evaluate(async () => { const [p] = await window.chancel.presentations.list({}); return (await window.chancel.presentations.get(p!.id)).slides.map((s) => ({ notes: s.notes, words: s.elements.map((e) => (e.type === 'text' ? e.text : '')).join(' ') })); });
+      expect(slides[0]!.notes).toContain('Зарлалыг унших');
+      expect(slides.slice(-4).map((s) => ['Итгэл', 'Найдвар', 'Хайр', '1 Коринт 13:13'].filter((w) => s.words.includes(w)).length)).toEqual([1, 2, 3, 4]);
+      expect(await out.page.content()).not.toContain('Зарлалыг унших');
+    });
   });
 
   test('N3 a phone steers the show, shows a slide only after two touches, says when the connection is gone, and comes back; OBS gets the words', async ({ chancel }) => {
     const { op } = chancel;
     const live = () => op.evaluate(() => window.chancel.live.state().then((s) => ({ live: s.live, index: s.index, screen: s.screen })));
-    const enabled = (on: boolean) => op.evaluate((e) => window.chancel.settings.get().then((s) => window.chancel.settings.update({ network: { ...s.network, port: 18317, thisComputerOnly: true, enabled: e } })).then(() => undefined), on);
+    const port = await freePort();
+    const enabled = (on: boolean) => op.evaluate(([e, p]) => window.chancel.settings.get().then((s) => window.chancel.settings.update({ network: { ...s.network, port: p, thisComputerOnly: true, enabled: e } })).then(() => undefined), [on, port] as const);
     await enabled(true);
     await expect.poll(() => op.evaluate(() => window.chancel.network.status().then((s) => s.running))).toBe(true);
     const link = (role: 'remote' | 'lowerThird') => op.evaluate((r) => window.chancel.network.pageLink(r).then((l) => l.url), role);
