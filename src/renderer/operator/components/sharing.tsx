@@ -41,8 +41,8 @@ export function SharingFoot({ collapsed }: { collapsed: boolean }) {
   const Icon = warn ? CircleAlert : s.state === 'syncing' ? RefreshCw : FolderSync;
   const label = `${t('Shared library')}: ${text}`;
   const button = (
-    <button type="button" onClick={() => void go('settings', 'sharing')} aria-label={label} data-testid="sharing-foot" data-state={s.state} className={cn('flex min-h-9 w-full items-center gap-3 rounded-sm px-2.5 text-left text-xs text-muted hover:bg-hover hover:text-ink', collapsed && 'justify-center px-0')}>
-      <Icon size={15} strokeWidth={1.8} className={cn('shrink-0', warn && 'text-warn')} aria-hidden />{!collapsed && <span className="min-w-0"><span className="block truncate">{t('Shared library')}</span><span className={cn('block truncate', warn && 'text-warn')}>{text}</span></span>}
+    <button type="button" onClick={() => void go('settings', 'sharing')} aria-label={label} data-testid="sharing-foot" data-state={s.state} className={cn('flex min-h-9 w-full items-center gap-3 rounded-sm px-2.5 py-1 text-left text-xs text-muted hover:bg-hover hover:text-ink', collapsed && 'justify-center px-0')}>
+      <Icon size={15} strokeWidth={1.8} className={cn('shrink-0', warn && 'text-warn')} aria-hidden />{!collapsed && <span className="min-w-0"><span className="block truncate">{t('Shared library')}</span><span className={cn('line-clamp-2', warn && 'text-warn')}>{text}</span></span>}
     </button>
   );
   return <div className="mt-auto border-t border-line pt-2">{collapsed ? <Tip label={label} side="right">{button}</Tip> : button}</div>;

@@ -28,7 +28,7 @@ export const contentOf = (doc: unknown): string => JSON.stringify(doc, (k, v: un
 const AUTOSAVE_MS = 700;
 const COALESCE_MS = 900;
 
-function createDocStore<T extends { id: string }>(save: (doc: T) => Promise<T>): DocStore<T> {
+function createDocStore<T extends { id: string; updatedAt: string }>(save: (doc: T) => Promise<T>): DocStore<T> {
   const use = create<DocState<T>>(() => ({ doc: null, past: [], future: [], status: 'saved', error: null }));
   let timer: ReturnType<typeof setTimeout> | undefined;
   let last = { key: '', at: 0 };
@@ -88,7 +88,9 @@ function createDocStore<T extends { id: string }>(save: (doc: T) => Promise<T>):
       const s = use.getState();
       if (!fresh || s.doc?.id !== id) return 'same';
       const text = contentOf(fresh);
-      if (text === known || text === contentOf(s.doc)) return 'same';
+      // The time of the stored version goes along: saving names it, so that a version from another computer is never replaced unseen.
+      if (text === contentOf(s.doc)) { s.doc.updatedAt = fresh.updatedAt; return 'same'; }
+      if (text === known) return 'same';
       known = text;
       if (s.status !== 'saved') return 'kept';
       last = { key: '', at: 0 };
@@ -111,4 +113,4 @@ export function startDocuments(): void {
     if (areas.includes('services')) void serviceDoc.refresh((id) => api.services.get(id)).then(say);
   });
 }
-export const changedElsewhere = (): string => t('This was also changed on another computer. Your own changes are kept and replace that version when they are saved.');
+export const changedElsewhere = (): string => t('This was also changed on another computer. Both versions are kept.');

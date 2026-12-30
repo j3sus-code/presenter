@@ -1,5 +1,6 @@
 import type { ImportSummary, OpenedDocument } from '@shared/contract';
 import { t } from '@shared/i18n';
+import { toast } from 'sonner';
 import { openDialog } from '@/stores/dialogs';
 import { openPresentation } from '@/stores/workspace';
 import { act, api } from './api';
@@ -8,7 +9,14 @@ import { once } from './once';
 
 /** Picks a file. Chancel's own files come in at once; for PDF and PowerPoint the operator chooses how. */
 export async function importDocument(): Promise<void> {
+  // Counting the pages of a large file takes a moment. The window gets the focus back when the file dialog closes.
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const reading = () => { timer = setTimeout(() => toast.loading(t('Reading the file…'), { id: 'document' }), 400); };
+  window.addEventListener('focus', reading, { once: true });
   const doc = await once('import', () => act(api.documents.open()));
+  window.removeEventListener('focus', reading);
+  clearTimeout(timer);
+  toast.dismiss('document');
   if (!doc) return;
   if (doc.type !== 'chancel') { openDialog({ type: 'document', doc }); return; }
   const r = await importDocs(() => api.documents.import({ ticket: doc.ticket, mode: 'editable', pages: null, steps: false }));

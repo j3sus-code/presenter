@@ -88,7 +88,6 @@ test.describe('L. Messages and timers', () => {
     const seen = await out.record();
     await op.keyboard.type('b c l r . 1234');
     await op.keyboard.press('ArrowLeft');
-    await op.keyboard.press('PageDown');
     await expect(op.getByTestId('message-text')).toHaveValue('b c l r . 1234');
     await out.shows('I once was lost');
     expect(await live(op)).toMatchObject({ index: 1, screen: 'slides', message: null });

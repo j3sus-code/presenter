@@ -1,0 +1,104 @@
+import { join } from 'node:path';
+import { chromium, type Browser } from '@playwright/test';
+import { expect, test } from './support/app';
+import { goTo, pastGuard, presentSong, subMenu, thumbs } from './support/ui';
+
+const file = (name: string) => join(__dirname, '../integration/files', name);
+
+test.describe('N. Documents, phones and the livestream', () => {
+  test('N1 a PDF comes in as pictures: the choice, a wrong page list, one import for a double click, cancel; a locked one is refused', async ({ chancel }) => {
+    const { op } = chancel;
+    await chancel.chooseFiles([file('three-pages.pdf')]);
+    await subMenu(op, 'file', 'Import', 'importPresentation');
+    await expect(op.getByTestId('import-dialog')).toBeVisible({ timeout: 20_000 });
+    await expect(op.getByTestId('import-editable')).toBeDisabled();
+    await op.getByTestId('import-pages').fill('2-9');
+    await expect(op.getByTestId('import-dialog')).toContainText('The file has 3 pages.');
+    await expect(op.getByTestId('import-start')).toBeDisabled();
+    await op.getByTestId('import-pages').fill('1-2');
+    await op.getByTestId('import-start').dblclick();
+    await expect(op.getByLabel('Presentation name')).toHaveValue('three-pages', { timeout: 30_000 });
+    await expect(thumbs(op)).toHaveCount(2);
+    await goTo(op, 'presentations');
+    await expect(op.getByTestId('presentation-card')).toHaveCount(1);
+
+    await test.step('cancelled: nothing is added', async () => {
+      await subMenu(op, 'file', 'Import', 'importPresentation');
+      await op.getByTestId('import-start').click();
+      await op.getByTestId('import-cancel').click();
+      await expect(op.getByTestId('import-dialog')).toHaveCount(0);
+      await expect(op.getByTestId('presentation-card')).toHaveCount(1);
+    });
+    await test.step('a password', async () => {
+      await chancel.chooseFiles([file('encrypted.pdf')]);
+      await subMenu(op, 'file', 'Import', 'importPresentation');
+      await expect(op.locator('[data-sonner-toast]').filter({ hasText: /password/i })).toBeVisible({ timeout: 20_000 });
+      await expect(op.getByTestId('import-dialog')).toHaveCount(0);
+    });
+    expect(chancel.problems).toEqual([]);
+  });
+
+  test('N2 PowerPoint as editable slides: what was left out is listed, then the presentation opens', async ({ chancel }) => {
+    const { op } = chancel;
+    await chancel.chooseFiles([file('rich.pptx')]);
+    await goTo(op, 'presentations');
+    await op.getByRole('button', { name: 'Import', exact: true }).click();
+    await op.getByTestId('import-editable').click();
+    await op.getByTestId('import-start').click();
+    await expect(op.getByTestId('import-warnings').getByRole('listitem').first()).toBeVisible({ timeout: 30_000 });
+    await op.getByTestId('import-open').click();
+    await expect(op.getByLabel('Presentation name')).toHaveValue('rich');
+    await expect(thumbs(op)).not.toHaveCount(0);
+  });
+
+  test('N3 a phone steers the show, shows a slide only after two touches, says when the connection is gone, and comes back; OBS gets the words', async ({ chancel }) => {
+    const { op } = chancel;
+    const live = () => op.evaluate(() => window.chancel.live.state().then((s) => ({ live: s.live, index: s.index, screen: s.screen })));
+    const enabled = (on: boolean) => op.evaluate((e) => window.chancel.settings.get().then((s) => window.chancel.settings.update({ network: { ...s.network, port: 18317, thisComputerOnly: true, enabled: e } })).then(() => undefined), on);
+    await enabled(true);
+    await expect.poll(() => op.evaluate(() => window.chancel.network.status().then((s) => s.running))).toBe(true);
+    const link = (role: 'remote' | 'lowerThird') => op.evaluate((r) => window.chancel.network.pageLink(r).then((l) => l.url), role);
+    let browser: Browser | undefined;
+    try {
+      browser = await chromium.launch();
+      const phone = await (await browser.newContext({ viewport: { width: 360, height: 740 }, hasTouch: true, isMobile: true })).newPage();
+      await phone.goto(await link('remote'));
+      expect(phone.url()).not.toContain('code=');
+      await phone.getByTestId('pair-submit').tap();
+      await expect(phone.getByTestId('next')).toBeDisabled();
+      await presentSong(op);
+      await expect(phone.getByTestId('now-words')).toContainText('Amazing grace!');
+      const obs = await (await browser.newContext({ viewport: { width: 1280, height: 720 } })).newPage();
+      await obs.goto(await link('lowerThird'));
+      await expect(obs.getByTestId('lower-third')).toContainText('Amazing grace!');
+
+      await phone.getByTestId('next').tap();
+      await expect.poll(live).toMatchObject({ index: 1 });
+      await phone.getByTestId('cover-black').tap();
+      await expect.poll(live).toMatchObject({ screen: 'black' });
+      await expect(obs.getByTestId('lower-third')).toHaveCount(0);
+      await phone.getByTestId('cover-restore').tap();
+      await expect.poll(live).toMatchObject({ screen: 'slides' });
+
+      const row = phone.getByTestId('slide-row').nth(3);
+      await row.scrollIntoViewIfNeeded();
+      const box = (await row.boundingBox())!;
+      for (let i = 0; i < 2; i++) await phone.touchscreen.tap(box.x + box.width - 24, box.y + box.height / 2);
+      await pastGuard(op);
+      expect((await live()).index, 'a double tap on a row').toBe(1);
+      if (!(await phone.getByTestId('slide-show').count())) await row.tap();
+      await phone.getByTestId('slide-show').tap();
+      await expect.poll(live).toMatchObject({ index: 3 });
+
+      await enabled(false);
+      await expect(phone.getByTestId('lost')).toBeVisible({ timeout: 5_000 });
+      await expect(phone.getByTestId('next')).toBeDisabled();
+      await expect(obs.getByTestId('lower-third')).toHaveCount(0, { timeout: 7_000 });
+      expect((await live()).live, 'the show goes on without the phone').toBe(true);
+      await enabled(true);
+      await expect(phone.getByTestId('lost')).toHaveCount(0, { timeout: 12_000 });
+      await phone.getByTestId('previous').tap();
+      await expect.poll(live).toMatchObject({ index: 2 });
+    } finally { await browser?.close(); }
+  });
+});

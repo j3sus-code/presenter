@@ -1,4 +1,4 @@
-import { CHANNELS } from '../../src/shared/channels';
+import { CHANNELS, PDF_CHANNELS } from '../../src/shared/channels';
 import { expect, test } from './support/app';
 import { goTo, newPresentation } from './support/ui';
 
@@ -27,7 +27,8 @@ test.describe('H. Security', () => {
       // Page code cannot name a channel at all, so main's own table of answered channels is compared instead.
       const answered = await chancel.app.evaluate(({ ipcMain }) => [...(ipcMain as unknown as { _invokeHandlers: Map<string, unknown> })._invokeHandlers.keys()]);
       const electronInternal = 'IMPORT_SHARED_TEXTURE_RELEASE_RENDERER_TO_MAIN';
-      expect(answered.filter((c) => c !== electronInternal).sort()).toEqual([...CHANNELS].sort());
+      // Reviewed: answers only the main frame of the hidden window that is reading a PDF at that moment. See src/main/electron/pdf-window.ts.
+      expect(answered.filter((c) => c !== electronInternal).sort()).toEqual([...CHANNELS, PDF_CHANNELS.page].sort());
       expect(await out.page.evaluate(() => Object.keys((window as unknown as { chancelOutput: object }).chancelOutput).sort())).toEqual(['onFrame', 'onIdentify', 'progress', 'ready']);
     });
     await test.step('wrong arguments are refused with a sentence, not a stack trace', async () => {
@@ -50,7 +51,7 @@ test.describe('H. Security', () => {
   test('H5 every page, settings section and dialog opens without an error in the console or the log', async ({ chancel }) => {
     const { op } = chancel;
     for (const page of ['home', 'services', 'presentations', 'songs', 'bible', 'media', 'templates', 'announcements', 'settings'] as const) await goTo(op, page);
-    for (const s of ['general', 'output', 'live', 'defaults', 'shortcuts', 'backup', 'about']) { await op.getByTestId(`settings-${s}`).click(); await expect(op.getByRole('heading', { level: 2 }).first()).toBeVisible(); }
+    for (const s of ['general', 'output', 'live', 'defaults', 'shortcuts', 'network', 'sharing', 'backup', 'about']) { await op.getByTestId(`settings-${s}`).click(); await expect(op.getByRole('heading', { level: 2 }).first()).toBeVisible(); }
     await op.keyboard.press('Control+Slash');
     await expect(op.getByTestId('shortcuts-dialog')).toBeVisible();
     await op.keyboard.press('Escape');

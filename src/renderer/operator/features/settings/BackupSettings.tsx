@@ -12,10 +12,13 @@ import { useQuery } from '@/lib/query';
 import { confirm } from '@/stores/dialogs';
 import { presentationDoc, serviceDoc } from '@/stores/documents';
 import { useLive } from '@/stores/live';
+import { useSharing } from '@/stores/sharing';
 import { passGuard } from '@/stores/nav';
 import { IconButtonTrigger } from '../presentations/PresentationsPage';
 
 const warning = () => t('Everything in Chancel now is replaced by the backup. A backup of the current state is made first, so you can go back.');
+
+const sharingOn = (): boolean => (useSharing.getState().status?.state ?? 'off') !== 'off';
 
 /** Counts arrive under the names of the tables in the backup. */
 function countOf(what: string, n: number): string {
@@ -33,7 +36,7 @@ function countOf(what: string, n: number): string {
 /** Saves everything first: with nothing pending, the window reload after a restore cannot write old data back. */
 async function restore(title: string, run: () => Promise<unknown>): Promise<void> {
   if (useLive.getState().state?.live) { await confirm({ title: t('End the live session first'), body: t('A backup cannot be restored while something is on air.'), confirm: t('Close'), cancel: '' }); return; }
-  if (!(await passGuard()) || !(await confirm({ title, body: warning(), confirm: t('Restore backup'), danger: true }))) return;
+  if (!(await passGuard()) || !(await confirm({ title, body: [warning(), sharingOn() && t('Sharing is turned off by this, because syncing would undo the restore. You can join again afterwards.')].filter(Boolean).join('\n\n'), confirm: t('Restore backup'), danger: true }))) return;
   if (!(await presentationDoc.flush()) || !(await serviceDoc.flush())) return;
   // The window reloads after a restore; App shows the confirmation then.
   sessionStorage.setItem('restored', '1');

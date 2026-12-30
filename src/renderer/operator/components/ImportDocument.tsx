@@ -84,7 +84,7 @@ export function ImportDocument({ doc, onClose }: { doc: OpenedDocument; onClose:
           <Choice icon={FileImage} title={t('Exact pictures')} body={t('Looks exactly like the original. The words cannot be changed here.')} why={noPictures} chosen={mode === 'pictures'} onChoose={() => setMode('pictures')} testId="import-pictures" />
           <Choice icon={FilePenLine} title={t('Editable')} body={t('Text, pictures and tables you can change. The look is only roughly the same.')} why={doc.type === 'pdf' ? t('A PDF can only come in as pictures.') : null} chosen={mode === 'editable'} onChoose={() => setMode('editable')} testId="import-editable" />
         </div>
-        <Field label={doc.type === 'pdf' ? t('Pages') : t('Slides to import')} error={bad} hint={doc.pages ? t('Empty means all {n}.', { n: doc.pages }) : t('Empty means all.')} className="w-64">{(id) => <Input id={id} value={pages} maxLength={200} placeholder="1-5, 8" aria-invalid={!!bad} onChange={(e) => setPages(e.target.value)} data-testid="import-pages" />}</Field>
+        <Field label={doc.type === 'pdf' ? t('Pages') : t('Slides to import')} error={bad} hint={doc.pages ? t('Empty means all {n}.', { n: doc.pages }) : t('Empty means all.')} className="w-64">{(id) => <Input id={id} value={pages} maxLength={200} placeholder="1-5, 8" aria-invalid={!!bad} onChange={(e) => { setPages(e.target.value); setStep({ at: 'form', problem: null }); }} data-testid="import-pages" />}</Field>
         {mode === 'editable' && <Switch label={t('One slide per click')} hint={t('Things that appear one after another in PowerPoint become slides of their own.')} checked={steps} onChange={setSteps} testId="import-steps" />}
       </form>
     );

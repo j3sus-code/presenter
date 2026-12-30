@@ -57,21 +57,24 @@ function PhonePage({ role, note, status }: { role: 'remote' | 'speaker'; note: s
 }
 
 function Livestream({ other }: { /** This computer's address on the network, if others may connect. */ other: string | undefined }) {
+  const [own, setOwn] = useState<string | null>(null);
   const [url, setUrl] = useState<string | null>(null);
-  const copy = () => once('lower-third', async () => {
-    const made = url ?? (await act(api.network.pageLink('lowerThird')))?.url;
-    if (!made) return;
+  const copy = (elsewhere: boolean) => once('lower-third', async () => {
+    const link = own ?? (await act(api.network.pageLink('lowerThird')))?.url;
+    if (!link) return;
+    setOwn(link);
+    // The same key works at both addresses; only the name of the computer differs.
+    const made = elsewhere && other ? link.replace(/^http:\/\/[^/]+/, other) : link;
     setUrl(made);
     if (await copyText(made)) toast.success(t('Address copied.'));
   });
   return (
     <>
       <ol className="mb-3 list-decimal space-y-1 pl-5 text-muted">
-        <li>{t('Copy the address.')}</li><li>{t('In OBS, add a source of the kind "Browser" and paste the address there.')}</li><li>{t('Set its width to 1920 and its height to 1080, and put it above the camera.')}</li>
+        <li>{t('Copy the address, depending on where OBS runs:')}</li><li>{t('In OBS, add a source of the kind "Browser" and paste the address there.')}</li><li>{t('Set its width to 1920 and its height to 1080, and put it above the camera.')}</li>
       </ol>
-      <Button onClick={() => void copy()} data-testid="network-copy"><Copy size={14} aria-hidden />{t('Copy the address for OBS')}</Button>
+      <div className="flex flex-wrap gap-2"><Button onClick={() => void copy(false)} data-testid="network-copy"><Copy size={14} aria-hidden />{t('OBS on this computer')}</Button>{other && <Button onClick={() => void copy(true)} data-testid="network-copy-other"><Copy size={14} aria-hidden />{t('OBS on another computer')}</Button>}</div>
       {url && <Input readOnly aria-label={t('Address for OBS')} className="mt-2 select-text" value={url} onFocus={(e) => e.target.select()} data-testid="network-lower-url" />}
-      {other && <p className="mt-2 text-xs text-muted">{t('If OBS runs on another computer, write {address} in place of 127.0.0.1.', { address: new URL(other).hostname })}</p>}
       <p className="mt-2 text-xs text-muted">{t('Treat this address like a key: whoever has it can read the words on air.')}</p>
     </>
   );
