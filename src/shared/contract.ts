@@ -2,6 +2,8 @@
 import { z } from 'zod';
 import type { Channel, EventName } from './channels';
 import type { DisplayInfo, LiveCommand, LiveState, MediaProgress, MusicState, Playlist } from './live';
+import { networkRoles, type NetworkStatus, type PageLink } from './network';
+import type { SharingOffer, SharingStatus } from './sharing';
 import {
   announcementSchema, bibleOptionsSchema, lyricOptionsSchema, mediaPatchSchema, passageSchema, presentationKinds, presentationSchema, repeatModes, serviceItemSchema, serviceSchema, settingsSchema, slideSchema, songSchema, themeSchema,
   type Announcement, type BackupRecord, type BibleBook, type BibleSearchHit, type BibleTranslation, type BibleVerse, type MediaAsset, type MediaCollection, type MediaImportResult,
@@ -40,6 +42,14 @@ export interface AppInfo { version: string; platform: string; dataDir: string; f
 /** Result of any action that opens a file dialog. null = the user cancelled. */
 export type SavedFile = { path: string } | null;
 export interface ImportSummary { imported: number; names: string[]; ids: string[]; warnings: string[] }
+/** A document picked for import. Nothing is imported until documents.import names its ticket. */
+export interface OpenedDocument {
+  ticket: string; fileName: string; type: 'chancel' | 'pdf' | 'pptx';
+  /** Pages or slides, when known without converting. */
+  pages: number | null;
+  /** For .pptx: the installed program that can show it exactly. null = only 'editable' is possible. */
+  exactWith: 'powerpoint' | 'libreoffice' | null;
+}
 export interface BackupCheck { valid: boolean; problems: string[]; createdAt: string | null; counts: Record<string, number>; includesMedia: boolean }
 
 export const contract = {
@@ -89,8 +99,6 @@ export const contract = {
   'presentations.remove': returns<void>()(z.tuple([id])),
   'presentations.applyTheme': returns<Presentation>()(z.tuple([id, id])),
   'presentations.export': returns<SavedFile>()(z.tuple([id])),
-  /** .chancel, or .pptx with text and pictures only (warnings list what was dropped) */
-  'presentations.import': returns<ImportSummary | null>()(none),
   'presentations.toPlaylist': returns<Playlist>()(z.tuple([id])),
 
   'themes.list': returns<Theme[]>()(none),
@@ -170,6 +178,36 @@ export const contract = {
   'music.fadeOut': returns<MusicState>()(none),
   'music.stop': returns<MusicState>()(none),
 
+  /** Opens the file dialog for .chancel, .pdf and .pptx. */
+  'documents.open': returns<OpenedDocument | null>()(none),
+  /**
+   * 'pictures': every page as a full-size picture, exactly as designed (PDF always; .pptx through the installed program).
+   * 'editable': .pptx only; text, pictures, tables and simple charts as elements. steps: one slide per click of a build animation.
+   * pages: "1-5, 8" or null for all. .chancel files ignore the options.
+   */
+  'documents.import': returns<ImportSummary>()(z.tuple([z.object({ ticket: id, mode: z.enum(['pictures', 'editable']), pages: z.string().max(200).nullable(), steps: z.boolean() })])),
+  'documents.cancel': returns<void>()(z.tuple([id])),
+
+  /** The server follows settings.network; these show and manage it. */
+  'network.status': returns<NetworkStatus>()(none),
+  /** Phones already paired stay. */
+  'network.newCode': returns<NetworkStatus>()(none),
+  'network.pageLink': returns<PageLink>()(z.tuple([z.enum(networkRoles)])),
+  'network.removeDevice': returns<NetworkStatus>()(z.tuple([id])),
+  'network.removeAllDevices': returns<NetworkStatus>()(none),
+
+  'sharing.status': returns<SharingStatus>()(none),
+  /** Opens the folder dialog and only looks. */
+  'sharing.choose': returns<SharingOffer | null>()(none),
+  /** Joins (or starts) the folder last offered by sharing.choose. Makes a backup first. */
+  'sharing.join': returns<SharingStatus>()(none),
+  'sharing.leave': returns<SharingStatus>()(none),
+  'sharing.syncNow': returns<SharingStatus>()(none),
+  'sharing.setComputerName': returns<SharingStatus>()(z.tuple([z.string().trim().min(1).max(60)])),
+  /** 'delete' accepts the listed deletions here (a backup is made first); 'keep' puts these documents back in the folder. */
+  'sharing.answerDeletions': returns<SharingStatus>()(z.tuple([z.enum(['delete', 'keep'])])),
+  'sharing.dismissConflict': returns<SharingStatus>()(z.tuple([id])),
+
   'backup.list': returns<BackupRecord[]>()(none),
   'backup.create': returns<BackupRecord>()(z.tuple([z.object({ includeMedia: z.boolean() })])),
   'backup.validate': returns<BackupCheck>()(z.tuple([id])),
@@ -192,6 +230,9 @@ export interface EventPayloads {
   'live.displays': DisplayInfo[];
   'live.mediaProgress': MediaProgress;
   'music.state': MusicState;
+  'documents.progress': { ticket: string; done: number; total: number };
+  'network.status': NetworkStatus;
+  'sharing.status': SharingStatus;
   /** Refetch the lists for these areas. */
   'data.changed': { areas: ('songs' | 'bible' | 'presentations' | 'themes' | 'media' | 'announcements' | 'services' | 'settings' | 'backup')[] };
   'media.importProgress': { file: string; done: number; total: number; stage: 'checking' | 'copying' | 'converting' };
