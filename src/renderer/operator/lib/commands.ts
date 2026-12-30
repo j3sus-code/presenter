@@ -6,7 +6,7 @@ import type { ShortcutAction } from '@shared/model';
 import { updateSettings, useData } from '@/stores/data';
 import { openDialog, pickMedia, pickTheme } from '@/stores/dialogs';
 import { presentationDoc, serviceDoc } from '@/stores/documents';
-import { cover, endLive, isShowing, onAirSlide, output, restore, send, slideMedia, useLive } from '@/stores/live';
+import { canRestore, cover, endLive, isShowing, onAirSlide, output, restore, send, slideMedia, useLive } from '@/stores/live';
 import { chooseMusic, hasMusic, music, useMusic } from '@/stores/music';
 import { activeGuard, go, goWith, useNav } from '@/stores/nav';
 import { openTool } from '@/stores/tools';
@@ -108,7 +108,7 @@ export const commands = {
   black: cmd(() => t('Black screen'), () => cover('black'), { action: 'black', enabled: showing, checked: () => live()?.screen === 'black' }),
   clear: cmd(() => t('Clear text'), () => cover('clear'), { action: 'clear', enabled: isLive, checked: () => live()?.screen === 'clear' }),
   logo: cmd(() => t('Show logo'), () => cover('logo'), { action: 'logo', enabled: showing, checked: () => live()?.screen === 'logo' }),
-  restore: cmd(() => t('Restore slides'), restore, { action: 'restore', enabled: () => showing() && live()?.screen !== 'slides' }),
+  restore: cmd(() => t('Restore slides'), restore, { action: 'restore', enabled: () => canRestore(live()) }),
   updateLive: cmd(() => t('Update live slides'), W.updateLive, { keys: ['Ctrl+U'], enabled: () => isLive() && !!ws().pending }),
   showLive: cmd(() => t('Show what is on air'), W.showLive, { keys: ['Ctrl+L'], enabled: isLive }),
   backToService: cmd(() => { const p = W.interrupted(); return p ? t('Back to {name}', { name: shownName(p.name) }) : t('Back to the service'); }, W.backToService, { keys: ['Ctrl+Shift+L'], enabled: () => !!W.interrupted() }),

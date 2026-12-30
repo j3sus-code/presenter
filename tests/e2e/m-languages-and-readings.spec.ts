@@ -96,7 +96,12 @@ test.describe('M. Two languages and readings across chapters', () => {
     await op.getByTestId('section-translation').first().fill('Ариун\nӨглөө\nНигүүлсэл\nГурвал');
     await saveSong(op);
     await planService(op, 'Two languages', 'An empty service');
+    // The choice made on the Bible page was for that reading only; this one has its own, and it can be changed in the plan.
     await addReading(op, 'John 3:16');
+    await expect(op.getByTestId('item-second')).toHaveValue('');
+    await op.getByTestId('item-second').selectOption({ label: 'World English Bible' });
+    await addReading(op, 'John 3:17', 'World English Bible');
+    await expect(op.getByTestId('item-second')).not.toHaveValue('');
     await addSong(op, 'Holy, Holy, Holy');
     await saved(op);
     await op.getByTestId('service-start').click();

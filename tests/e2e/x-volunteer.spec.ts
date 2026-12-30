@@ -68,7 +68,6 @@ test.describe('X. Impatient volunteer, 0.2', () => {
   });
 
   test('X21 a double-click on "End live session" ends it, and it stays ended', async ({ chancel }) => {
-    test.fail(true, 'BUG-104: the second click falls through to the slide behind the question and sends it');
     const { op } = chancel;
     await presentSong(op);
     const out = await chancel.audience();
@@ -81,7 +80,6 @@ test.describe('X. Impatient volunteer, 0.2', () => {
   });
 
   test('X22 with one small panel open, one click on the next button opens that panel', async ({ chancel }) => {
-    test.fail(true, 'BUG-105: the click only closes the first panel; a second click is needed');
     const { op } = chancel;
     for (const [from, to] of [['message', 'countdown'], ['countdown', 'sermon'], ['sermon', 'message']] as const) {
       await openTool(op, from);

@@ -41,7 +41,7 @@ export function BiblePage() {
 
   const translations = useQuery('all', ['bible'], () => api.bible.translations());
   const tr = useTranslation(translations.data, place.translation);
-  const second = secondOf(translations.data, tr?.id, settings.bible.secondTranslationId);
+  const second = secondOf(translations.data, tr?.id, custom.secondTranslationId === undefined ? settings.bible.secondTranslationId : custom.secondTranslationId);
   const books = useQuery(`books:${tr?.id}`, ['bible'], () => (tr ? api.bible.books(tr.id) : Promise.resolve([])));
   const book = books.data?.find((b) => b.number === place.book) ?? books.data?.[0];
   const last = book?.chapterCount ?? 1;
@@ -84,11 +84,6 @@ export function BiblePage() {
   const slides = useMemo(() => (resolved && theme ? bibleSlides(resolved, theme, options) : []), [resolved, theme, options]);
   const passage = tr && book && resolved ? { translationId: tr.id, book: book.number, chapter: resolved.chapter, verses: resolved.verses, to: resolved.to } : null;
   const make = { themeId, options };
-  const change = ({ secondTranslationId, ...rest }: Partial<BibleOptions>) => {
-    // The second language is a lasting choice; the others are for this passage until "Use every time".
-    if (secondTranslationId !== undefined) void updateSettings({ bible: { ...settings.bible, secondTranslationId } });
-    if (Object.keys(rest).length) setCustom((c) => ({ ...c, ...rest }));
-  };
 
   const removeTranslation = async () => {
     if (!tr || !(await confirm({ title: t('Remove "{name}"?', { name: tr.name }), body: t('Service items that use this translation will show a missing item. You can import the file again later.'), confirm: t('Remove translation'), danger: true }))) return;
@@ -128,7 +123,7 @@ export function BiblePage() {
           <div className="min-h-0 flex-1 overflow-y-auto">
             <div className="flex flex-col gap-2.5 border-b border-line p-3">
               <Field label={t('Theme')}>{(id) => <Select id={id} value={themeId ?? ''} onChange={(v) => setThemeId(v || null)} options={[defaultThemeOption(findTheme(themes, settings.defaultThemes.bible)), ...themeOptions(themes)]} />}</Field>
-              <BibleOptionsEditor options={options} onChange={change} translations={translations.data ?? []} firstId={tr?.id} />
+              <BibleOptionsEditor options={options} onChange={(p) => setCustom((c) => ({ ...c, ...p }))} translations={translations.data ?? []} firstId={tr?.id} />
               {Object.keys(custom).length > 0 && <div className="flex gap-2"><Button onClick={() => void updateSettings({ bible: { ...settings.bible, ...custom } }).then(() => setCustom({}))}>{t('Use every time')}</Button><Button variant="ghost" onClick={() => setCustom({})}>{t('Reset')}</Button></div>}
             </div>
             <div className="p-3">

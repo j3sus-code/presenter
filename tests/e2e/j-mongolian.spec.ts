@@ -35,7 +35,7 @@ test.describe('J. Mongolian', () => {
 
     await test.step('the live bar and the strip above it', async () => {
       await expect(liveStatus(op)).toContainText('Гараагүй');
-      for (const [id, text] of [['live-prev', 'Өмнөх'], ['live-next', 'Дараах'], ['live-black', 'Хар'], ['live-clear', 'Арилгах'], ['live-logo', 'Лого'], ['live-restore', 'Буцаах'], ['live-end', 'Дуусгах'], ['tool-message', 'Мэдэгдэл'], ['tool-countdown', 'Тоолуур'], ['tool-sermon', 'Номлолын цаг'], ['music-choose', 'Дэвсгэр хөгжим']] as const) await expect(op.getByTestId(id), id).toHaveText(text);
+      for (const [id, text] of [['live-prev', 'Өмнөх'], ['live-next', 'Дараах'], ['live-black', 'Хар'], ['live-clear', 'Арилгах'], ['live-logo', 'Лого'], ['live-restore', 'Сэргээх'], ['live-end', 'Дуусгах'], ['tool-message', 'Мэдэгдэл'], ['tool-countdown', 'Тоолуур'], ['tool-sermon', 'Номлолын цаг'], ['music-choose', 'Дэвсгэр хөгжим']] as const) await expect(op.getByTestId(id), id).toHaveText(text);
     });
 
     await chancel.restart();
@@ -56,7 +56,6 @@ test.describe('J. Mongolian', () => {
   });
 
   test('J4 the plan of a service made in English has no English left in it, for the ear as well', async ({ chancel }) => {
-    test.fail(true, 'BUG-101: the names read out for the move, length and "…" buttons use the stored English title');
     const { op } = chancel;
     await useLanguage(op, 'mn');
     await planService(op, 'Өглөөний цуглаан', 'Ням гаргийн цуглаан');
@@ -94,7 +93,7 @@ test.describe('J. Mongolian', () => {
 
     await startCountdown(op, { length: '5:00' });
     const out = await chancel.audience();
-    await expect(out.countdown).toContainText('Цуглаан эхлэхэд');
+    await expect(out.countdown).toContainText('Цуглаан эхлэх хүртэл');
 
     await op.getByTestId('service-start').click();
     await expect(thumbs(op).first()).toBeVisible();
@@ -126,7 +125,6 @@ test.describe('J. Mongolian', () => {
     // What such a computer answers. app.getLocale() stays "en-US" there: Chromium has no Mongolian, as "electron --lang=mn" shows.
     test.use({ launch: { runFirst: `const { app } = require('electron'); app.getPreferredSystemLanguages = () => ['mn-MN', 'en-US']; app.getSystemLocale = () => 'mn-MN';` } });
     test('J3 the very first start is in Mongolian, seeded plan included', async ({ chancel }) => {
-      test.fail(true, 'BUG-102: the language is taken from app.getLocale(), which can never be Mongolian');
       const { op } = chancel;
       await expect(op.locator('html')).toHaveAttribute('lang', 'mn');
       await planService(op, 'Анхны', 'Ням гаргийн цуглаан');

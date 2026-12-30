@@ -54,7 +54,7 @@ export function OutputPopover() {
         <Icon size={18} className={cn('shrink-0 text-muted', warn && 'text-warn')} aria-hidden />
         <span className="min-w-0"><span className="block truncate font-medium">{title}</span><span className={cn('block truncate text-xs text-muted', warn && 'text-warn')}>{detail}{size && <span className="max-[1279px]:hidden">, {size}</span>}</span></span>
       </PopoverTrigger>
-      <PopoverContent side="top" align="end" className="w-96"><h2 className="mb-3 text-md font-semibold">{t('Audience display')}</h2><DisplayControls /></PopoverContent>
+      <PopoverContent data-side-panel side="top" align="end" className="w-96"><h2 className="mb-3 text-md font-semibold">{t('Audience display')}</h2><DisplayControls /></PopoverContent>
     </Popover>
   );
 }

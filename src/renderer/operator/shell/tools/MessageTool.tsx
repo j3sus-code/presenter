@@ -11,7 +11,7 @@ import { once } from '@/lib/once';
 import { updateSettings, useData } from '@/stores/data';
 import { output, useLive } from '@/stores/live';
 import { closeTool, patchMessage, useTools } from '@/stores/tools';
-import { ToolPanel } from './parts';
+import { focusTool, ToolPanel } from './parts';
 
 const BAR_LIMIT = 120;
 export const clearMessage = (): Promise<void> => output(api.overlay.clearMessage());
@@ -62,6 +62,7 @@ function Form({ current }: { current: LiveMessage | null }) {
         <Segmented stretch label={t('Movement')} value={form.style} onChange={(style) => patchMessage({ style })} options={[{ value: 'bar', label: t('Still') }, { value: 'ticker', label: t('Moving') }]} />
       </div>
       <Segmented stretch label={t('How long')} value={form.durationSec === null ? '' : String(form.durationSec)} onChange={(v) => patchMessage({ durationSec: v ? Number(v) : null })} options={durations()} />
+      {form.style === 'ticker' && <p className="-mt-1 text-xs text-muted">{t('A moving message is always shown once in full, even if that takes longer.')}</p>}
       {black && <p className="text-xs text-warn">{t('The screen is black now. The message appears when you restore it.')}</p>}
       <div className="flex justify-between gap-2">
         <Button size="md" variant="ghost" className="px-1.5" disabled={!text || presets.includes(text) || presets.length >= 50} onClick={() => void updateSettings({ messagePresets: [...presets, text] })} data-testid="message-save">{t('Keep this text')}</Button>
@@ -80,12 +81,12 @@ export function MessageTool() {
   const state = hidden ? t('Message, hidden now') : left === null ? t('On screen until cleared') : t('On screen, {n} s left', { n: left });
   return (
     <div className="flex min-w-0 flex-1 basis-0 items-center gap-1.5" data-testid="message-zone">
-      <ToolPanel tool="message" title={t('Message to the congregation')} label={message ? `${state}: ${message.text}` : t('Message')}
+      <ToolPanel tool="message" title={t('Message to the congregation')}
         trigger={<><MessageSquareText size={17} className={cn('shrink-0 text-muted', message && (hidden ? 'text-warn' : 'text-live'))} aria-hidden />
           {message ? <span className="min-w-0"><span className="block truncate font-medium" data-testid="message-current">{message.text}</span><span className={cn('block truncate text-xs tabular-nums text-muted', hidden && 'text-warn')}>{state}</span></span> : <span className="truncate">{t('Message')}</span>}</>}>
         <Form current={message} />
       </ToolPanel>
-      {message && <button type="button" {...keepFocus} onClick={() => void clearMessage()} aria-label={t('Clear the message')} data-testid="message-clear" className={cn('flex h-9 shrink-0 items-center gap-1.5 rounded-sm border border-live px-2.5 font-medium hover:bg-hover', hidden && 'border-warn')}><X size={15} aria-hidden />{t('Clear')}</button>}
+      {message && <button type="button" {...keepFocus} onClick={(e) => { const keys = e.currentTarget === document.activeElement; void clearMessage().then(() => { if (keys) focusTool('message'); }); }} aria-label={t('Take down the message')} data-testid="message-clear" className={cn('flex h-11 shrink-0 items-center gap-1.5 rounded-sm border border-live px-2.5 font-medium hover:bg-hover', hidden && 'border-warn')}><X size={15} aria-hidden />{t('Take down')}</button>}
     </div>
   );
 }

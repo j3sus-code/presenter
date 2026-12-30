@@ -24,6 +24,7 @@ import { loadService, openPresentation } from '@/stores/workspace';
 import { IconButtonTrigger } from '../presentations/PresentationsPage';
 import { CommandButton, SaveState } from '../workspace/WorkspacePage';
 import { CountdownToStart } from '@/shell/tools/CountdownToStart';
+import { SecondTranslation } from '../bible/BibleOptionsEditor';
 import { ItemMusic, MusicSign } from './ItemMusic';
 import { useServiceRefs, type ServiceRefs } from './refs';
 import { BiblePicker } from './BiblePicker';
@@ -54,7 +55,7 @@ function Row({ item, start, refs, open, first, last, onToggle, onReplace, onMove
   return (
     <li ref={setNodeRef} id={`item-${item.id}`} style={{ transform: CSS.Translate.toString(transform), transition }} data-testid="service-item" className={cn('border-b border-line bg-booth', isDragging && 'relative z-10 bg-raised')}>
       <div className="flex min-h-12 items-center gap-2 pr-2">
-        <button type="button" ref={setActivatorNodeRef} {...attributes} {...listeners} aria-label={t('Move {title}', { title: item.title })} className="grid h-9 w-6 shrink-0 cursor-grab place-items-center rounded-sm text-muted hover:bg-hover hover:text-ink"><GripVertical size={15} aria-hidden /></button>
+        <button type="button" ref={setActivatorNodeRef} {...attributes} {...listeners} aria-label={t('Move {title}', { title: shownName(item.title) })} className="grid h-9 w-6 shrink-0 cursor-grab place-items-center rounded-sm text-muted hover:bg-hover hover:text-ink"><GripVertical size={15} aria-hidden /></button>
         <span className="w-16 shrink-0 whitespace-nowrap tabular-nums text-muted">{start}</span>
         <button type="button" onClick={onToggle} aria-expanded={open} className="flex min-h-10 min-w-0 flex-1 items-center gap-3 rounded-sm px-1.5 text-left hover:bg-hover">
           <Icon size={17} strokeWidth={1.8} className="shrink-0 text-muted" aria-hidden />
@@ -64,8 +65,8 @@ function Row({ item, start, refs, open, first, last, onToggle, onReplace, onMove
         </button>
         <MusicSign music={item.music} />
         {missing && <Button onClick={onReplace}>{t('Replace…')}</Button>}
-        <DurationInput label={t('Length of {title}', { title: item.title })} value={item.durationSec} onChange={(durationSec) => editItem(item.id, (i) => ({ ...i, durationSec }))} />
-        <Dropdown align="end" trigger={<IconButtonTrigger name={item.title} />} entries={[
+        <DurationInput label={t('Length of {title}', { title: shownName(item.title) })} value={item.durationSec} onChange={(durationSec) => editItem(item.id, (i) => ({ ...i, durationSec }))} />
+        <Dropdown align="end" trigger={<IconButtonTrigger name={shownName(item.title)} />} entries={[
           ...(jump ? [{ label: item.type === 'song' ? t('Edit song') : t('Edit presentation'), onSelect: jump }] : []), ...(item.type !== 'segment' ? [{ label: t('Replace…'), onSelect: onReplace }] : []),
           { label: t('Add after this'), items: addMenu }, null, { label: t('Move up'), disabled: first, onSelect: () => onMove(-1) }, { label: t('Move down'), disabled: last, onSelect: () => onMove(1) },
           { label: t('Duplicate'), onSelect: () => serviceDoc.edit((s) => ({ ...s, items: s.items.flatMap((i) => (i.id === item.id ? [i, { ...structuredClone(i), id: uid() }] : [i])) })) }, null,
@@ -77,6 +78,7 @@ function Row({ item, start, refs, open, first, last, onToggle, onReplace, onMove
           {item.type === 'song'
             ? <Field label={t('Arrangement')}>{(id) => <Select id={id} value={item.arrangementId ?? ''} onChange={(v) => editItem(item.id, (i) => (i.type === 'song' ? { ...i, arrangementId: v || null } : i))} options={[['', t('Whole song in order')], ...arrangements.map((a) => [a.id, shownName(a.name)] as const)]} />}</Field>
             : <Field label={t('Part of the service')}>{(id) => <Select id={id} value={item.segment} onChange={(segment) => editItem(item.id, (i) => ({ ...i, segment }))} options={entries(titles.segment)} />}</Field>}
+          {item.type === 'bible' && <SecondTranslation translations={refs.translations} firstId={item.passage.translationId} value={item.secondTranslationId} onChange={(secondTranslationId) => editItem(item.id, (i) => (i.type === 'bible' ? { ...i, secondTranslationId } : i))} testId="item-second" />}
           {item.type === 'segment' && <div className="col-span-2"><Switch label={t('Show the title on screen')} hint={t('When off, the screen stays blank during this item.')} checked={item.showTitle} onChange={(showTitle) => editItem(item.id, (i) => (i.type === 'segment' ? { ...i, showTitle } : i))} /></div>}
           <ItemMusic music={item.music} onChange={(music) => editItem(item.id, (i) => ({ ...i, music }))} />
           <Field label={t('Operator notes')} className="col-span-2">{(id) => <Textarea id={id} rows={2} value={item.notes} maxLength={20000} placeholder={t('Cues for you. The congregation never sees them.')} onChange={(e) => { const notes = e.target.value; editItem(item.id, (i) => ({ ...i, notes }), 'notes'); }} />}</Field>
@@ -87,7 +89,7 @@ function Row({ item, start, refs, open, first, last, onToggle, onReplace, onMove
 }
 
 /** after: the item to add behind; undefined means wherever the operator is working. */
-type Adding = { type: 'song' | 'bible' | 'presentation' | 'announcement'; replace: string | null; after?: string; initial?: string } | null;
+type Adding = { type: 'song' | 'bible' | 'presentation' | 'announcement'; replace: string | null; after?: string; initial?: string; second?: string | null } | null;
 
 /** Behind the given item, or else before the prayer and blessing that close the service. */
 function placeItem(items: ServiceItem[], item: ServiceItem, after: string | null): ServiceItem[] {
@@ -133,7 +135,7 @@ export function ServiceEditor({ service: s }: { service: Service }) {
     { label: t('Media…'), onSelect: () => void addMedia(null, after) }, { label: t('Announcements…'), onSelect: () => setAdding({ type: 'announcement', replace: null, after }) }, null,
     { label: t('Moment'), items: segmentKinds.map((k) => ({ label: titles.segment[k], onSelect: () => insert(newItem.segment(k), after) })) },
   ];
-  const replace = (i: ServiceItem) => { if (i.type === 'media') void addMedia(i.id); else if (i.type !== 'segment') setAdding({ type: i.type, replace: i.id, ...(i.type === 'bible' && { initial: i.title }) }); };
+  const replace = (i: ServiceItem) => { if (i.type === 'media') void addMedia(i.id); else if (i.type !== 'segment') setAdding({ type: i.type, replace: i.id, ...(i.type === 'bible' && { initial: i.title, second: i.secondTranslationId }) }); };
   const missing = s.items.filter((i) => refs.nameOf(i) === null);
 
   const copy = async (asTemplate: boolean) => {
@@ -155,7 +157,7 @@ export function ServiceEditor({ service: s }: { service: Service }) {
         <CommitInput required aria-label={t('Service name')} value={shownName(s.name)} maxLength={200} onCommit={(name) => serviceDoc.edit((x) => ({ ...x, name }))} title={s.name} className="-ml-2 h-8 flex-1 truncate border-transparent bg-transparent text-lg font-semibold" />
         <SaveState store={serviceDoc} />
         <CommandButton id="undo" icon={Undo2} /><CommandButton id="redo" icon={Redo2} />
-        <Dropdown align="end" trigger={<IconButtonTrigger name={s.name} />} entries={[{ label: t('Duplicate…'), onSelect: () => void copy(false) }, ...(s.isTemplate ? [] : [{ label: t('Save as template…'), onSelect: () => void copy(true) }]), { label: t('Export…'), onSelect: () => void serviceDoc.flush().then((ok) => ok && exported(api.services.export(s.id))) }, null, { label: s.isTemplate ? t('Delete template…') : t('Delete service…'), danger: true, onSelect: () => void remove() }]} />
+        <Dropdown align="end" trigger={<IconButtonTrigger name={shownName(s.name)} />} entries={[{ label: t('Duplicate…'), onSelect: () => void copy(false) }, ...(s.isTemplate ? [] : [{ label: t('Save as template…'), onSelect: () => void copy(true) }]), { label: t('Export…'), onSelect: () => void serviceDoc.flush().then((ok) => ok && exported(api.services.export(s.id))) }, null, { label: s.isTemplate ? t('Delete template…') : t('Delete service…'), danger: true, onSelect: () => void remove() }]} />
         {!s.isTemplate && <Button variant="primary" size="md" disabled={!s.items.length} onClick={() => void loadService(s.id)} data-testid="service-start"><Play size={15} aria-hidden />{t('Start service')}</Button>}
       </header>
       <div className="flex shrink-0 flex-wrap items-center gap-x-4 gap-y-2 border-b border-line bg-panel px-5 py-2">
@@ -182,7 +184,7 @@ export function ServiceEditor({ service: s }: { service: Service }) {
       {adding?.type === 'song' && <SongPicker onClose={() => setAdding(null)} onPick={(id, name) => put(newItem.song(id, name))} />}
       {adding?.type === 'presentation' && <PresentationPicker onClose={() => setAdding(null)} onPick={(id, name) => put(newItem.presentation(id, name))} />}
       {adding?.type === 'announcement' && <AnnouncementPicker onClose={() => setAdding(null)} onPick={(id, name) => put(newItem.announcement(id, name))} />}
-      {adding?.type === 'bible' && <BiblePicker initial={adding.initial} onClose={() => setAdding(null)} onPick={(p, title) => put(newItem.bible(p, title))} />}
+      {adding?.type === 'bible' && <BiblePicker initial={adding.initial} onClose={() => setAdding(null)} onPick={(p, title, second) => put(newItem.bible(p, title, second))} {...(adding.second !== undefined && { initialSecond: adding.second })} />}
     </>
   );
 }

@@ -23,6 +23,9 @@ export function todayAt(text: string): Date | null {
   return d;
 }
 
+/** What a time looks like while it is still being typed. */
+const PART_OF_TIME = /^\s*\d{0,2}([:.]\d?)?\s*$/;
+
 function Form() {
   const form = useTools((s) => s.countdown);
   const themes = useData((s) => s.themes);
@@ -42,7 +45,7 @@ function Form() {
       <Segmented stretch label={t('Count down')} value={form.until} onChange={(until) => patchCountdown({ until })} options={[{ value: 'length', label: t('For a set length') }, { value: 'time', label: t('Until a time'), testId: 'countdown-until-time' }]} />
       {form.until === 'length'
         ? <Field label={t('Length')}>{(id) => <LengthInput id={id} value={form.length} onChange={(length) => patchCountdown({ length })} choices={[1, 3, 5, 10]} testId="countdown-length" />}</Field>
-        : <Field label={t('Time today')} error={past ? t('That time has already passed today.') : null}>{(id) => <Input id={id} className="w-20 tabular-nums" value={form.time} placeholder="10:00" aria-invalid={past || (!!form.time.trim() && !end)} onFocus={(e) => e.target.select()} onChange={(e) => patchCountdown({ time: e.target.value })} data-testid="countdown-time" />}</Field>}
+        : <Field label={t('Time today')} error={past ? t('That time has already passed today.') : !PART_OF_TIME.test(form.time) && !end ? t('Write a time such as 10:00.') : null}>{(id) => <Input id={id} className="w-20 tabular-nums" value={form.time} placeholder="10:00" aria-invalid={past || (!!form.time.trim() && !end)} onFocus={(e) => e.target.select()} onChange={(e) => patchCountdown({ time: e.target.value })} onBlur={() => { if (/^\s*\d{1,2}\s*$/.test(form.time)) patchCountdown({ time: `${form.time.trim()}:00` }); }} data-testid="countdown-time" />}</Field>}
       <Field label={t('Words above the time')}>{(id) => <Input id={id} value={label} maxLength={100} onChange={(e) => patchCountdown({ label: e.target.value })} data-testid="countdown-label" />}</Field>
       <Segmented stretch label={t('Size')} value={form.mode} onChange={(mode) => patchCountdown({ mode })} options={[{ value: 'full', label: t('Whole screen') }, { value: 'corner', label: t('In the corner'), testId: 'countdown-corner' }]} />
       {form.mode === 'full' && <Field label={t('Theme')}>{(id) => <Select id={id} value={form.themeId} onChange={(themeId) => patchCountdown({ themeId })} options={[defaultThemeOption(findTheme(themes, defaults.song)), ...themeOptions(themes)]} />}</Field>}
@@ -66,13 +69,13 @@ function Running({ countdown: c }: { countdown: Countdown }) {
 function Face({ countdown: c }: { countdown: Countdown }) {
   const ms = useTimeLeft(c);
   const paused = c.endsAt === null;
-  return <TimerFace icon={paused ? Pause : Hourglass} text={paused ? t('Paused') : ms <= 0 ? t('Time is up') : t('Countdown')} time={formatClock(Math.max(0, ms))} />;
+  return <TimerFace name={t('Countdown')} icon={paused ? Pause : Hourglass} text={paused ? t('Paused') : ms <= 0 ? t('Time is up') : t('Countdown')} time={formatClock(Math.max(0, ms))} />;
 }
 
 export function CountdownTool() {
   const countdown = useLive((s) => s.state?.countdown ?? null);
   return (
-    <ToolPanel tool="countdown" title={t('Countdown for the congregation')} label={countdown ? t('Countdown, running') : t('Countdown')} className="w-44 shrink-0" trigger={countdown ? <Face countdown={countdown} /> : <TimerFace icon={Hourglass} text={t('Countdown')} />}>
+    <ToolPanel tool="countdown" title={t('Countdown for the congregation')} className="w-44 shrink-0" trigger={countdown ? <Face countdown={countdown} /> : <TimerFace icon={Hourglass} text={t('Countdown')} />}>
       {countdown ? <Running countdown={countdown} /> : <Form />}
     </ToolPanel>
   );

@@ -107,7 +107,6 @@ test.describe('L. Messages and timers', () => {
   });
 
   test('L7 pressing Enter twice in a panel does what the panel says and nothing else: nothing goes live and the song stays on its slide', async ({ chancel }) => {
-    test.fail(true, 'BUG-103: the first Enter closes the panel, so the second one is "Go live / send slide"');
     const { op } = chancel;
     const twice = async (text: string) => {
       await tool(op, 'message').click();
@@ -138,6 +137,75 @@ test.describe('L. Messages and timers', () => {
       await pastGuard(op);
       expect.soft((await live(op)).index, `slide after the ${name} panel`).toBe(index);
     }
+  });
+
+  test('L8 an open panel does not stop the clicker or Black; typing in it does, a question does, and Enter never sends', async ({ chancel }) => {
+    const { op } = chancel;
+    await presentSong(op);
+    const out = await chancel.audience();
+    let at = 1;
+    for (const name of ['message', 'countdown', 'sermon'] as const) {
+      await tool(op, name).click();
+      const panel = op.getByTestId(`panel-${name}`);
+      // As it opens, usually with the cursor in a text field.
+      await expect(panel).toBeVisible();
+      await press(op, 'PageDown');
+      at++;
+      await expect(liveStatus(op), `Page Down as ${name} opens`).toContainText(`Slide ${at} of 8`);
+      // Any button of the panel, so the focus is in it but not in a text field.
+      await panel.locator('button:enabled').last().focus();
+      await press(op, 'PageDown');
+      at++;
+      await expect(liveStatus(op), `Page Down with ${name} open`).toContainText(`Slide ${at} of 8`);
+      await op.keyboard.press('b');
+      await expect(out.root).toHaveAttribute('data-screen', 'black');
+      await op.keyboard.press('b');
+      await expect(out.root).toHaveAttribute('data-screen', 'slides');
+      await expect(panel).toBeVisible();
+      await op.keyboard.press('Enter');
+      await pastGuard(op);
+      expect((await live(op)).index, `Enter with ${name} open`).toBe(at - 1);
+      await op.keyboard.press('Escape');
+      await expect(panel).toHaveCount(0);
+    }
+    await tool(op, 'message').click();
+    await op.getByTestId('message-text').press('b');
+    await expect(op.getByTestId('message-text')).toHaveValue('b');
+    await expect(out.root).toHaveAttribute('data-screen', 'slides');
+    await op.keyboard.press('Escape');
+    await op.getByTestId('live-end').click();
+    await op.keyboard.press('PageDown');
+    await op.keyboard.press('b');
+    await pastGuard(op);
+    expect(await live(op)).toMatchObject({ index: at - 1, screen: 'slides' });
+    await op.getByTestId('confirm-cancel').click();
+    await press(op, 'PageDown'); // Straight after the question, the clicker is not held up.
+    await expect(liveStatus(op)).toContainText(`Slide ${at + 1} of 8`);
+  });
+
+  test('L9 the button of a message stays in charge after Enter, however long the second Enter takes; so it does after Take down', async ({ chancel }) => {
+    const { op } = chancel;
+    await presentSong(op);
+    const { index } = await live(op);
+    for (const gap of [80, 300, 800]) {
+      await tool(op, 'message').click();
+      await op.getByTestId('message-text').fill(`After ${gap}`);
+      await op.keyboard.press('Enter');
+      await op.waitForTimeout(gap);
+      await op.keyboard.press('Enter');
+      await pastGuard(op);
+      expect((await live(op)).index, `${gap} ms`).toBe(index);
+      if (await op.getByTestId('panel-message').count()) await closePanel(op, 'message');
+      await expect(tool(op, 'message')).toBeFocused();
+    }
+    await op.keyboard.press('Tab');
+    await expect(op.getByTestId('message-clear')).toBeFocused();
+    await op.keyboard.press('Enter');
+    await expect(op.getByTestId('message-clear')).toHaveCount(0);
+    await expect(tool(op, 'message')).toBeFocused();
+    await op.keyboard.press('Enter');
+    await pastGuard(op);
+    expect((await live(op)).index, 'after Take down').toBe(index);
   });
 
   test('L3 a countdown before the service: opens the window, message over it, minutes, pause, closing words; going live ends it', async ({ chancel }) => {

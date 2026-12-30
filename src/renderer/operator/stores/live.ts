@@ -64,7 +64,16 @@ export async function send(command: LiveCommand): Promise<LiveState | undefined>
 export const output = async (action: Promise<LiveState>): Promise<void> => { const next = await act(action); if (next) accept(next); };
 /** Sending the active cover again would uncover, which is what a toggle button wants. */
 export const cover = (screen: LiveScreen): void => { if (isShowing(useLive.getState().state)) void send({ type: 'screen', screen }); };
-export const restore = (): void => { const s = useLive.getState().state; if (s && isShowing(s) && s.screen !== 'slides') void send({ type: 'screen', screen: 'slides' }); };
+/** A countdown over the whole screen hides the slides just as black does. */
+export const countdownCovers = (s: LiveState | null | undefined): boolean => !!s?.live && s.screen === 'slides' && s.countdown?.mode === 'full';
+export const canRestore = (s: LiveState | null | undefined): boolean => !!s && isShowing(s) && (s.screen !== 'slides' || countdownCovers(s));
+/** Brings the slides back, whatever hides them. */
+export function restore(): void {
+  const s = useLive.getState().state;
+  if (!canRestore(s)) return;
+  if (countdownCovers(s)) void output(api.timers.stop('audience'));
+  else void send({ type: 'screen', screen: 'slides' });
+}
 export async function endLive(): Promise<void> {
   const now = useLive.getState().state;
   if (!isShowing(now)) return;

@@ -105,9 +105,11 @@ export async function addSong(op: Page, title: string): Promise<void> {
   await op.getByTestId('list-pick').filter({ hasText: title }).click();
   await expect(op.getByTestId('list-picker')).toHaveCount(0);
 }
-export async function addReading(op: Page, reference: string): Promise<void> {
+/** second: the name of the translation shown underneath. */
+export async function addReading(op: Page, reference: string, second?: string): Promise<void> {
   await op.getByTestId('service-add-bible').click();
   await op.getByTestId('bible-pick-reference').fill(reference);
+  if (second) await op.getByTestId('bible-pick-second').selectOption({ label: second });
   await op.getByTestId('bible-pick-add').click();
   await expect(op.getByTestId('bible-picker')).toHaveCount(0);
 }

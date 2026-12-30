@@ -50,14 +50,21 @@ function Face({ timer }: { timer: StageTimer }) {
   const paused = timer.endsAt === null;
   const phase = phaseOf(timer, ms);
   const text = paused ? t('Paused') : { normal: t('Sermon'), warn: t('Nearly over'), over: t('Over time') }[phase];
-  return <TimerFace icon={paused ? Pause : phase === 'normal' ? Timer : TriangleAlert} text={text} time={overtimeClock(ms)} {...(phase !== 'normal' && { tone: 'warn' as const })} />;
+  return <TimerFace name={t('Sermon timer')} icon={paused ? Pause : phase === 'normal' ? Timer : TriangleAlert} text={text} time={overtimeClock(ms)} {...(phase !== 'normal' && { tone: 'warn' as const })} />;
+}
+
+/** Read out once when the time is nearly over, and once when it is. */
+function PhaseSpoken({ timer }: { timer: StageTimer }) {
+  const phase = phaseOf(timer, useTimeLeft(timer));
+  return <p role="status" className="sr-only">{phase === 'normal' ? '' : phase === 'warn' ? t('Sermon timer: nearly over') : t('Sermon timer: over time')}</p>;
 }
 
 export function SermonTool() {
   const timer = useLive((s) => s.state?.stageTimer ?? null);
   return (
-    <ToolPanel tool="sermon" title={t('Sermon timer')} label={timer ? t('Sermon timer, running') : t('Sermon timer')} className="w-46 shrink-0" trigger={timer ? <Face timer={timer} /> : <TimerFace icon={Timer} text={t('Sermon timer')} />}>
+    <>{timer && <PhaseSpoken timer={timer} />}
+    <ToolPanel tool="sermon" title={t('Sermon timer')} className="w-46 shrink-0" trigger={timer ? <Face timer={timer} /> : <TimerFace icon={Timer} text={t('Sermon timer')} />}>
       {timer ? <Running timer={timer} /> : <Form />}
-    </ToolPanel>
+    </ToolPanel></>
   );
 }

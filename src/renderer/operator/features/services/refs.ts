@@ -24,6 +24,6 @@ export function useServiceRefs() {
     }
   };
   const arrangementsOf = (songId: string) => songs.data?.find((s) => s.id === songId)?.arrangements ?? [];
-  return { nameOf, arrangementsOf };
+  return { nameOf, arrangementsOf, translations: bibles.data ?? [] };
 }
 export type ServiceRefs = ReturnType<typeof useServiceRefs>;

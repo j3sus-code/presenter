@@ -10,7 +10,7 @@ import { cn } from '@/lib/cn';
 import { hintOf } from '@/lib/commands';
 import { clock, shownName } from '@/lib/format';
 import { useData } from '@/stores/data';
-import { cover, endLive, isShowing, liveGroup, onAirSlide, openAudience, restore, send, slideMedia, useLive } from '@/stores/live';
+import { canRestore, cover, endLive, isShowing, liveGroup, onAirSlide, openAudience, restore, send, slideMedia, useLive } from '@/stores/live';
 import { go, useNav } from '@/stores/nav';
 import { sendSelected, showLive, step, updateLive, usePlaylist, useWorkspace } from '@/stores/workspace';
 import { OutputPopover } from './OutputPopover';
@@ -139,7 +139,7 @@ export function LiveBar() {
         <div className="mx-1 h-10 w-px shrink-0 bg-line" />
         <div role="group" aria-label={t('Cover the screen')} className="flex shrink-0 gap-1.5">
           {toggle('black', t('Black'), Square)}{toggle('clear', t('Clear'), Eraser)}{toggle('logo', t('Logo'), Church)}
-          <BarButton icon={Undo2} label={t('Restore')} action="restore" testId="live-restore" className="w-15" disabled={!showing || state?.screen === 'slides'} onClick={restore} />
+          <BarButton icon={Undo2} label={t('Restore')} action="restore" testId="live-restore" className="w-15" disabled={!canRestore(state)} onClick={restore} />
         </div>
         <div className="flex shrink-0 items-center justify-end gap-1.5">
           <OutputPopover />

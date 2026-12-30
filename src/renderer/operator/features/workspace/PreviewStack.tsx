@@ -8,7 +8,7 @@ import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/cn';
 import { shownLabel, slideNumber } from '@/lib/format';
 import { useData } from '@/stores/data';
-import { isShowing, onAirSlide, openAudience, useLive } from '@/stores/live';
+import { countdownCovers, isShowing, onAirSlide, openAudience, useLive } from '@/stores/live';
 import { liveIndexIn, usePlaylist, useWorkspace } from '@/stores/workspace';
 
 type Tone = 'live' | 'next' | 'covered' | 'off';
@@ -24,7 +24,7 @@ function Frame({ title, note, tone, children, width, height, testId }: { title: 
 }
 
 /** Something hides the slide on air: a cover, or a countdown over the whole screen. */
-export const isCovered = (s: LiveState | null): boolean => !!s && (s.screen !== 'slides' || (s.live && s.countdown?.mode === 'full'));
+export const isCovered = (s: LiveState | null): boolean => !!s && (s.screen !== 'slides' || countdownCovers(s));
 /** The one name for what the audience gets, used by the preview and the notes beneath it. */
 export function onAirTitle(s: LiveState | null, dark: boolean): string {
   if (dark) return t('Not showing');

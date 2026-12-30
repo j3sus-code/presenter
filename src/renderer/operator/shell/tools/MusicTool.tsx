@@ -1,4 +1,4 @@
-import { ListMusic, Music4, Pause, Play, Repeat, Repeat1, SkipBack, SkipForward, TrendingDown, Volume2 } from 'lucide-react';
+import { ListMusic, Music4, Pause, Play, Repeat, Repeat1, SkipBack, SkipForward, TrendingDown } from 'lucide-react';
 import { useState } from 'react';
 import { t } from '@shared/i18n';
 import type { MusicState } from '@shared/live';
@@ -10,7 +10,7 @@ import { cn } from '@/lib/cn';
 import { clock } from '@/lib/format';
 import { chooseMusic, music, playMusic, useMusic } from '@/stores/music';
 import { closeTool } from '@/stores/tools';
-import { ToolPanel } from './parts';
+import { focusTool, ToolPanel } from './parts';
 
 export function musicStatus(m: MusicState): string {
   if (m.problem) return m.problem;
@@ -55,8 +55,8 @@ function Panel({ m }: { m: MusicState }) {
         <Segmented label={t('Repeat')} className="ml-auto" value={m.repeat} onChange={(r) => void music.repeat(r)} options={[{ value: 'off', label: t('Play once') }, { value: 'all', label: t('Repeat all'), icon: <Repeat size={15} aria-hidden /> }, { value: 'one', label: t('Repeat one'), icon: <Repeat1 size={15} aria-hidden /> }]} />
       </div>
       <div className="flex justify-between gap-2">
-        <Button size="md" variant="ghost" onClick={() => { closeTool(); void music.stop(); }} data-testid="music-stop">{t('Close the music')}</Button>
-        <Button size="md" onClick={() => { closeTool(); void chooseMusic(); }} data-testid="music-choose"><ListMusic size={15} aria-hidden />{t('Choose music…')}</Button>
+        <Button size="md" variant="ghost" onClick={() => { closeTool(); void music.stop().then(() => focusTool('music')); }} data-testid="music-stop">{t('Close the music')}</Button>
+        <Button size="md" onClick={() => { closeTool(); void chooseMusic().then(() => focusTool('music')); }} data-testid="music-choose"><ListMusic size={15} aria-hidden />{t('Choose music…')}</Button>
       </div>
     </>
   );
@@ -71,20 +71,20 @@ export function MusicTool() {
   return (
     <section aria-label={t('Background music')} data-testid="music-player" data-playing={!!m?.playing} className="flex w-[400px] shrink-0 items-center min-[1400px]:w-[480px]">
       {!loaded || !m ? (
-        <button type="button" {...keepFocus} onClick={() => void chooseMusic()} data-testid="music-choose" className="flex h-11 min-w-0 items-center gap-2 rounded-sm px-2.5 text-left hover:bg-hover">
+        <button type="button" {...keepFocus} data-tool="music" onClick={() => void chooseMusic().then(() => focusTool('music'))} data-testid="music-choose" className="flex h-11 min-w-0 items-center gap-2 rounded-sm px-2.5 text-left hover:bg-hover">
           <Music4 size={17} className="shrink-0 text-muted" aria-hidden /><span className="min-w-0"><span className="block truncate">{t('Background music')}</span>{m?.problem && <span className="block truncate text-xs text-warn">{m.problem}</span>}</span>
         </button>
       ) : (
         <>
           <Tip label={m.playing ? t('Pause the music') : t('Play the music')} side="top"><button type="button" {...keepFocus} className={square} aria-label={m.playing ? t('Pause the music') : t('Play the music')} onClick={() => void music.toggle()} data-testid="music-toggle">{m.playing ? <Pause size={17} aria-hidden /> : <Play size={17} aria-hidden />}</button></Tip>
-          <ToolPanel tool="music" title={t('Background music')} label={t('Background music: {name}. {state}', { name: track?.name ?? '', state: musicStatus(m) })} className="flex-1" trigger={<><Music4 size={17} className="shrink-0 text-muted max-[1399px]:hidden" aria-hidden />
+          <ToolPanel tool="music" title={t('Background music')} label={t('Background music: {name}. {state}', { name: track?.name ?? '', state: musicStatus(m) })} className="flex-1" trigger={<><Music4 size={17} className="shrink-0 text-muted" aria-hidden />
             <span className="min-w-0"><span className="block truncate font-medium">{track?.name}</span><span className={cn('block truncate text-xs text-muted', m.problem && 'text-warn')} data-testid="music-status">{musicStatus(m)}</span></span></>}>
             <Panel m={m} />
           </ToolPanel>
           <Tip label={t('Next track')} side="top"><button type="button" {...keepFocus} className={square} aria-label={t('Next track')} onClick={() => void music.next()} data-testid="music-next"><SkipForward size={17} aria-hidden /></button></Tip>
           <Tip label={t('Fade the music out')} side="top"><button type="button" {...keepFocus} className={square} aria-label={t('Fade the music out')} disabled={!m.playing || m.fading} onClick={() => void music.fadeOut()} data-testid="music-fade"><TrendingDown size={17} aria-hidden /></button></Tip>
-          <Volume2 size={15} className="ml-1 shrink-0 text-muted" aria-hidden />
-          <Range aria-label={t('Music volume')} className="ml-1.5 h-11 w-20 shrink-0 min-[1400px]:w-28" step={0.05} value={volume ?? m.volume} onChange={(v) => { setVolume(v); void music.volume(v).then(() => setVolume(null)); }} data-testid="music-volume" />
+          <Music4 size={14} className="ml-1 shrink-0 text-muted" aria-hidden />
+          <Range aria-label={t('Music volume')} className="ml-1.5 h-11 w-16 shrink-0 min-[1400px]:w-28" step={0.05} value={volume ?? m.volume} onChange={(v) => { setVolume(v); void music.volume(v).then(() => setVolume(null)); }} data-testid="music-volume" />
         </>
       )}
     </section>

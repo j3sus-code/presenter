@@ -11,6 +11,7 @@ import { ContextMenu, type MenuEntry } from '@/components/ui/menu';
 import { labelKind, shownLabel, shownName, slideNumber } from '@/lib/format';
 import { cn } from '@/lib/cn';
 import { hintOf } from '@/lib/commands';
+import { doubleClicked } from '@/lib/overlays';
 import { dragSpeech, sortableRole } from '@/lib/dnd';
 import { useData } from '@/stores/data';
 import { useLive } from '@/stores/live';
@@ -53,7 +54,7 @@ const Thumb = memo(function Thumb({ slide, index, width, height, live, covered, 
     <ContextMenu entries={() => menuFor(index, editable)} onOpen={() => { if (!useWorkspace.getState().selection.includes(slide.id)) W.select(index); }}>
       <div ref={(n) => { setNodeRef(n); ref.current = n; }} role="option" aria-selected={selected || armed} aria-current={live ? 'true' : undefined} aria-label={[slideNumber(index), shownLabel(slide.label), badge].filter(Boolean).join(', ')}
         tabIndex={armed ? 0 : -1} data-testid="slide-thumb" data-index={index} data-live={live} data-selected={armed} data-slide-id={slide.id}
-        onPointerDown={(e) => { if (e.target !== e.currentTarget.querySelector('[data-grip]')) listeners?.onPointerDown?.(e); }} onClick={(e) => click(e, index)} onDoubleClick={() => { W.select(index); if (rail) return; void W.sendSelected(index); }}
+        onPointerDown={(e) => { if (e.target !== e.currentTarget.querySelector('[data-grip]')) listeners?.onPointerDown?.(e); }} onClick={(e) => click(e, index)} onDoubleClick={(e) => { if (!doubleClicked(e.currentTarget)) return; W.select(index); if (rail) return; void W.sendSelected(index); }}
         style={{ transform: CSS.Translate.toString(transform), transition }} className={cn('group relative scroll-my-4 rounded-sm outline-offset-2', isDragging && 'z-10 opacity-70')}>
         <div className={cn('relative overflow-hidden rounded-sm border-2 border-transparent', selected && 'border-ink', armed && 'border-next', live && (dark ? 'border-warn' : 'border-live'))}>
           <LazySlide slide={slide} width={width} height={height} hints={editable} />

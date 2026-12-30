@@ -113,7 +113,7 @@ export function MediaPage() {
             <ul aria-label={tn(list.data.length, '{n} file', '{n} files')} className="grid grid-cols-[repeat(auto-fill,minmax(160px,1fr))] gap-3">
               {list.data.map((a) => (
                 <li key={a.id} data-testid="media-card" className={cn('group relative rounded-sm border border-transparent p-1 hover:bg-hover', a.id === picked && 'border-ink bg-raised')}>
-                  <button type="button" onClick={() => setPicked(a.id)} onDoubleClick={() => setPreview(a.id)} aria-pressed={a.id === picked} aria-label={`${a.name}, ${a.type}`} className="block w-full rounded-sm text-left">
+                  <button type="button" onClick={() => setPicked(a.id)} onDoubleClick={() => setPreview(a.id)} aria-pressed={a.id === picked} aria-label={`${a.name}, ${{ image: t('Picture'), video: t('Video'), audio: t('Audio') }[a.type]}`} className="block w-full rounded-sm text-left">
                     <span className="relative block"><MediaThumb asset={a} className="aspect-video w-full rounded-[3px] bg-black" />{a.durationSec !== null && <span className="absolute bottom-1 right-1 rounded-[3px] bg-black/80 px-1 text-xs tabular-nums">{clock(a.durationSec)}</span>}</span>
                     <span className="mt-1 flex h-5 items-center gap-1 px-0.5"><span className="truncate">{a.name}</span>{!a.available && <TriangleAlert size={13} className="ml-auto shrink-0 text-warn" aria-label={t('File missing')} />}</span>
                   </button>
