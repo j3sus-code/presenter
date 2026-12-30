@@ -41,7 +41,7 @@ export const liveCommandSchema: z.ZodType<LiveCommand> = z.discriminatedUnion('t
 export interface AppInfo { version: string; platform: string; dataDir: string; ffmpegAvailable: boolean }
 /** Result of any action that opens a file dialog. null = the user cancelled. */
 export type SavedFile = { path: string } | null;
-export interface ImportSummary { imported: number; names: string[]; ids: string[]; warnings: string[] }
+export interface ImportSummary { imported: number; names: string[]; ids: string[]; /** What was lost or left out. */ warnings: string[]; /** What is good to know, though nothing was lost. */ notes: string[] }
 /** A document picked for import. Nothing is imported until documents.import names its ticket. */
 export interface OpenedDocument {
   ticket: string; fileName: string; type: 'chancel' | 'pdf' | 'pptx';

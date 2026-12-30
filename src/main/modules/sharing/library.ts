@@ -38,10 +38,18 @@ export class LocalLibrary {
   constructor(private readonly d: LocalDeps) {}
 
   forget(): void { this.cache.clear(); }
+  /** A decision about this document did not hold: work it out from the start next time. */
+  forgetOne(area: SharedArea, id: string): void { this.cache.delete(`${area}:${id}`); }
 
   /** Ids with something that changes at every save. */
   stamps(area: SharedArea): { id: string; stamp: string }[] {
     if (area === 'media') return this.d.db.all<{ id: string; stamp: string }>("SELECT id, name || '|' || category || '|' || file_sha AS stamp FROM media_assets");
+    if (area === 'services') {
+      // What a service looks like to others also depends on the translations known here, so they belong to its stamp.
+      this.rememberTranslations();
+      const known = this.d.db.all<{ id: string; code: string }>('SELECT id, code FROM share_translations ORDER BY id').map((x) => `${x.id}=${x.code}`).join();
+      return this.d.db.all<{ id: string; at: string }>('SELECT id, updated_at AS at FROM services').map((r) => ({ id: r.id, stamp: `${r.at}|${known}` }));
+    }
     return this.d.db.all<{ id: string; stamp: string }>(`SELECT id, updated_at AS stamp FROM ${TABLES[area]} ${area === 'themes' ? 'WHERE built_in = 0' : ''}`);
   }
 
@@ -53,7 +61,7 @@ export class LocalLibrary {
     if (!doc) return null;
     const local: Local = { hash: hashOf(area, doc), name: nameOf(doc), sample: area === 'songs' ? isSample(this.d.songs.get(id)) : area === 'services' && isSampleTemplate(this.d.services.get(id)) };
     // Two saves within the same moment have the same time, so only a time well in the past is trusted.
-    if (area === 'media' || Date.now() - Date.parse(stamp) > 2000) this.cache.set(key, { stamp, local });
+    if (area === 'media' || Date.now() - Date.parse(stamp.split('|')[0]!) > 2000) this.cache.set(key, { stamp, local });
     return local;
   }
   /** Read again now, for a decision that cannot wait for the next round. */
@@ -64,13 +72,15 @@ export class LocalLibrary {
     return new Set(this.d.db.all<{ id: string }>("SELECT ref_id AS id FROM service_items WHERE type = 'song' UNION SELECT song_id FROM presentations WHERE song_id IS NOT NULL").map((r) => r.id));
   }
 
+  nameOf(area: SharedArea, id: string): string { const doc = this.portable(area, id); return doc ? nameOf(doc) : id; }
+
   portable(area: SharedArea, id: string): Doc | null {
     switch (area) {
       case 'songs': return this.d.songs.find(id);
       case 'presentations': return this.d.presentations.find(id);
       case 'announcements': return this.d.announcements.find(id);
       case 'themes': { const theme = this.d.themes.find(id); return theme && !theme.builtIn ? theme : null; }
-      case 'services': { const s = this.d.services.find(id); return s && this.withTranslations(s, (x) => this.codeOf(x)); }
+      case 'services': { this.rememberTranslations(); const s = this.d.services.find(id); return s && this.withTranslations(s, (x) => this.codeOf(x)); }
       case 'media': {
         const [m, file] = [this.d.media.find(id), this.d.media.originalFile(id)];
         return m && file ? { id, name: m.name, category: m.category, originalName: m.originalName, sha256: file.sha, ext: extname(file.path).slice(1), size: m.size } satisfies MediaData : null;
@@ -105,8 +115,8 @@ export class LocalLibrary {
   async remove(area: SharedArea, id: string): Promise<void> { await this.d[area].remove(id); }
   updatedAt(area: DocArea, id: string): string | null { return this.d.db.get<{ at: string }>(`SELECT updated_at AS at FROM ${TABLES[area]} WHERE id = ?`, id)?.at ?? null; }
 
-  /** Must run before services are compared: a removed translation is otherwise nameless. */
-  rememberTranslations(): void {
+  /** A translation removed later would otherwise be nameless. */
+  private rememberTranslations(): void {
     for (const x of this.d.bible.translations()) this.d.db.run('INSERT INTO share_translations (id, code) VALUES (?, ?) ON CONFLICT (id) DO UPDATE SET code = excluded.code', x.id, x.code.toLowerCase());
   }
   private codeOf(id: string): string {

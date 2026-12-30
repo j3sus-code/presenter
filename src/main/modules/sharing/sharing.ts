@@ -6,14 +6,14 @@ import { z } from 'zod';
 import { t } from '../../../shared/i18n';
 import { uid } from '../../../shared/model';
 import { sharedAreas, type SharedArea, type SharingConflict, type SharingOffer, type SharingStatus } from '../../../shared/sharing';
-import { toUserMessage, UserError } from '../../core/errors';
+import { codeOf, toUserMessage, UserError } from '../../core/errors';
 import type { Logger } from '../../core/logger';
 import type { DataPaths } from '../../core/paths';
 import { breathe, nowIso, parseJson } from '../../core/text';
 import type { Backups } from '../backup';
 import type { LiveController } from '../live';
 import type { MusicController } from '../music';
-import { FOLDER_NAME, safeId, ShareFolder, type Item } from './folder';
+import { FOLDER_NAME, FolderGone, safeId, ShareFolder, type Item } from './folder';
 import { LocalLibrary, nameOf, type DocArea, type Local, type LocalDeps, type MediaData } from './library';
 import { decide, history, tooManyDeletions, type Action, type Base, type There } from './planner';
 
@@ -24,10 +24,12 @@ const REREAD_MS = 30 * 60_000;
 const HERE_I_AM_MS = 10 * 60_000;
 const MARKER_DAYS = 180;
 const MAX_PROBLEMS = 20;
+/** Rounds a document may stay unsettled before the operator hears of it. */
+const STUCK_ROUNDS = 3;
 /** What others refer to comes first, so a service rarely arrives before its songs. */
 const ORDER: readonly SharedArea[] = ['media', 'themes', 'songs', 'presentations', 'announcements', 'services'];
 
-const configSchema = z.object({ computerId: z.string().refine(safeId), computerName: z.string().trim().min(1).max(60), folder: z.string().max(4096).nullable(), shareId: z.string().refine(safeId).nullable(), lastSync: z.string().max(40).nullable() });
+const configSchema = z.object({ computerId: z.string().refine(safeId), computerName: z.string().trim().min(1).max(60), folder: z.string().max(4096).nullable(), shareId: z.string().refine(safeId).nullable(), lastSync: z.string().max(40).nullable(), /** Sharing ended because of a restore; said until the operator joins again or leaves. */ restored: z.boolean().default(false) });
 type Config = z.infer<typeof configSchema>;
 interface Step { area: SharedArea; id: string; action: Action; here: Local | null; base: Base | null; there: There | null }
 /** What was read from one file. `there` null = not usable. */
@@ -61,7 +63,9 @@ export class Sharing {
   /** Deletions held back until the operator decides, and what was decided. */
   private held: { area: SharedArea; id: string; name: string }[] = [];
   private answer: { choice: 'delete' | 'keep'; keys: Set<string> } | null = null;
-  private notice: string | null = null;
+  /** Documents that could not be settled, and for how many rounds in the same state. */
+  private stuck = new Map<string, { state: string; rounds: number }>();
+  private deferred = new Map<string, Step>();
   private running: Promise<void> | null = null;
   private again = false;
   private stopper = new AbortController();
@@ -89,7 +93,7 @@ export class Sharing {
       state: this.state, folder: this.config.folder, computerName: this.config.computerName, lastSync: this.config.lastSync, waiting: this.folder ? this.waiting : 0, progress: this.progress, computers: this.folder ? this.computers.map(({ name, lastSeen, thisOne }) => ({ name, lastSeen, thisOne })) : [],
       conflicts: this.d.db.all<SharingConflict>('SELECT id, area, name, copy_name AS copyName, at FROM share_conflicts ORDER BY at DESC').map((c) => ({ ...c })),
       deletions: areas.map((area) => { const list = this.held.filter((x) => x.area === area); return { area, count: list.length, names: list.slice(0, 50).map((x) => x.name) }; }),
-      problems: [...(this.notice ? [this.notice] : []), ...this.problems],
+      problems: [...(this.config.restored ? [t('Sharing was turned off because a backup was restored. Join the shared library again when everything is as it should be.')] : []), ...this.problems],
     };
   }
 
@@ -107,6 +111,7 @@ export class Sharing {
     if (look.kind === 'none' && basename(picked) !== FOLDER_NAME) { folder = new ShareFolder(join(picked, FOLDER_NAME)); look = await folder.look(); if (look.kind === 'unreadable') look = { kind: 'none' }; }
     if (look.kind === 'unreadable') throw new UserError(t('This folder cannot be read. Check that it is connected.'));
     if (look.kind === 'newer') throw new UserError(t('This shared library was made by a newer version of Chancel. Install the latest version on this computer.'));
+    if (look.kind === 'none' && (await folder.hasRemains())) throw new UserError(t('This folder holds part of a shared library, but its main file is missing. It may still be arriving. Wait a little, or choose another folder.'));
     const there: SharingOffer['there'] = {};
     let computers: string[] = [];
     if (look.kind === 'share') {
@@ -136,8 +141,7 @@ export class Sharing {
     this.setShareInDb(look.id);
     this.folder = folder;
     this.offered = null;
-    this.notice = null;
-    this.save({ folder: folder.root, shareId: look.id, lastSync: null });
+    this.save({ folder: folder.root, shareId: look.id, lastSync: null, restored: false });
     this.set('idle');
     this.wake(0);
     return this.status();
@@ -147,7 +151,7 @@ export class Sharing {
     await this.interrupt();
     this.reset();
     this.folder = null;
-    this.save({ folder: null, shareId: null, lastSync: null });
+    this.save({ folder: null, shareId: null, lastSync: null, restored: false });
     return this.set('off');
   }
 
@@ -200,8 +204,7 @@ export class Sharing {
       if (!this.folder) return;
       this.reset();
       this.folder = null;
-      this.save({ folder: null, shareId: null, lastSync: null });
-      this.notice = t('Sharing was turned off because a backup was restored. Join the shared library again when everything is as it should be.');
+      this.save({ folder: null, shareId: null, lastSync: null, restored: true });
       this.set('off');
     } finally { this.suspended = false; }
   }
@@ -225,8 +228,10 @@ export class Sharing {
       this.progress = null;
       if (this.closed || this.suspended) return;
       if (e instanceof Interrupted || this.stopper.signal.aborted) { this.set(this.d.live.state.live ? 'paused' : 'idle'); return; }
-      this.d.log.error('Syncing the shared library failed', e);
-      this.problems = [toUserMessage(e)];
+      // A folder that vanished in the middle is simply out of reach.
+      const gone = e instanceof FolderGone || codeOf(e) === 'ENOENT';
+      if (!gone) this.d.log.error('Syncing the shared library failed', e);
+      this.problems = gone ? [] : [toUserMessage(e)];
       this.set('unreachable');
     }).finally(() => {
       this.running = null;
@@ -261,7 +266,7 @@ export class Sharing {
     if (this.shareInDb() !== look.id) { this.clearBase(); this.setShareInDb(look.id); }
     this.set('syncing');
     this.problems = [];
-    this.library.rememberTranslations();
+    this.deferred.clear();
     await folder.prepare();
     if (Date.now() - this.rereadAt > REREAD_MS || Date.now() < this.rereadAt) { this.files.clear(); this.rereadAt = Date.now(); }
 
@@ -298,6 +303,7 @@ export class Sharing {
     this.progress = null;
     this.countWaiting();
     this.save({ lastSync: nowIso() });
+    this.reportStuck(held);
     this.held = steps.filter((s) => held.has(keyOf(s))).map((s) => ({ area: s.area, id: s.id, name: s.here?.name ?? s.id }));
     this.set(this.held.length ? 'asking' : 'idle');
   }
@@ -373,8 +379,31 @@ export class Sharing {
     const stamp = await folder.stampOf(s.area, s.id);
     this.check();
     const same = stamp === (this.files.get(keyOf(s))?.stamp ?? null);
-    if (!same) this.again = true;
+    if (!same) this.later(s);
     return same;
+  }
+
+  /** The plan no longer fits. Everything remembered about the document is dropped, so the next round decides on fresh facts. */
+  private later(s: Step): false {
+    this.library.forgetOne(s.area, s.id);
+    this.files.delete(keyOf(s));
+    this.deferred.set(keyOf(s), s);
+    if ((this.stuck.get(keyOf(s))?.rounds ?? 0) < STUCK_ROUNDS) this.again = true;
+    return false;
+  }
+
+  /** Whatever the reason: a document that stays unsettled round after round is reported, never just waited for. */
+  private reportStuck(held: ReadonlySet<string>): void {
+    const now = new Map([...this.unsent(), ...[...this.deferred].map(([key, s]) => [key, { state: 'deferred', name: s.here?.name || this.library.nameOf(s.area, s.id) }] as const)]);
+    const before = this.stuck;
+    this.stuck = new Map();
+    for (const [key, { state, name }] of now) {
+      if (held.has(key)) continue;
+      const known = before.get(key);
+      const rounds = known?.state === state ? known.rounds + 1 : 1;
+      this.stuck.set(key, { state, rounds });
+      if (rounds >= STUCK_ROUNDS) this.problem(t('“{name}” is still not the same on all computers. Chancel keeps trying. If this does not go away, open it here, change something and save it.', { name }));
+    }
   }
 
   private async send(folder: ShareFolder, s: Step): Promise<void> {
@@ -408,7 +437,8 @@ export class Sharing {
   }
 
   private async deleteHere(s: Step): Promise<boolean> {
-    if (this.library.hashNow(s.area, s.id) !== s.here?.hash) return false;
+    if (this.library.hashNow(s.area, s.id) !== s.here?.hash) return this.later(s);
+    // Playing right now; the next round tries again.
     if (s.area === 'media' && this.d.music.uses(s.id)) return false;
     this.d.db.run('DELETE FROM share_base WHERE area = ? AND id = ?', s.area, s.id);
     await this.library.remove(s.area, s.id);
@@ -421,7 +451,7 @@ export class Sharing {
     this.check();
     const read = item && !item.deleted ? this.library.read(area, s.id, item.data) : null;
     // Both sides may have moved on since the plan was made; then the next round decides anew.
-    if (!item || read?.hash !== s.there!.hash || this.library.hashNow(area, s.id) !== (s.here?.hash ?? null)) { this.again = true; return false; }
+    if (!item || read?.hash !== s.there!.hash || this.library.hashNow(area, s.id) !== (s.here?.hash ?? null)) return this.later(s);
     this.d.db.tx(() => {
       if (s.action === 'conflict') this.keepCopy(area, s.id, this.config.computerName);
       this.library.save(area, read.doc);
@@ -435,7 +465,7 @@ export class Sharing {
     const item = await folder.item('media', s.id);
     this.check();
     const read = item && !item.deleted ? this.library.read('media', s.id, item.data) : null;
-    if (!item || read?.hash !== s.there!.hash) { this.again = true; return false; }
+    if (!item || read?.hash !== s.there!.hash) return this.later(s);
     const data = read.doc as unknown as MediaData;
     const mine = this.library.portable('media', s.id) as unknown as MediaData | null;
     const done = () => this.setBase(s, read.hash, history(s.base?.seen, item.seen));
@@ -497,15 +527,17 @@ export class Sharing {
   private setBase(s: Pick<Step, 'area' | 'id'>, hash: string, seen: string[], takenAt: string | null = null, from: string | null = null): void {
     this.d.db.run('INSERT OR REPLACE INTO share_base (area, id, hash, seen, taken_at, taken_from) VALUES (?, ?, ?, ?, ?, ?)', s.area, s.id, hash, JSON.stringify(seen), takenAt, from);
   }
-  private countWaiting(): void {
-    let n = 0;
+  /** What this computer has and the folder does not, or not in this version. */
+  private unsent(): Map<string, { state: string; name: string }> {
+    const out = new Map<string, { state: string; name: string }>();
     for (const area of sharedAreas) {
       const [here, bases] = [this.here(area), this.bases(area)];
-      for (const [id, local] of here) if (bases.get(id)?.hash !== local.hash) n++;
-      for (const id of bases.keys()) if (!here.has(id)) n++;
+      for (const [id, local] of here) if (bases.get(id)?.hash !== local.hash) out.set(`${area}:${id}`, { state: local.hash, name: local.name });
+      for (const id of bases.keys()) if (!here.has(id)) out.set(`${area}:${id}`, { state: 'deleted', name: id });
     }
-    this.waiting = n;
+    return out;
   }
+  private countWaiting(): void { this.waiting = this.unsent().size; }
 
   private copyName(name: string, computer: string): string { return t('{name} (from {computer})', { name: name.slice(0, 120), computer }); }
   private keepCopy(area: DocArea, id: string, computer: string): void {
@@ -526,6 +558,8 @@ export class Sharing {
     this.d.db.run("DELETE FROM meta WHERE key = 'share:id'");
     this.files.clear();
     this.library.forget();
+    this.stuck.clear();
+    this.deferred.clear();
     this.rereadAt = 0;
     this.greetedAt = -Infinity;
     [this.held, this.problems, this.computers, this.answer, this.waiting, this.progress] = [[], [], [], null, 0, null];
@@ -551,7 +585,7 @@ export class Sharing {
 
   private load(): Config {
     try { return configSchema.parse(parseJson(readFileSync(this.d.paths.sharing, 'utf8'), 'sharing.json')); } catch {
-      return { computerId: randomUUID(), computerName: this.d.hostName.trim().slice(0, 60) || 'Chancel', folder: null, shareId: null, lastSync: null };
+      return { computerId: randomUUID(), computerName: this.d.hostName.trim().slice(0, 60) || 'Chancel', folder: null, shareId: null, lastSync: null, restored: false };
     }
   }
   private save(patch: Partial<Config>): void {

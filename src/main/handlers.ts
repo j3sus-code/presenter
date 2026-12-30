@@ -72,11 +72,11 @@ export function createHandlers(core: AppCore, displays: DisplayManager, shell: S
   const importFiles = async (o: Parameters<Shell['openFiles']>[0], read: (path: string) => Promise<ImportSummary>): Promise<ImportSummary | null> => {
     const files = await shell.openFiles(o);
     if (!files?.length) return null;
-    const total: ImportSummary = { imported: 0, names: [], ids: [], warnings: [] };
+    const total: ImportSummary = { imported: 0, names: [], ids: [], warnings: [], notes: [] };
     for (const f of files) {
       try {
         const r = await read(f);
-        total.imported += r.imported; total.names.push(...r.names); total.ids.push(...r.ids); total.warnings.push(...r.warnings);
+        total.imported += r.imported; total.names.push(...r.names); total.ids.push(...r.ids); total.warnings.push(...r.warnings); total.notes.push(...r.notes);
       } catch (e) {
         if (files.length === 1) throw e;
         if (!(e instanceof UserError)) core.log.error('Import failed', e);
@@ -95,7 +95,7 @@ export function createHandlers(core: AppCore, displays: DisplayManager, shell: S
       const left = found.skipped + failed;
       return {
         imported: added.length, names: added.map((s) => s.title), ids: added.map((s) => s.id),
-        warnings: [...(existing ? [tn(existing, '{n} already in the library, left as it is.', '{n} already in the library, left as they are.')] : []), ...(left ? [t('{n} without usable lyrics, left out.', { n: left })] : [])],
+        warnings: [...(existing ? [tn(existing, '{n} already in the library, left as it is.', '{n} already in the library, left as they are.')] : []), ...(left ? [t('{n} without usable lyrics, left out.', { n: left })] : [])], notes: [],
       };
     }
     const data = await readFile(path);
@@ -104,7 +104,7 @@ export function createHandlers(core: AppCore, displays: DisplayManager, shell: S
     const text = decodeText(data);
     const title = basename(path, extname(path));
     const song = songs.save(/^\s*(\uFEFF)?</.test(text) ? songFromOpenLyrics(text, title) : songFromText(text, title));
-    return { imported: 1, names: [song.title], ids: [song.id], warnings: [] };
+    return { imported: 1, names: [song.title], ids: [song.id], warnings: [], notes: [] };
   };
 
   const mustNotBeLive = () => { if (live.state.live) throw new UserError(t('A presentation is live. Stop the live output before restoring a backup.')); };

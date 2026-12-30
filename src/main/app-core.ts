@@ -136,7 +136,11 @@ export function createCore(o: CoreOptions) {
     emit('live.state', s);
   });
 
-  const documents = new Documents({ archive, media, presentations, paths, pdf: o.pdf ?? NO_PDF, office: o.office, progress: (p) => emit('documents.progress', p) });
+  const documents = new Documents({ archive, media, presentations, paths, pdf: o.pdf ?? NO_PDF, office: o.office, atomically: (work) => db.tx(work), unfinished: {
+    read: () => { const row = db.get<{ value: string }>("SELECT value FROM meta WHERE key = 'import:unfinished'"); return row ? (JSON.parse(row.value) as string[]) : []; },
+    write: (ids) => { if (ids.length) db.run("INSERT OR REPLACE INTO meta (key, value) VALUES ('import:unfinished', ?)", JSON.stringify(ids)); else db.run("DELETE FROM meta WHERE key = 'import:unfinished'"); },
+  }, progress: (p) => emit('documents.progress', p) });
+  documents.tidy();
   const network = new Network({
     live, settings: () => settings.get(), devicesFile: paths.devices, files: o.networkFiles ?? (() => new Map<string, StaticFile>()),
     onStatus: (s) => emit('network.status', s), onError: (e) => log.error('The web server failed', e),

@@ -27,6 +27,9 @@ export type Computer = z.infer<typeof computerSchema>;
 export type Look = { kind: 'share'; id: string } | { kind: 'none' } | { kind: 'newer' } | { kind: 'unreadable' };
 export interface Found { stamp: string; id: string }
 
+/** The shared folder is no longer there, or no longer whole. */
+export class FolderGone extends Error { override name = 'FolderGone'; }
+
 /** File access to the shared folder. Everything in it is untrusted: links are not followed, sizes are limited, names never become paths. */
 export class ShareFolder {
   constructor(readonly root: string) {}
@@ -44,18 +47,27 @@ export class ShareFolder {
 
   /** Starts a library here. An id written by another computer in the meantime wins. */
   async create(): Promise<Look> {
-    await mkdir(this.root, { recursive: true });
+    // Not recursive: a drive that has just gone must not be made up again as an empty folder.
+    await mkdir(this.root).catch((e: unknown) => { if (codeOf(e) !== 'EEXIST') throw e; });
     try { await writeFile(join(this.root, MARKER), JSON.stringify({ format: 'chancel-share', version: FORMAT_VERSION, id: randomUUID() }), { flag: 'wx', flush: true }); } catch (e) { if (codeOf(e) !== 'EEXIST') throw e; }
     return this.look();
   }
 
+  /** Part of a shared library without its main file: damaged, or still arriving. */
+  async hasRemains(): Promise<boolean> { return lstat(join(this.root, 'items')).then(() => true, () => false); }
+
+  /** Adds folders that are missing inside the library, never the library itself. */
   async prepare(): Promise<void> {
+    let sure = false;
     for (const dir of ['items', ...sharedAreas.map((a) => join('items', a)), 'media', 'computers']) {
       const path = join(this.root, dir);
       const info = await lstat(path).catch(() => null);
       // A link in place of a folder would lead out of the library.
       if (info && !info.isDirectory()) throw new Error('not a folder');
-      if (!info) await mkdir(path, { recursive: true });
+      if (info) continue;
+      if (!sure && (await this.look()).kind !== 'share') throw new FolderGone();
+      sure = true;
+      await mkdir(path);
     }
   }
 

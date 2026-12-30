@@ -2,7 +2,7 @@ import { open, stat, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { basename, extname, join } from 'node:path';
 import type { EventPayloads, ImportSummary, OpenedDocument } from '../../shared/contract';
 import { t, tn } from '../../shared/i18n';
-import { DEFAULT_STAGE, uid, type Slide } from '../../shared/model';
+import { DEFAULT_STAGE, uid, type Presentation, type Slide } from '../../shared/model';
 import { UserError } from '../core/errors';
 import type { DataPaths } from '../core/paths';
 import type { Archive } from './archive';
@@ -20,6 +20,9 @@ const MAX_SIDE = 2560;
 interface Ticket { path: string; type: OpenedDocument['type']; expires: number }
 export interface DocumentDeps {
   archive: Archive; media: Media; presentations: Presentations; paths: DataPaths; pdf: PdfHost;
+  /** Remembers, beyond a crash, which pictures belong to an import that is not finished. */
+  unfinished: { read(): string[]; write(ids: string[]): void };
+  atomically<T>(work: () => T): T;
   progress(p: EventPayloads['documents.progress']): void;
   office?: () => OfficeInstall | null; clock?: () => number;
 }
@@ -79,12 +82,15 @@ export class Documents {
       await mkdir(dir, { recursive: true });
       return o.mode === 'editable' ? await this.editable(file.path, o, dir, stop.signal) : await this.pictures(file, o, dir, stop.signal);
     } catch (e) {
+      // Cancelling does not wait for the page of the moment, whose picture may only now be arriving.
+      await this.storing.catch(() => undefined);
       // Pictures already in the library before stay; what this import added goes.
       await this.undo();
       if (stop.signal.aborted) throw new UserError(t('The import was cancelled.'));
       throw e;
     } finally {
       this.made.clear();
+      if (!this.closed) this.d.unfinished.write([]);
       this.running = null;
       await rm(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }).catch(() => undefined);
     }
@@ -92,7 +98,21 @@ export class Documents {
   /** Media this import used, and what the library held before it. */
   private readonly made = new Set<string>();
   private before = new Set<string>();
-  private async undo(): Promise<void> { await Promise.all([...this.made].filter((id) => !this.before.has(id)).map((id) => this.d.media.remove(id))); }
+  private storing: Promise<unknown> = Promise.resolve();
+  private closed = false;
+  private get added(): string[] { return [...this.made].filter((id) => !this.before.has(id)); }
+  private async undo(): Promise<void> { if (!this.closed) for (const id of this.added) await this.d.media.remove(id); }
+  private uses(id: string): void {
+    this.made.add(id);
+    if (!this.closed && !this.before.has(id)) this.d.unfinished.write(this.added);
+  }
+
+  /** At the start: an import that was cut off leaves no pictures behind. */
+  tidy(): void {
+    const ids = this.d.unfinished.read();
+    for (const id of ids) this.d.media.removeNow(id);
+    if (ids.length) this.d.unfinished.write([]);
+  }
 
   cancel(ticket: string): void {
     this.tickets.delete(ticket);
@@ -101,8 +121,9 @@ export class Documents {
   /** The app is closing: the library is still open now, but not a moment later. */
   stop(): void {
     if (!this.running) return;
-    void this.undo().catch(() => undefined);
-    this.made.clear();
+    for (const id of this.added) this.d.media.removeNow(id);
+    this.d.unfinished.write([]);
+    this.closed = true;
     this.running.stop.abort(new Error('closing'));
     this.d.pdf.close();
   }
@@ -112,23 +133,18 @@ export class Documents {
 
   private async editable(path: string, o: ImportOptions, dir: string, signal: AbortSignal): Promise<ImportSummary> {
     const count = (await inspectPptx(path)).slides.length;
-    const seen = new Set(this.d.media.list().map((m) => m.id));
-    try {
-      const { presentation, warnings } = await importPptx(path, titleOf(path), this.d.media, dir, {
-        pages: o.pages === null ? null : new Set(parsePages(o.pages, count)), steps: o.steps, picturesPossible: this.office() !== null, signal,
-        onSlide: (done, total) => this.d.progress({ ticket: o.ticket, done, total }),
-      });
-      signal.throwIfAborted();
-      const saved = this.d.presentations.save(presentation);
-      return { imported: 1, names: [saved.name], ids: [saved.id], warnings };
-    } catch (e) {
-      for (const m of this.d.media.list()) if (!seen.has(m.id) && m.category === 'presentation') this.made.add(m.id);
-      throw e;
-    }
+    const { presentation, warnings, notes } = await importPptx(path, titleOf(path), this.d.media, dir, {
+      pages: o.pages === null ? null : new Set(parsePages(o.pages, count)), steps: o.steps, signal, onMedia: (id) => this.uses(id),
+      onSlide: (done, total) => this.d.progress({ ticket: o.ticket, done, total }),
+    });
+    signal.throwIfAborted();
+    const saved = this.finish(presentation);
+    return { imported: 1, names: [saved.name], ids: [saved.id], warnings, notes };
   }
 
   private async pictures(file: Ticket, o: ImportOptions, dir: string, signal: AbortSignal): Promise<ImportSummary> {
     const warnings: string[] = [];
+    const notes: string[] = [];
     let pdf = file.path;
     let deck: DeckInfo | null = null;
     if (file.type === 'pptx') {
@@ -144,7 +160,7 @@ export class Documents {
     const shown = deck?.slides.map((s, i) => ({ ...s, number: i + 1 })) ?? null;
     const map = !shown ? null : shown.length === count ? shown : shown.filter((s) => !s.hidden).length === count ? shown.filter((s) => !s.hidden) : null;
     if (shown && !map) warnings.push(t('The notes could not be matched to the slides and were left out.'));
-    if (map && map.length < shown!.length) { const hidden = shown!.filter((s) => s.hidden).map((s) => s.number); warnings.push(tn(hidden.length, 'Slide {slides} is hidden in PowerPoint and was left out.', 'Slides {slides} are hidden in PowerPoint and were left out.', { slides: ranges(hidden) })); }
+    if (map && map.length < shown!.length) { const hidden = shown!.filter((s) => s.hidden).map((s) => s.number); notes.push(tn(hidden.length, 'Slide {slides} is hidden in PowerPoint and was left out.', 'Slides {slides} are hidden in PowerPoint and were left out.', { slides: ranges(hidden) })); }
     let pages = Array.from({ length: count }, (_, i) => i + 1);
     if (o.pages !== null) {
       const wanted = new Set(parsePages(o.pages, deck ? deck.slides.length : count));
@@ -155,7 +171,7 @@ export class Documents {
 
     const slides = new Map<number, Slide>();
     this.d.progress({ ticket: o.ticket, done: 0, total: pages.length });
-    const done = await this.draw(pdf, pages, signal, async (p) => {
+    const store: Parameters<PdfHost['run']>[1] = async (p) => {
       const slide = map?.[p.page - 1];
       const number = slide?.number ?? p.page;
       const picture = join(dir, `${uid()}.${p.type === 'png' ? 'png' : 'jpg'}`);
@@ -164,21 +180,26 @@ export class Documents {
       const { imported, failed } = await this.d.media.import([{ path: picture, name: `${name}.${p.type}`, category: 'presentation' }], { quiet: true });
       await rm(picture, { force: true });
       if (!imported[0]) throw new UserError(failed[0]?.reason ?? t('The pictures could not be stored.'));
-      this.made.add(imported[0].id);
+      this.uses(imported[0].id);
       signal.throwIfAborted();
       slides.set(p.page, {
-        id: uid(), label: (slide?.title || t('Slide {n}', { n: number })).slice(0, 200), background: { type: 'solid', color: '#000000' }, transition: { type: 'cut', durationMs: 0 }, autoAdvanceSec: null, notes: slide?.notes || p.text,
+        id: uid(), label: slide?.title || firstLine(p.text) || (deck ? t('Slide {n}', { n: number }) : t('Page {n}', { n: number })), background: { type: 'solid', color: '#000000' }, transition: { type: 'cut', durationMs: 0 }, autoAdvanceSec: null, notes: slide?.notes || p.text,
         elements: [{ type: 'image', id: uid(), x: 0, y: 0, ...DEFAULT_STAGE, rotation: 0, opacity: 1, role: 'content', mediaId: imported[0].id, fit: 'contain', radius: 0 }],
       });
       this.d.progress({ ticket: o.ticket, done: slides.size, total: pages.length });
-    });
+    };
+    const done = await this.draw(pdf, pages, signal, (p) => { const work = store(p); this.storing = work.catch(() => undefined); return work; });
     if (done.failed.length) warnings.push(tn(done.failed.length, 'Page {pages} could not be drawn and was left out.', 'Pages {pages} could not be drawn and were left out.', { pages: ranges(done.failed) }));
     if (!slides.size) throw new UserError(t('This document is damaged: none of its pages could be drawn.'));
     signal.throwIfAborted();
     const ordered = [...slides].sort(([a], [b]) => a - b).map(([, s]) => s);
-    const saved = this.d.presentations.save(blankPresentation({ name: titleOf(file.path), kind: 'general', ...DEFAULT_STAGE, slides: ordered }));
-    this.collect(titleOf(file.path), [...this.made]);
-    return { imported: 1, names: [saved.name], ids: [saved.id], warnings };
+    const saved = this.finish(blankPresentation({ name: titleOf(file.path), kind: 'general', ...DEFAULT_STAGE, slides: ordered }), () => this.collect(titleOf(file.path), [...this.made]));
+    return { imported: 1, names: [saved.name], ids: [saved.id], warnings, notes };
+  }
+
+  /** From one moment to the next the pictures belong to a presentation instead of to an unfinished import. */
+  private finish(p: Presentation, also: () => void = () => undefined): Presentation {
+    return this.d.atomically(() => { const saved = this.d.presentations.save(p); also(); this.d.unfinished.write([]); return saved; });
   }
 
   /** The pictures stay together in the media library. */
@@ -205,6 +226,14 @@ export class Documents {
       throw e;
     }
   }
+}
+
+/** The first words of a page, to tell pages apart in a list. */
+export function firstLine(text: string, max = 60): string {
+  const line = text.split('\n').map((l) => l.replace(/^[\s•·▪–—*-]+/, '').trim()).find((l) => /\p{L}/u.test(l)) ?? '';
+  if (line.length <= max) return line;
+  const cut = line.slice(0, max - 1);
+  return `${cut.slice(0, cut.lastIndexOf(' ') > max / 2 ? cut.lastIndexOf(' ') : undefined).trimEnd()}…`;
 }
 
 const titleOf = (path: string): string => basename(path, extname(path)).trim().slice(0, 200) || t('Imported presentation');

@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { createReadStream, existsSync } from 'node:fs';
+import { createReadStream, existsSync, renameSync, rmSync } from 'node:fs';
 import { copyFile, open, readFile, rm, stat } from 'node:fs/promises';
 import { basename, extname, join } from 'node:path';
 import type { EventPayloads } from '../../shared/contract';
@@ -100,6 +100,14 @@ export class Media {
     if (r.thumb_name) await rm(join(this.paths.thumbs, r.thumb_name), { force: true });
   }
 
+  /** For the last moment before the app ends, when nothing can be waited for. */
+  removeNow(id: string): void {
+    const r = this.row(id);
+    if (!r) return;
+    this.db.run('DELETE FROM media_assets WHERE id = ?', id);
+    for (const path of [join(this.paths.media, r.file_name), ...(r.thumb_name ? [join(this.paths.thumbs, r.thumb_name)] : [])]) try { rmSync(path, { force: true }); } catch { /* in use: it stays behind */ }
+  }
+
   usage(id: string): string[] {
     const names = (sql: string, kind: string) => this.db.all<{ name: string }>(sql, id).map((r) => `${r.name} (${kind})`);
     const s = this.settings.get();
@@ -173,7 +181,8 @@ export class Media {
     if (as && plan.convert) throw new UserError(t('This is not a picture, video or sound file that Chancel can use.'));
     const key = uid();
     const fileName = `${key}.${plan.format.ext}`;
-    const target = join(this.paths.media, fileName);
+    // Everything is made in the temporary folder, which is emptied at each start, and moved over together with the entry.
+    const target = join(this.paths.temp, fileName);
     let thumbName: string | null = null;
     try {
       if (plan.convert) {
@@ -200,11 +209,12 @@ export class Media {
           `INSERT INTO media_assets (id, name, type, category, original_name, file_name, thumb_name, mime, size, width, height, duration_sec, favorite, converted, source_sha, file_sha, search, created_at)
            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?, ?, ?)`,
           id, name, plan.type, category, originalName.slice(0, 260), fileName, thumbName, plan.format.mime, size, plan.width, plan.height, plan.durationSec, Number(!!plan.convert), sourceSha, fileSha, fold(`${name} ${originalName}`), nowIso());
+        renameSync(target, join(this.paths.media, fileName));
+        if (thumbName) renameSync(join(this.paths.temp, `thumb-${thumbName}`), join(this.paths.thumbs, thumbName));
       });
       return this.find(id)!;
     } catch (e) {
-      await rm(target, { force: true });
-      if (thumbName) await rm(join(this.paths.thumbs, thumbName), { force: true });
+      for (const path of [target, join(this.paths.media, fileName), ...(thumbName ? [join(this.paths.temp, `thumb-${thumbName}`), join(this.paths.thumbs, thumbName)] : [])]) await rm(path, { force: true });
       throw e;
     }
   }
@@ -266,7 +276,7 @@ export class Media {
     const thumb = `${key}.${ext}`;
     const seek = plan.type === 'video' && plan.durationSec ? ['-ss', String(Math.min(2, plan.durationSec * 0.2).toFixed(2))] : [];
     const rotate = plan.type === 'image' ? ['-noautorotate'] : [];
-    const out = join(this.paths.thumbs, thumb);
+    const out = join(this.paths.temp, `thumb-${thumb}`);
     const { code } = await this.ffmpeg.run([...seek, ...rotate, '-i', `file:${file}`, '-frames:v', '1', '-an', '-vf', `${plan.thumbFilter}scale='min(640,iw)':-2`, ...(ext === 'jpg' ? ['-q:v', '4'] : []), `file:${out}`], 60_000, true);
     if (code === 0 && existsSync(out)) return thumb;
     // FFmpeg cannot read animated WebP; everything else that will not decode is broken.

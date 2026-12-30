@@ -1,10 +1,10 @@
 import { execFileSync } from 'node:child_process';
-import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { PdfHost } from '../../src/main/modules/pdf';
 import { PdfStalled } from '../../src/main/modules/pdf';
 import { convertToPdf, findOffice, LIBREOFFICE_PROFILE, libreOfficeCommand, POWERPOINT_SCRIPT, powerPointCommand } from '../../src/main/modules/office';
-import { parsePages } from '../../src/main/modules/documents';
+import { firstLine, parsePages } from '../../src/main/modules/documents';
 import { axis, drawChart, readChart } from '../../src/main/modules/pptx-chart';
 import { parseXml } from '../../src/main/core/xml';
 import type { Presentation, SlideElement } from '../../src/shared/model';
@@ -44,7 +44,7 @@ describe('PDF', () => {
     const r = await a.call('documents.import', { ticket: doc.ticket, mode: 'pictures', pages: '4, 1-2', steps: false });
     expect([r.imported, r.names, r.warnings, jobs]).toEqual([1, ['three-pages'], [], [null, null, [1, 2, 4]]]);
     const p = a.core.presentations.get(r.ids[0]!);
-    expect(p.slides.map((s) => [s.label, s.notes, s.background])).toEqual([1, 2, 4].map((n) => [`Slide ${n}`, `words ${n}`, { type: 'solid', color: '#000000' }]));
+    expect(p.slides.map((s) => [s.label, s.notes, s.background])).toEqual([1, 2, 4].map((n) => [`words ${n}`, `words ${n}`, { type: 'solid', color: '#000000' }]));
     expect(p.slides[0]!.elements).toMatchObject([{ type: 'image', x: 0, y: 0, width: 1920, height: 1080, fit: 'contain' }]);
     const collection = a.core.media.collections().find((c) => c.name === 'three-pages')!; expect(collection.count).toBe(3);
     expect(a.core.media.list({ collectionId: collection.id }).every((m) => m.category === 'presentation')).toBe(true);
@@ -74,6 +74,40 @@ describe('PDF', () => {
     const broken = await open(fakePdf({ failOn: 2 }).host, join(FILES, 'three-pages.pdf'));
     expect(await broken.a.call('documents.import', { ticket: (await broken.doc)!.ticket, mode: 'pictures', pages: null, steps: false })).toMatchObject({ warnings: ['Page 2 could not be drawn and was left out.'] });
   }, 40_000);
+  test('cancelling while a page is being stored leaves nothing either', async () => {
+    const { host } = fakePdf(); const a = app(host); let ticket = '';
+    // As in the real window: the run ends at once, the page of that moment goes on being stored.
+    const run = host.run.bind(host);
+    host.run = (job, onPage, signal) => (job.pages ? new Promise((_, fail) => { signal.addEventListener('abort', () => fail(new Error('cancelled'))); void run(job, onPage, new AbortController().signal).catch(() => undefined); }) : run(job, onPage, signal));
+    const importing = a.core.media.import.bind(a.core.media); let n = 0;
+    jest.spyOn(a.core.media, 'import').mockImplementation((files, o) => { if (++n === 2) void a.call('documents.cancel', ticket); return importing(files, o); });
+    a.dialogs.open = [join(FILES, 'three-pages.pdf')]; ticket = (await a.call('documents.open'))!.ticket;
+    await expect(a.call('documents.import', { ticket, mode: 'pictures', pages: null, steps: false })).rejects.toThrow(/cancelled/);
+    expect([a.core.media.list(), readdirSync(a.core.paths.media), readdirSync(a.core.paths.thumbs)]).toEqual([[], [], []]);
+  }, 30_000);
+  test.each(['closed', 'killed'])('the app is %s during an import: no picture stays, and earlier media do', async (how) => {
+    const dir = tempDir(); const { host } = fakePdf({ onPage: (n) => { if (n === 3) reached(); } }); let reached = () => undefined as void;
+    const third = new Promise<void>((r) => { reached = r; });
+    const a = openApp(dir, undefined, { pdf: host }); const mine = (await a.core.media.import([{ path: makeImage(join(tempDir(), 'mine.png'), '62x40') }])).imported[0]!;
+    a.dialogs.open = [join(FILES, 'three-pages.pdf')]; const { ticket } = (await a.call('documents.open'))!;
+    const work = a.raw('documents.import', { ticket, mode: 'pictures', pages: null, steps: false }); await third;
+    // A kill leaves the disk as it is at that moment.
+    const left = join(tempDir(), 'left'); if (how === 'killed') cpSync(dir, left, { recursive: true });
+    a.core.shutdown(); await work;
+    if (how === 'closed') expect([readdirSync(a.core.paths.media).length, readdirSync(a.core.paths.thumbs).length]).toEqual([1, 1]);
+    const b = openApp(how === 'killed' ? left : dir);
+    expect([b.core.media.list().map((m) => m.id), readdirSync(b.core.paths.media).length, readdirSync(b.core.paths.thumbs).length, readdirSync(b.core.paths.temp)]).toEqual([[mine.id], 1, 1, []]);
+  }, 30_000);
+  test('a finished import survives the next start', async () => {
+    const dir = tempDir(); const a = openApp(dir, undefined, { pdf: fakePdf().host }); a.dialogs.open = [join(FILES, 'three-pages.pdf')];
+    const r = await a.importDocument({ mode: 'pictures' }); a.core.shutdown();
+    const b = openApp(dir); expect([b.core.media.list().length, b.core.playlists.presentation(r!.ids[0]!).warnings]).toEqual([5, []]);
+  }, 30_000);
+  test('a page is named by its first words', () => {
+    expect([firstLine('\n • Three points\nFaith'), firstLine('12\n—\n'), firstLine('')]).toEqual(['Three points', '', '']);
+    const long = firstLine('word '.repeat(40)); expect(long.length).toBeLessThanOrEqual(60); expect(long).toMatch(/word…$/);
+    expect(firstLine('x'.repeat(100))).toHaveLength(60);
+  });
   test('a mistake in the pages does not cost the ticket', async () => {
     const a = app(fakePdf().host); a.dialogs.open = [join(FILES, 'three-pages.pdf')]; const { ticket } = (await a.call('documents.open'))!;
     await expect(a.call('documents.import', { ticket, mode: 'pictures', pages: 'one', steps: false })).rejects.toThrow(/like this/);
@@ -119,8 +153,8 @@ describe('PowerPoint and LibreOffice', () => {
     const { host, jobs } = fakePdf({ count: 6 }); const a = app(host, { office: () => office }); a.dialogs.open = [join(FILES, 'rich.pptx')];
     const doc = (await a.call('documents.open'))!; expect(doc.exactWith).toBe('libreoffice');
     const r = await a.call('documents.import', { ticket: doc.ticket, mode: 'pictures', pages: '1, 5-7', steps: false });
-    expect(jobs.at(-1)).toEqual([1, 5, 6]); expect(r.warnings).toEqual(['Slide 6 is hidden in PowerPoint and was left out.']);
-    expect(a.core.presentations.get(r.ids[0]!).slides.map((s) => [s.label, s.notes])).toEqual([['Цуглааны хуваарь', 'Зарлалыг унших'], ['Slide 5', 'words 5'], ['Slide 7', 'words 6']]);
+    expect(jobs.at(-1)).toEqual([1, 5, 6]); expect([r.warnings, r.notes]).toEqual([[], ['Slide 6 is hidden in PowerPoint and was left out.']]);
+    expect(a.core.presentations.get(r.ids[0]!).slides.map((s) => [s.label, s.notes])).toEqual([['Цуглааны хуваарь', 'Зарлалыг унших'], ['words 5', 'words 5'], ['words 6', 'words 6']]);
     expect(readdirSync(a.core.paths.temp)).toEqual([]);
   }, 90_000);
 });
@@ -145,8 +179,8 @@ describe('editable PowerPoint slides', () => {
   };
   const texts = (els: SlideElement[]) => els.flatMap((e) => (e.type === 'text' ? [e.text] : []));
   const shapes = (els: SlideElement[], shape: string) => els.flatMap((e) => (e.type === 'shape' && e.shape === shape ? [e] : []));
-  let p: Presentation; let warnings: string[];
-  beforeAll(async () => { const x = await load(); p = x.p; warnings = x.r.warnings; }, 30_000);
+  let p: Presentation; let warnings: string[]; let notes: string[];
+  beforeAll(async () => { const x = await load(); p = x.p; warnings = x.r.warnings; notes = x.r.notes; }, 30_000);
 
   test('a table: words in their cells, colours, and one cell where three were merged', () => {
     const { elements } = p.slides[0]!;
@@ -179,9 +213,10 @@ describe('editable PowerPoint slides', () => {
   });
   test('what is left out is named with its slide', async () => {
     expect(p.slides).toHaveLength(7);
-    expect(warnings).toEqual(['Not imported from slide 4: 1 chart.', 'Not imported from slide 5: 1 drawn shape.', 'Not imported from slide 7: 5 animations.', 'Slide 6 was hidden in PowerPoint and is now visible.']);
+    expect(warnings).toEqual(['Not imported from slide 4: 1 chart.', 'Not imported from slide 5: 1 drawn shape.', 'Not imported from slide 7: 5 animations.']);
+    expect(notes).toEqual(['Slide 6 was hidden in PowerPoint and is now visible.']);
     const { r } = await load({ pages: '4' }, { office: () => ({ kind: 'libreoffice', path: 'x' }) });
-    expect(r.warnings).toEqual(['Not imported from slide 4: 1 chart.', expect.stringMatching(/As pictures/)]);
+    expect(r.warnings).toEqual(['Not imported from slide 4: 1 chart.']);
   }, 20_000);
   test('one slide per click: the list line by line, then two things at once', async () => {
     const { r, p: steps } = await load({ pages: '7', steps: true });

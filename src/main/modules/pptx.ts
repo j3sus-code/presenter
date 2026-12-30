@@ -31,8 +31,8 @@ export interface PptxOptions {
   pages: ReadonlySet<number> | null;
   /** One slide per click of an entrance animation. */
   steps: boolean;
-  /** The same file could be imported as pictures on this computer. */
-  picturesPossible: boolean;
+  /** Told of every picture that is stored, so it can be taken back. */
+  onMedia?(id: string): void;
   onSlide?(done: number, total: number): void;
   signal?: AbortSignal;
 }
@@ -60,14 +60,14 @@ const num = (v: string | undefined): number | null => (v !== undefined && v !== 
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
 
 /** Reads text, pictures, tables, common charts, simple shapes, backgrounds and notes. Everything else is counted and reported with its slide. */
-export async function importPptx(file: string, name: string, media: Media, tempDir: string, options: PptxOptions): Promise<{ presentation: Presentation; warnings: string[] }> {
+export async function importPptx(file: string, name: string, media: Media, tempDir: string, options: PptxOptions): Promise<{ presentation: Presentation; /** What was lost. */ warnings: string[]; /** What is good to know. */ notes: string[] }> {
   const zip = await ZipReader.open(file);
   try { return await new PptxReader(zip, media, tempDir, options).read(name); } finally { zip.close(); }
 }
 /** Number of slides, with their titles and notes, without importing anything. */
 export async function inspectPptx(file: string): Promise<DeckInfo> {
   const zip = await ZipReader.open(file);
-  try { return await new PptxReader(zip, null, '', { pages: null, steps: false, picturesPossible: false }).inspect(); } finally { zip.close(); }
+  try { return await new PptxReader(zip, null, '', { pages: null, steps: false }).inspect(); } finally { zip.close(); }
 }
 const NOWHERE: Frame = { map: (p) => p, ids: [] };
 const BLACK = '#000000';
@@ -86,6 +86,7 @@ class PptxReader {
   private readonly pictures = new Map<string, string | null>();
   private readonly parts = new Map<string, Part | null>();
   private readonly warnings: string[] = [];
+  private readonly remarks: string[] = [];
   private scale = 1;
 
   constructor(private readonly zip: ZipReader, private readonly media: Media | null, private readonly tempDir: string, private readonly options: PptxOptions) {}
@@ -107,7 +108,7 @@ class PptxReader {
     return { slides };
   }
 
-  async read(name: string): Promise<{ presentation: Presentation; warnings: string[] }> {
+  async read(name: string): Promise<{ presentation: Presentation; /** What was lost. */ warnings: string[]; /** What is good to know. */ notes: string[] }> {
     const { root, targets } = await this.deck();
     const size = child(root, 'sldSz');
     const [cx, cy] = [num(size?.attrs.cx) ?? 12192000, num(size?.attrs.cy) ?? 6858000];
@@ -133,8 +134,7 @@ class PptxReader {
     }
     if (!slides.length) throw new UserError(t('No slides were found in this PowerPoint file.'));
     const report = [...missed].map(([list, on]) => tn(on.length, 'Not imported from slide {slides}: {list}.', 'Not imported from slides {slides}: {list}.', { slides: ranges(on), list }));
-    if (report.length && this.options.picturesPossible) report.push(t('To have everything exactly as it looks in PowerPoint, import the file again “As pictures”.'));
-    return { presentation: blankPresentation({ name: name.trim().slice(0, 200) || t('Imported presentation'), kind: 'general', width, height, slides }), warnings: [...report, ...this.warnings] };
+    return { presentation: blankPresentation({ name: name.trim().slice(0, 200) || t('Imported presentation'), kind: 'general', width, height, slides }), warnings: [...report, ...this.warnings], notes: this.remarks };
   }
 
   private count(what: LeftOut, n = 1): void { this.left.set(what, (this.left.get(what) ?? 0) + n); }
@@ -190,7 +190,7 @@ class PptxReader {
     const heading = elements.find((e) => e.type === 'text' && e.role === 'title');
     const label = ((heading?.type === 'text' ? heading.text.replace(/\s+/g, ' ').trim() : '') || t('Slide {n}', { n: number })).slice(0, 190);
     if (elements.length > MAX_ELEMENTS) this.warnings.push(t('Slide {n} has more than 200 objects; the rest were left out.', { n: number }));
-    if (part.root.attrs.show === '0') this.warnings.push(t('Slide {n} was hidden in PowerPoint and is now visible.', { n: number }));
+    if (part.root.attrs.show === '0') this.remarks.push(t('Slide {n} was hidden in PowerPoint and is now visible.', { n: number }));
     const background = await this.background(chain);
     const notes = await this.notes(part);
     return Array.from({ length: clicks + 1 }, (_, click) => ({
@@ -537,7 +537,9 @@ class PptxReader {
     if (!this.media) return null;
     const file = join(this.tempDir, uid());
     await writeFile(file, svg);
-    return (await this.media.import([{ path: file, name: `${t('Pie chart')}.svg`, category: 'presentation' }], { quiet: true })).imported[0]?.id ?? null;
+    const id = (await this.media.import([{ path: file, name: `${t('Pie chart')}.svg`, category: 'presentation' }], { quiet: true })).imported[0]?.id ?? null;
+    if (id) this.options.onMedia?.(id);
+    return id;
   }
 
   private async importPicture(target: string): Promise<string | null> {
@@ -549,6 +551,7 @@ class PptxReader {
       await writeFile(file, await this.zip.read(target, MAX_PICTURE));
       const result = await this.media.import([{ path: file, name: posix.basename(target), category: 'presentation' }], { quiet: true });
       id = result.imported[0]?.id ?? null;
+      if (id) this.options.onMedia?.(id);
     }
     this.pictures.set(target, id);
     return id;

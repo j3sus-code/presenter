@@ -219,7 +219,7 @@ export class Archive {
   }
 }
 
-const summary = (list: { id: string; name: string }[], warnings: string[]): ImportSummary => ({ imported: list.length, names: list.map((x) => x.name), ids: list.map((x) => x.id), warnings });
+const summary = (list: { id: string; name: string }[], warnings: string[]): ImportSummary => ({ imported: list.length, names: list.map((x) => x.name), ids: list.map((x) => x.id), warnings, notes: [] });
 
 /** Points a document at the imported media. What did not arrive is removed cleanly instead of left dangling. */
 function remapMedia<T extends Presentation | Theme | Announcement>(doc: T, ids: Map<string, string>): T {

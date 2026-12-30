@@ -2,6 +2,7 @@
 import { createHash } from 'node:crypto';
 import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, symlinkSync, truncateSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { ShareFolder } from '../../src/main/modules/sharing/folder';
 import { defaultSettings, uid, type Song } from '../../src/shared/model';
 import type { SharedArea } from '../../src/shared/sharing';
 import { announcement, imageElement, itemBase, playlist, section, service, slide, song } from '../fixtures';
@@ -238,6 +239,73 @@ describe('a service brings what it needs', () => {
     expect([b.app.core.media.find(id), readdirSync(media)]).toEqual([null, []]);
   }, 40_000);
 });
+
+describe('nothing waits for ever', () => {
+  /** What was saved long ago is remembered by its time; that is where wrong hashes used to stay. */
+  const aged = (pc: Pc) => { for (const table of ['songs', 'services', 'presentations', 'themes']) pc.app.core.db.run(`UPDATE ${table} SET updated_at = '2024-01-01T00:00:00.000Z'${table === 'themes' ? ' WHERE built_in = 0' : ''}`); };
+  test('a reading planned before joining, and a translation that comes, goes and comes back', async () => {
+    const drive = root(); mkdirSync(drive); const a = computer('A');
+    const t = await a.app.core.bible.importTranslation(smallBible());
+    const w = a.app.core.services.save(service([{ type: 'bible', ...itemBase('Reading'), passage: { translationId: t.id, book: 1, chapter: 1, verses: [1], to: null }, secondTranslationId: null }])); aged(a);
+    a.app.dialogs.folder = drive; await a.app.call('sharing.choose'); await a.app.call('sharing.join'); await a.sync(); await a.sync();
+    expect(status(a)).toMatchObject({ waiting: 0, problems: [] });
+    const b = await joined('B', drive); await b.app.core.bible.importTranslation(smallBible()); aged(b); await settle(b, a);
+    b.app.core.services.save({ ...b.app.core.services.get(w.id), name: 'Renamed' }); await b.sync(); await a.sync();
+    expect([a.app.core.services.get(w.id).name, status(a).waiting, status(b).waiting]).toEqual(['Renamed', 0, 0]);
+    aged(a); await a.sync(); a.app.core.bible.removeTranslation(t.id); await settle(a, b); await a.app.core.bible.importTranslation(smallBible()); await settle(a, b);
+    for (const pc of [a, b]) expect(status(pc)).toMatchObject({ waiting: 0, conflicts: [], problems: [] });
+  }, 60_000);
+  test('media, theme and music that change later are told apart from what was remembered', async () => {
+    const drive = root(); const [a, b] = [await joined('A', drive), await joined('B', drive)];
+    const pad = (await a.app.core.media.import([{ path: makeAudio(join(tempDir(), 'Pad.mp3')) }])).imported[0]!;
+    const theme = a.app.core.themes.save({ ...a.app.core.themes.duplicate('builtin-worship'), name: 'Ours' });
+    const w = a.app.core.services.save(service([{ type: 'song', ...itemBase('S'), songId: a.app.core.songs.save(own('S', { themeId: theme.id })).id, arrangementId: null, music: { action: 'play', mediaIds: [pad.id] } }]));
+    aged(a); await settle(a, b); aged(b); await settle(b, a);
+    a.app.core.media.update(pad.id, { name: 'Renamed' }); a.app.core.themes.save({ ...a.app.core.themes.get(theme.id), name: 'Theirs' }); a.app.core.services.save({ ...a.app.core.services.get(w.id), notes: 'n' });
+    await a.sync(); await b.sync();
+    expect([b.app.core.media.find(pad.id)?.name, b.app.core.themes.get(theme.id).name, b.app.core.services.get(w.id).notes]).toEqual(['Renamed', 'Theirs', 'n']);
+    expect([status(a), status(b)].map((s) => [s.waiting, s.conflicts.length])).toEqual([[0, 0], [0, 0]]);
+  }, 40_000);
+  test('a decision that never holds is reported after a few rounds and clears up by itself', async () => {
+    const drive = root(); const [a, b] = [await joined('A', drive), await joined('B', drive)];
+    const s = a.app.core.songs.save(own('Stubborn')); await settle(a, b); a.app.core.songs.save(words(s, 'new')); await a.sync();
+    const real = b.app.core.sharing.library.hashNow.bind(b.app.core.sharing.library);
+    jest.spyOn(b.app.core.sharing.library, 'hashNow').mockImplementation((area, id) => (id === s.id ? 'x' : real(area, id)));
+    await b.sync(); await b.sync(); expect(status(b).problems).toEqual([]);
+    await b.sync(); expect(status(b).problems).toEqual([expect.stringMatching(/“Stubborn” is still not the same/)]);
+    jest.restoreAllMocks(); await b.sync(); expect(status(b).problems).toEqual([]); expect(allWords(b)).toEqual([['new']]);
+  }, 40_000);
+});
+
+describe('a folder that vanishes', () => {
+  test('is never made up again, at whatever moment of a sync it goes', async () => {
+    for (let at = 1; at <= 12; at++) {
+      const drive = root(); const a = await joined('A', drive); a.app.core.songs.save(own('Mine'));
+      const folder = ShareFolder.prototype; let n = 0; const away = `${shared(drive)}.away`;
+      const gone = () => { if (++n === at) renameSync(shared(drive), away); };
+      const spies = (['look', 'list', 'item', 'stampOf', 'writeItem', 'computers', 'prepare', 'writeComputer'] as const).map((name) => {
+        const real = folder[name] as (...x: unknown[]) => Promise<unknown>;
+        return jest.spyOn(folder, name).mockImplementation(function (this: ShareFolder, ...x: unknown[]) { gone(); return real.apply(this, x); } as never);
+      });
+      await a.sync(); for (const x of spies) x.mockRestore();
+      if (existsSync(away)) { expect([at, existsSync(shared(drive))]).toEqual([at, false]); await a.sync(); expect(status(a).state).toBe('unreachable'); expect(existsSync(shared(drive))).toBe(false); renameSync(away, shared(drive)); }
+      await a.sync(); await a.sync(); expect([at, a.titles(), status(a).state, status(a).waiting]).toEqual([at, ['Mine'], 'idle', 0]);
+    }
+  }, 90_000);
+  test('nor when it goes between choosing and joining; one without its main file is not taken for a new one', async () => {
+    const drive = root(); mkdirSync(drive); const a = computer('A'); a.app.dialogs.folder = drive;
+    await a.app.call('sharing.choose'); rmSync(drive, { recursive: true }); await expect(a.app.call('sharing.join')).rejects.toThrow(); expect(existsSync(drive)).toBe(false);
+    mkdirSync(join(shared(drive), 'items'), { recursive: true });
+    await expect(a.app.call('sharing.choose')).rejects.toThrow(/main file is missing/);
+  });
+});
+
+test('why sharing is off after a restore is still said after a restart, until the operator joins again', async () => {
+  const drive = root(); const a = await joined('A', drive); const backup = await a.app.call('backup.create', { includeMedia: false });
+  await a.app.call('backup.restore', backup.id); a.app.core.shutdown();
+  const b = computer('A', a.dir); expect(status(b)).toMatchObject({ state: 'off', problems: [expect.stringMatching(/backup was restored/)] });
+  b.app.dialogs.folder = drive; await b.app.call('sharing.choose'); expect((await b.app.call('sharing.join')).problems).toEqual([]);
+}, 30_000);
 
 describe('deleting very much', () => {
   const many = async () => {
