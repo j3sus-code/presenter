@@ -3,6 +3,7 @@
  * and the main process validates every IPC payload and imported file with the same schemas.
  */
 import { z } from 'zod';
+import { DEFAULT_PORT, lowerThirdSchema } from './network';
 
 // Zod otherwise probes for eval, which the content security policy blocks and logs.
 z.config({ jitless: true });
@@ -265,6 +266,8 @@ export const repeatModes = ['off', 'all', 'one'] as const;
 export const settingsSchema = z.object({
   language: z.enum(languages),
   music: z.object({ volume: z.number().min(0).max(1), fadeSec: z.number().min(0).max(20), repeat: z.enum(repeatModes), /** Lowers the music while a clip with sound is on air. */ duck: z.boolean() }),
+  network: z.object({ enabled: z.boolean(), port: z.number().int().min(1024).max(65535), /** Only programs on this computer, such as OBS, can connect. */ thisComputerOnly: z.boolean() }),
+  lowerThird: lowerThirdSchema,
   /** Ready-made texts for messages shown over a live slide. */
   messagePresets: z.array(z.string().trim().min(1).max(300)).max(50),
   churchName: z.string().max(200),
@@ -311,6 +314,8 @@ export const defaultShortcuts: Settings['shortcuts'] = {
 };
 export const defaultSettings: Settings = {
   language: 'en', music: { volume: 0.6, fadeSec: 3, repeat: 'all', duck: true }, messagePresets: [],
+  network: { enabled: false, port: DEFAULT_PORT, thisComputerOnly: false },
+  lowerThird: { fontFamily: 'Montserrat', fontSize: 52, align: 'center', background: 'bar', showTranslation: true, showReference: true },
   churchName: '', logoMediaId: null, defaultBackgroundMediaId: null,
   defaultThemes: { song: 'builtin-worship', bible: 'builtin-bible', general: 'builtin-sermon', announcement: 'builtin-announcement' },
   audienceDisplayKey: null, shortcuts: defaultShortcuts, doubleTriggerGuardMs: 150, clickToLive: false,
