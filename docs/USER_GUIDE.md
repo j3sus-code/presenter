@@ -28,7 +28,10 @@ The World English Bible and the King James Version are included. The King James 
 
 Open or create one, then use the slide grid to order slides and **Edit slide** to change one. Double-click text to edit it. Changes save by themselves; the top of the page says when. Text that is too long for its box is made smaller to fit.
 
-**PowerPoint files:** Chancel imports text boxes, pictures, simple shapes and solid backgrounds. Animations, charts, tables and exact layout are not imported, and the import lists what it left out.
+**PDF and PowerPoint files** can come in two ways:
+
+- **Exact pictures:** each page looks just as it was designed, but its words cannot be changed. A PDF always works. A PowerPoint file needs PowerPoint or LibreOffice on this computer; LibreOffice is free.
+- **Editable:** for PowerPoint only. Text, pictures, tables and simple charts become parts you can change, and may look a little different. The import lists what it left out.
 
 ## Media
 
@@ -45,6 +48,26 @@ Give an announcement a start and an expiry date and it appears in the announceme
 ## Templates
 
 The built-in themes cannot be changed; duplicate one to make your own. Themes set fonts, colours, background, text position and transition.
+
+## Phones, tablets and livestream
+
+Turn this on in Settings. Nothing leaves your own network, and everything else works the same without it.
+
+- **Phone remote:** scan the code with a phone on the same Wi-Fi to change slides and cover the screen. A phone cannot open, edit or delete anything.
+- **Speaker view:** the preacher sees the current and next words, the notes, a clock and the sermon timer on a phone or tablet.
+- **Livestream:** in OBS, add a Browser source with the address Chancel gives you, 1920 wide and 1080 high. The words appear along the bottom of your picture.
+
+Use the church's own protected Wi-Fi, never an open guest network. Remove a phone from the list when somebody should no longer have control. Phones switch their screen off by themselves; set a longer time on the phone.
+
+## Shared library
+
+Several computers can share songs, presentations, services, announcements, templates and media through a folder they can all reach: a network folder, Google Drive, OneDrive, or a USB stick. Each computer keeps its own complete copy, so it also works without a connection.
+
+- Choose the folder in Settings on the first computer, then the same folder on the others.
+- If two people change the same song, both versions are kept and Chancel tells you.
+- Nothing is synced while you are live.
+- Use the same version of Chancel on all computers. Restoring a backup turns sharing off; join again afterwards.
+- Bible translations, settings and backups are not shared.
 
 ## Backup and restore
 
