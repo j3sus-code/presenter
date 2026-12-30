@@ -315,7 +315,7 @@ export const defaultSettings: Settings = {
   lowerThird: { fontFamily: 'Montserrat', fontSize: 52, align: 'center', background: 'bar', showTranslation: true, showReference: true },
   churchName: '', logoMediaId: null, defaultBackgroundMediaId: null,
   defaultThemes: { song: 'builtin-worship', bible: 'builtin-bible', general: 'builtin-sermon', announcement: 'builtin-announcement' },
-  audienceDisplayKey: null, shortcuts: defaultShortcuts, doubleTriggerGuardMs: 150, clickToLive: false,
+  audienceDisplayKey: null, shortcuts: defaultShortcuts, doubleTriggerGuardMs: 250, clickToLive: false,
   lyrics: { linesPerSlide: 2, fontSize: null, align: null, vAlign: null, background: null, showLabels: false, showCopyright: true, showTranslation: true },
   bible: { versesPerSlide: 2, maxChars: 260, showVerseNumbers: true, showReference: true, secondTranslationId: null, translationId: null },
 };

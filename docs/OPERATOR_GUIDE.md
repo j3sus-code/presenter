@@ -31,7 +31,7 @@ Clicking a slide only selects it. Double-click it, press Enter or use the red bu
 
 While the screen is black, clear or on the logo, Next still moves the slides underneath, and the screen stays covered until you restore it.
 
-Two presses of Next within 0.15 seconds count as one, to forgive a bouncing clicker. The time is adjustable in Settings.
+Two presses of Next within a quarter of a second count as one, to forgive a bouncing clicker. The time is adjustable in Settings.
 
 ## Messages, timers and music
 

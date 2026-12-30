@@ -28,8 +28,11 @@ export interface LiveMessage { id: string; text: string; position: 'top' | 'bott
 
 /** Stage pixels per second of a moving message: about four words a second. */
 export const TICKER_SPEED = 180;
-/** Seconds one whole pass takes at most, for the widest letters. A moving message is never cut off before its first pass is over; the window then shows only whole passes. */
-export const tickerPassSec = (text: string, stageWidth = 1920): number => (stageWidth + text.length * 62) / TICKER_SPEED;
+/** Width of a letter of bold Noto Sans in parts of its size, rounded up. */
+const letterWidth = (c: string): number =>
+  /\s/.test(c) ? 0.27 : /[.,:;!|'’ilIjіІ]/.test(c) ? 0.4 : /[МШЩЖЮФЫmwMW@%—жшщюыфм]/.test(c) ? 1.05 : /\p{Lu}/u.test(c) ? 0.82 : /[a-zа-яёөү\d]/i.test(c) ? 0.66 : 1.05;
+/** Seconds one whole pass takes, a little generously. A moving message is never cut off before its first pass is over; the window itself takes it down when its last whole pass ends. */
+export const tickerPassSec = (text: string, stageWidth = 1920): number => (stageWidth + [...text].reduce((w, c) => w + letterWidth(c), 0) * 62 * 1.03) / TICKER_SPEED;
 
 /** Running: `endsAt` is set (epoch ms). Paused: `endsAt` is null and `remainingMs` holds. Windows count by themselves from these. */
 export interface TimerCore { id: string; label: string; endsAt: number | null; remainingMs: number; durationMs: number }

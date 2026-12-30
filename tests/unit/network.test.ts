@@ -140,7 +140,7 @@ describe('what each page is told', () => {
     slide('a', { label: 'Verse 1', elements: [as('Credits', 'reference'), as('Words', 'lyrics'), as('Үг', 'translation'), as('Verse 1', 'label')] }), slide('b', { label: 'Title', elements: [as('body', 'body'), as('Head', 'title'), imageElement('secret-media'), videoElement('secret-video')] }), slide('c', { label: 'Blank' }),
   ];
   const p = playlist(slides); p.groups = [{ ...p.groups[0]!, id: '1', title: 'Song', notes: 'operator only', start: 0, count: 1 }, { ...p.groups[0]!, id: '2', title: 'Talk', start: 1, count: 2 }];
-  const state = (patch: Partial<LiveState> = {}): LiveState => ({ revision: 1, live: true, screen: 'slides', playlist: p, index: 0, transport: { playing: true, muted: false, volume: 1, seek: null }, output: CLOSED_OUTPUT, message: { id: 'm', text: 'Car', position: 'top', style: 'bar', until: null }, countdown: null, stageTimer: { id: 't', label: 'Sermon', endsAt: 5, remainingMs: 1, durationMs: 1, warnMs: 0 }, ...patch });
+  const state = (patch: Partial<LiveState> = {}): LiveState => ({ revision: 1, live: true, screen: 'slides', playlist: p, index: 0, transport: { playing: true, muted: false, volume: 1, seek: null }, output: { ...CLOSED_OUTPUT, open: true }, message: { id: 'm', text: 'Car', position: 'top', style: 'bar', until: null }, countdown: null, stageTimer: { id: 't', label: 'Sermon', endsAt: 5, remainingMs: 1, durationMs: 1, warnMs: 0 }, ...patch });
   const look = defaultSettings.lowerThird;
   const view = (role: 'remote' | 'speaker' | 'lowerThird', patch?: Partial<LiveState>, known: string | null = null, l = look) => viewFor(role, { state: state(patch), show: 'S', look: l }, known);
 
@@ -160,6 +160,9 @@ describe('what each page is told', () => {
   });
   test('the lower third is empty whenever the congregation does not see the words', () => {
     expect(view('lowerThird')).toEqual({ role: 'lowerThird', look, words: { label: '', text: 'Words', translation: 'Үг', reference: 'Credits' } });
+    // "On air" is claimed only when the slide can really be seen.
+    const full = { countdown: { id: 'c', label: '', endsAt: 9e15, remainingMs: 1, durationMs: 1, mode: 'full' as const, doneText: '', look: {} as never } };
+    for (const role of ['remote', 'speaker'] as const) expect([view(role), view(role, full), view(role, { ...full, screen: 'black' }), view(role, { output: CLOSED_OUTPUT })].map((v) => (v as { unseen: string | null }).unseen)).toEqual([null, 'countdown', null, 'window']);
     for (const patch of [{ live: false }, { screen: 'black' as const }, { screen: 'clear' as const }, { screen: 'logo' as const }, { index: 2 }]) expect(view('lowerThird', patch)).toMatchObject({ words: null });
     expect(view('lowerThird', {}, null, { ...look, showTranslation: false, showReference: false })).toMatchObject({ words: { translation: '', reference: '' } });
   });

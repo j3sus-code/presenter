@@ -23,7 +23,9 @@ export function viewFor(role: NetworkRole, { state: s, show, look }: ViewInput, 
     const words = at && !covered ? wordsOf(at) : null;
     return { role, look, words: words?.text ? { label: '', text: words.text, translation: look.showTranslation ? words.translation : '', reference: look.showReference ? words.reference : '' } : null } satisfies LowerThirdView;
   }
-  const base = { show, title: s.playlist?.title ?? '', live: s.live, screen: s.screen, index: s.index, count: slides.length };
+  const base = { show, title: s.playlist?.title ?? '', live: s.live, screen: s.screen, index: s.index, count: slides.length,
+    unseen: !s.output.open || s.output.health !== 'ok' ? 'window' as const : s.countdown?.mode === 'full' && s.screen !== 'black' && s.screen !== 'logo' ? 'countdown' as const : null,
+  };
   const groups = s.playlist?.groups ?? [];
   if (role === 'speaker') {
     const n = groups.findIndex((g) => s.index >= g.start && s.index < g.start + g.count);

@@ -72,7 +72,7 @@ function FitText({ text, size, lines, style }: { text: string; size: number; lin
   return <div ref={ref} style={{ lineHeight, overflowWrap: 'anywhere', textWrap: 'balance', ...style }}>{text}</div>;
 }
 
-function Ticker({ text, width, size, until }: { text: string; width: number; size: number; until: number | null }) {
+function Ticker({ text, width, size, until, onOver }: { text: string; width: number; size: number; until: number | null; onOver: () => void }) {
   const ref = useRef<HTMLDivElement>(null);
   const [length, setLength] = useState(0);
   useLayoutEffect(() => {
@@ -89,13 +89,16 @@ function Ticker({ text, width, size, until }: { text: string; width: number; siz
   return (
     <>
       <style>{'@keyframes overlay-ticker { from { transform: translateX(var(--from)); } to { transform: translateX(var(--to)); } }'}</style>
-      <div ref={ref} style={{ width: 'max-content', whiteSpace: 'nowrap', fontSize: size, lineHeight: 1.25, willChange: 'transform', '--from': `${width}px`, '--to': `${-length}px`, ...run } as CSSProperties}>{text}</div>
+      <div ref={ref} onAnimationEnd={onOver} style={{ width: 'max-content', whiteSpace: 'nowrap', fontSize: size, lineHeight: 1.25, willChange: 'transform', '--from': `${width}px`, '--to': `${-length}px`, ...run } as CSSProperties}>{text}</div>
     </>
   );
 }
 
 function Message({ message: m, width, height }: { message: LiveMessage; width: number; height: number }) {
   const u = height / 1080;
+  // Its last pass is over a moment before its time is up: an empty bar would hide the slide for nothing.
+  const [over, setOver] = useState(false);
+  if (over) return null;
   const edge = `${6 * u}px solid #F3BE45`;
   const style: CSSProperties = {
     ...BAR, [m.position]: 0, ...(m.position === 'top' ? { borderBottom: edge } : { borderTop: edge }),
@@ -104,7 +107,7 @@ function Message({ message: m, width, height }: { message: LiveMessage; width: n
   return (
     <div data-testid="message" data-style={m.style} data-position={m.position} style={style}>
       {m.style === 'ticker'
-        ? <Ticker text={m.text} width={width} size={62 * u} until={m.until} />
+        ? <Ticker text={m.text} width={width} size={62 * u} until={m.until} onOver={() => setOver(true)} />
         : <FitText text={m.text} size={62 * u} lines={2} style={{ fontFamily: fonts('Noto Sans'), fontWeight: 700, textAlign: 'center' }} />}
     </div>
   );

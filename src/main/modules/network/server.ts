@@ -198,7 +198,11 @@ export class Network {
       if (!live.state.live || c.show !== this.show) return false;
       if (c.type === 'select' && c.index >= live.state.playlist!.slides.length) return false;
       if (c.type === 'select') live.command({ type: 'select', index: c.index });
-      else if (c.type === 'screen') live.command({ type: 'screen', screen: c.screen });
+      else if (c.type === 'screen') {
+        // Restore on the phone does what it does on the computer: it also ends a countdown that covers the slide.
+        if (c.screen === 'slides' && live.state.countdown?.mode === 'full') live.stopTimerOf('audience');
+        if (c.screen !== 'slides' || live.state.screen !== 'slides') live.command({ type: 'screen', screen: c.screen });
+      }
       else live.command({ type: c.type });
       return true;
     }

@@ -25,7 +25,10 @@ export interface PairReply { token: string; role: NetworkRole }
 
 /** The words of one slide. `kind` lets a page style Scripture and lyrics apart. */
 export interface SlideWords { label: string; text: string; translation: string; reference: string }
-interface ViewBase { /** Changes when another show, or an updated one, goes on air. Commands name it. */ show: string | null; title: string; live: boolean; screen: LiveScreen; index: number; count: number }
+interface ViewBase { /** Changes when another show, or an updated one, goes on air. Commands name it. */ show: string | null; title: string; live: boolean; screen: LiveScreen; index: number; count: number;
+  /** Why nobody sees the slide although it is on air and uncovered: a countdown fills the screen, or the audience window is not open. "On air" must not be claimed then. */
+  unseen: 'countdown' | 'window' | null;
+}
 export interface RemoteView extends ViewBase {
   role: 'remote';
   /** Sent only when `show` changed since this page's last view; keep the old ones otherwise. */
