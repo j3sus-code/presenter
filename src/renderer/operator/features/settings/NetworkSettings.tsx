@@ -149,7 +149,7 @@ export function NetworkSettings() {
               <PhonePage role="remote" status={status} note={t('Next, previous, black and the slide list. Only for people you trust with the screen.')} />
               <PhonePage role="speaker" status={status} note={t('Words, notes, clock and sermon timer for the preacher. It cannot change anything.')} />
               {status.addresses.length > 1 && <p className="select-text text-xs text-muted">{t('If a phone cannot open it, try: {addresses}', { addresses: status.addresses.slice(1).join(', ') })}</p>}
-              {!status.devices.length && <CannotConnect />}
+              {!status.devices.some((d) => d.role !== 'lowerThird') && <CannotConnect />}
             </div>
           )}
         </Block>

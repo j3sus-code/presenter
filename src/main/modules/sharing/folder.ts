@@ -102,9 +102,7 @@ export class ShareFolder {
   async stampOf(area: SharedArea, id: string): Promise<string | null> { const info = await lstat(this.itemPath(area, id)).catch(() => null); return info ? stampOf(info) : null; }
 
   async writeItem(item: Item): Promise<string> {
-    const target = this.itemPath(item.area, item.id);
-    await this.replace(target, JSON.stringify(item));
-    return stampOf(await lstat(target));
+    return this.replace(this.itemPath(item.area, item.id), JSON.stringify(item));
   }
   async removeItem(area: SharedArea, id: string): Promise<void> { await rm(this.itemPath(area, id), { force: true }); }
 
@@ -165,12 +163,17 @@ export class ShareFolder {
     if (!info.isFile() || info.size > max) throw new Error('not usable');
     return readFile(file, 'utf8');
   }
-  /** The file is either the old one or the new one, never half of it. */
-  private async replace(target: string, text: string): Promise<void> {
+  /**
+   * The file is either the old one or the new one, never half of it. Returns the stamp of the file written here, taken before it
+   * gets its name: afterwards another computer's file may already stand in its place, and would pass for this one, never to be read.
+   */
+  private async replace(target: string, text: string): Promise<string> {
     const part = `${target}.${randomUUID().slice(0, 8)}.part`;
     try {
       await writeFile(part, text, { flag: 'wx', flush: true });
+      const stamp = stampOf(await lstat(part));
       await rename(part, target);
+      return stamp;
     } catch (e) { await rm(part, { force: true }).catch(() => undefined); throw e; }
   }
 }

@@ -34,6 +34,10 @@ jobs:
       - name: Package
         run: npx electron-builder ${{ matrix.args }} --publish never
         env: { CSC_IDENTITY_AUTO_DISCOVERY: 'false' }
+      - run: npx playwright install chromium-headless-shell
+      - name: Set a normal screen size
+        if: runner.os == 'Windows'
+        run: Set-DisplayResolution -Width 1920 -Height 1080 -Force
       - name: Try the packaged app
         shell: bash
         run: |
@@ -61,8 +65,8 @@ jobs:
   operator:
     strategy:
       fail-fast: false
-      matrix: { part: [1, 2, 3, 4, 5, 6] }
-    name: operator tests ${{ matrix.part }}/6
+      matrix: { part: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10] }
+    name: operator tests ${{ matrix.part }}/10
     runs-on: windows-latest
     timeout-minutes: 25
     steps:
@@ -72,8 +76,11 @@ jobs:
       - run: npm ci
       - run: node node_modules/electron/install.js
       - run: npm run build
-      # A test that passes only the second time is reported as flaky, not as passed.
-      - run: npx playwright test --shard=${{ matrix.part }}/6 --workers=2 --retries=1
+      - run: npx playwright install chromium-headless-shell
+      # The machines start with 1024x768, less than the app's smallest window.
+      - run: Set-DisplayResolution -Width 1920 -Height 1080 -Force
+      # One app at a time: two would take the window focus from each other. A test that passes only the second time is reported as flaky.
+      - run: npx playwright test --shard=${{ matrix.part }}/10 --workers=1 --retries=1
       - uses: actions/upload-artifact@v5
         if: failure()
         with: { name: 'operator-${{ matrix.part }}', path: test-results, retention-days: 7 }

@@ -157,4 +157,57 @@ Independent review by Agent 03 (UI Judge). The reviewer did not build the app an
 
 ## Round 2
 
-_To be filled in after the fixes._
+- **Date:** 2026-12-30
+- **Build:** the packaged `Chancel.exe`, supplied as commit `051ffc9`; the reviewer did not verify the commit independently.
+- **Verdict: PASSED, 91/100.** No critical, high or medium finding is open. Two new low ones are.
+- **Scope:** short on the owner's wish. Only UI-201 to UI-211 were run again, and what their fixes touch. This is not a new full review, and everything under "Not assessed" in Round 1 still stands.
+- **Network:** the server ran as "This computer only" (127.0.0.1) in every run and was switched off afterwards. For UI-206 only the operator page was told that phones may connect; the server stayed on 127.0.0.1.
+
+### Score
+
+| Area | Round 1 | Round 2 | Reasons |
+|---|---|---|---|
+| Visual design | 18 | 19/20 | The speaker view uses its space, and Scripture is readable in the livestream. |
+| Usability | 17 | 18/20 | Help for a phone that cannot connect, and a clear import result. The help can disappear too early (UI-212). |
+| Presentation workflow | 16 | 18/20 | The phone says what the audience sees, and nervous double taps do no harm. Importing no longer stops the clicker. |
+| Functionality | 17 | 18/20 | The empty bar and the recreated folder are gone. |
+| Accessibility | 9 | 9/10 | Not examined again as a whole. |
+| Consistency | 9 | 9/10 | Computer and phone now use the same states. |
+| **Total** | **86** | **91/100** | |
+
+### Round 1 findings, retested
+
+| ID | Status | Evidence |
+|---|---|---|
+| UI-201 | VERIFIED | Amber "Countdown" and "Not showing" within 30 ms, each with a sentence that the words are hidden. The speaker view shows its hidden line in both cases. Restore on the phone ended the countdown on the same slide. |
+| UI-202 | VERIFIED | Double taps on Next at 60, 100, 200 and 300 ms moved one slide; four calm taps moved four. Two taps on the same spot of a row at 500 and 650 ms sent nothing. Double clicks on the computer at 100 and 220 ms moved one. |
+| UI-203 | VERIFIED | Double taps at 100, 250 and 500 ms left Black, Clear and Logo on. |
+| UI-204 | VERIFIED | A three-line verse is 66 px on the tablet with the timer running (71 without) and 40 px on the 360x740 phone. Long Bible text is 47 and 31 px and fits without scrolling. The heading is now "Бадаг 1". See UI-213. |
+| UI-205 | VERIFIED | The same passage is 43 px on four lines with the bar and 37 px on three lines with the shadow, inside the lower third and not cut. Songs are unchanged. |
+| UI-206 | VERIFIED | Clear steps under the QR codes. Read in Mongolian; the English text was seen in the code only. The steps were not followed on a real phone. See UI-212. |
+| UI-207 | VERIFIED | The bar went with the last words after 12.2 s (8 characters) and 20.1 s (47). For 134 and 300 characters the animation was run to its end by hand: the bar was gone at once. The strip's countdown is now 1 to 7 s longer than the words. |
+| UI-208 | VERIFIED | The folder was taken away at 12 different moments of a sync and never recreated. A folder with `items` but no main file is refused with a plain explanation. |
+| UI-209 | VERIFIED | "3 things did not come across", the hidden slide apart under "Good to know", and the advice once, with the dialog's own name for the choice. |
+| UI-210 | VERIFIED | The slides are named "Гэгээн ирээдүй", "Three points" and "Styled". Checked in the saved presentation, not on the phone. |
+| UI-211 | VERIFIED | "This device was disconnected on the computer. Type the code to connect again." It is absent on a first visit. |
+
+### Next to the fixes
+
+- **Import while on air:** with the import dialog open, and while the card was working, Page Down moved the live slide. A click on Next worked with the dialog open. The finished card did not open the presentation by itself. The card covers no live button and fits in both languages at 1100x700.
+- No console errors in the app, and nothing else was seen to be broken.
+
+### New findings
+
+#### UI-212: The connection help disappears when only OBS is linked
+- **Where:** `NetworkSettings.tsx`, `!status.devices.length`. **Severity:** low. **Status:** OPEN
+- **Actual:** with one livestream page in the device list and no phone, the help was not shown. It came back when the list was empty.
+- **Correction:** `!status.devices.some((d) => d.role !== 'lowerThird')`.
+- **Acceptance:** the help stays until a remote or speaker device has connected.
+
+#### UI-213: "Next" shows only the first line in the speaker view
+- **Where:** `speaker.css` (`.short-next`), `speaker.tsx`. **Severity:** low. **Status:** OPEN
+- **Actual:** on the 1024x768 tablet, the next verse of three short lines read only "Нэгэнтээ төөрсөн…", with most of the row empty beside it.
+- **Correction:** in the short form, join the lines with " / ", as the phone remote does.
+- **Acceptance:** the row is filled with the next words before it ends in "…".
+
+Parts that were not retested keep their judgement from Round 1.

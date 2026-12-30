@@ -17,7 +17,7 @@ export const settling = (): boolean => performance.now() - closedAt < SETTLE_MS;
 
 const holds = (n: Node, what: string): boolean => n instanceof Element && (n.matches(what) || !!n.querySelector(what));
 // Everything that opens over the page is a child of the body.
-new MutationObserver((changes) => { if (changes.some((c) => [...c.removedNodes].some((n) => holds(n, LAYER))) && !outside) noteClosed(); }).observe(document.body, { childList: true });
+new MutationObserver((changes) => { if (changes.some((c) => [...c.removedNodes].some((n) => holds(n, LAYER))) && !outside) { noteClosed(); for (const ms of [0, 60, 250]) setTimeout(markReturned, ms); } }).observe(document.body, { childList: true });
 
 export const panelOpen = (): boolean => !!document.querySelector(PANEL);
 export const inPanel = (el: Element): boolean => !!el.closest(PANEL);
@@ -32,6 +32,11 @@ let tabbing = false;
 document.addEventListener('keydown', (e) => { tabbing = e.key === 'Tab'; }, true);
 /** Focus came back here from something that closed, so Enter means this control, however it was used before. */
 export const givenBack = (el: Element): boolean => returned.has(el);
+/** Looks where the focus is. The event below comes late, or not at all, while another program's window is in front. */
+function markReturned(): void {
+  const el = document.activeElement;
+  if (settling() && !pressing && !tabbing && el && el !== document.body && !el.closest(LAYER)) returned.add(el);
+}
 let focused: EventTarget | null = null;
 document.addEventListener('focusin', (e) => {
   // The window coming to the front focuses the same control again; nothing was given back then.

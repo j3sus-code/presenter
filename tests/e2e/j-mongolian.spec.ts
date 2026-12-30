@@ -44,7 +44,9 @@ test.describe('J. Mongolian', () => {
     await expect(liveStatus(op)).toContainText('Гараагүй');
     await test.step('no page or panel has English left in it', async () => {
       const left: Record<string, string[]> = {};
-      const look = async (where: string) => { const found = await leftInEnglish(op); if (found.length) left[where] = found; };
+      // A monitor is called what its maker called it.
+      const monitors = await op.evaluate(async () => (await window.chancel.live.displays()).map((d) => d.label));
+      const look = async (where: string) => { const found = (await leftInEnglish(op)).filter((x) => !monitors.some((m) => m.includes(x) || x.includes(m))); if (found.length) left[where] = found; };
       for (const page of ['home', 'presentations', 'songs', 'bible', 'media', 'templates', 'announcements'] as PageName[]) { await goTo(op, page); await expect(op.locator('main h1, main h2').first()).toBeVisible(); await look(page); }
       await openSong(op, 'Amazing Grace');
       await look('song editor');

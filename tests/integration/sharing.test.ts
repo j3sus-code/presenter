@@ -469,3 +469,15 @@ test('the computer name, markers that are half a year old, and settings of one c
   expect(b.app.core.settings.get().churchName).toBe(defaultSettings.churchName);
   expect(statSync(a.app.core.paths.sharing).size).toBeGreaterThan(0);
 }, 30_000);
+
+test('of two computers saving the same document in the same instant, only the one whose file stayed takes it for its own', async () => {
+  const drive = root(); const [a] = [await joined('A', drive)];
+  const s = a.app.core.songs.save(own('Song')); await settle(a);
+  const [one, two] = [new ShareFolder(shared(drive)), new ShareFolder(shared(drive))];
+  const item = (await one.item('songs', s.id))!;
+  for (let i = 0; i < 300; i++) {
+    const stamps = await Promise.all([one, two].map((f, n) => f.writeItem({ ...item, by: `pc-${n}` }).catch(() => null)));
+    const [now, by] = [await one.stampOf('songs', s.id), (await one.item('songs', s.id))!.by];
+    stamps.forEach((stamp, n) => { if (by !== `pc-${n}`) expect([i, stamp === now]).toEqual([i, false]); });
+  }
+}, 60_000);
