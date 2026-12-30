@@ -193,4 +193,92 @@ None found in what was retested. Enter off air on Songs did nothing (UI-001). Bu
 
 ## Round 2
 
-_To be filled in after the fixes._
+- **Date:** 2026-12-30
+- **Build:** the packaged app `win-unpacked/Chancel.exe`, version 0.2.0, supplied as commit `c437875`. The reviewer did not build it and did not verify the commit independently.
+- **Verdict: PASSED, 91/100.** No critical, high or medium finding is open. Five low ones are.
+
+### Method
+
+Same method as Round 1, with a new data folder and a small library made for the test (three songs, one service, three photos, one video, three audio files). Every finding was run again against its acceptance criteria. The builder's rulings on UI-102, UI-103 and UI-114 were used where they differ from the Round 1 text.
+
+### Score
+
+| Area | Round 1 | Round 2 | Reasons |
+|---|---|---|---|
+| Visual design | 18 | 19/20 | Long two-language lines now use the width and keep a clear order of size. |
+| Usability | 17 | 18/20 | Clear labels, explained times, and choices that stay with one reading. A moving message starts again just before it goes (UI-116). |
+| Presentation workflow | 16 | 18/20 | No accidental send in any case tried, and the clicker works with panels open. The protection also drops some intended sends (UI-117). |
+| Functionality | 18 | 18/20 | Repeat modes, end of queue, collections and pasting a translation all worked. No console errors. |
+| Accessibility | 8 | 9/10 | Focus stays with the tool, and timer names give state and time. No screen reader test yet. |
+| Consistency | 9 | 9/10 | "Clear" is no longer used twice. Some Mongolian wording is still open. |
+| **Total** | **86** | **91/100** | |
+
+### Round 1 findings, retested
+
+| ID | Status | Evidence |
+|---|---|---|
+| UI-101 | VERIFIED | 44 double Enters in the message, countdown and sermon panels, on and off air, 80 to 1500 ms apart: `live` and `index` never changed, and what was started stayed up. From 800 ms the second Enter opens the panel again, as the focus ring suggests. |
+| UI-102 | VERIFIED | Page Down moved one slide with each of the four panels open, also from their fields. "b" typed a letter in the message field and did nothing in the sermon length field. From a button it blacked the screen. |
+| UI-103 | VERIFIED | With the 10 s choice, ordinary Mongolian texts of 47, 134 and 300 characters get 22.8, 45.3 and 88.2 s, for passes of 20.1, 35.6 and 66.3 s. The 47-character one was watched to its end. The others compare the engine's time with the animation's length. See UI-116. |
+| UI-104 | VERIFIED | The same long text is 78 / 48 px on Still Waters, using 98% of the width. The first language is the larger on all nine themes (71 / 44 px on Frequency). |
+| UI-105 | VERIFIED | The service kept 2 slides after a second translation was picked on the Bible page. "Use every time" and "Reset" are offered. |
+| UI-106 | VERIFIED | After Take down, Close the music and choosing music, focus was on the same tool. A second Enter left `live.state` unchanged. |
+| UI-107 | VERIFIED | Restore is enabled over a full countdown. The button and R both removed it and kept the slide. |
+| UI-108 | VERIFIED | "Take down" / "Хураах", 44 px high, not clipped at 1100 px. |
+| UI-109 | VERIFIED | Names read "Sermon timer: Nearly over 00:01", "Over time +00:01" and "Paused +00:01". The two warnings appear in a status region. |
+| UI-110 | VERIFIED | The note icon shows beside the track and beside the volume at 1100 px. |
+| UI-111 | VERIFIED | At 1100 px the boxes are one above the other, 444 px wide, with headings. The 41-character first line fits. |
+| UI-112 | **PARTLY** | At least 40 px on all nine themes with ordinary lines. On Doors at Seven the long text is still 39 / 35 px, with no advice on the Songs page. Low. |
+| UI-113 | VERIFIED | Cards are named "..., Аудио", "..., Зураг" and "..., Видео". |
+| UI-114 | **PARTLY** | Сэргээх, Хөдөлгөөнгүй, Дуусах дөхсөн and Цуглаан эхлэх хүртэл are in place, and the settings page has its own name. The rest waits for the owner. One addition: the button now says "Хураах", but the message still says "арилгах хүртэл". English has the same mismatch ("until cleared"). |
+| UI-115 | VERIFIED | "25:00", "abc" and "12:60" show "Write a time such as 10:00." A bare "9" becomes 9:00. |
+
+UI-112 correction: in `components/shrink.tsx`, also count two-language text whose set size is below 40 px, because `fitLines` now lowers the set size and `data-shrink` no longer appears.
+
+### Also verified
+
+- **Double click on "End live session":** 12 of 12 ended without sending anything, at three sizes, in both languages, with 60 and 300 ms between clicks. In 8 of them a slide lay under the pointer. A double click on Cancel left the live slide alone.
+- **Second translation per service item:** offered in the item and in the passage picker. Setting it on one item changed that reading from 2 slides to 3.
+- **The 700 ms protection, measured from key or button press to the engine's new state:**
+
+| Action right after, or while, a panel closes | Result |
+|---|---|
+| Page Down, Page Up, B, C, L | 1 ms |
+| Mouse on Next, Previous, Black, Restore with the panel still open | 2 to 3 ms |
+| Mouse on Go live with the panel still open | 3 ms |
+| Enter 0 or 400 ms after a slide was clicked | ignored; works at 750 ms |
+| F5 0 or 300 ms after Esc | ignored; works at 750 ms |
+
+  Next, previous and the covers are never delayed, and neither is the red button. Keyboard and double-click sending can feel unresponsive (UI-117).
+- **Regressions:** none found. All live buttons kept their positions with message, timers and music running, at three sizes in both languages. Eight pages per size had no clipped interface text, no control past the edge, no contrast failure and no unnamed control. A normal double click on a slide still sends it.
+- **Newly covered:** repeat one, repeat all and play once at the end of the queue; Play after the end starts at the first track; a collection in the music picker; pasting a translation; a message and corner countdown over a photo in the audience window, both easy to read.
+
+### New findings
+
+#### UI-116: A moving message starts again just before it disappears
+- **Where:** `tickerPassSec` in `src/shared/live.ts`, `render/Overlays.tsx`. **Severity:** low. **Status:** OPEN
+- **Expected:** a timed message ends when a pass ends.
+- **Actual:** the time is an estimate. The 47-character message came in a second time and vanished half way after 2.7 s. At 300 characters the extra time is 22 s. For wide text the estimate is too short: 100 Korean characters end 2.5 s before the pass is over (all of it has been on screen by then), and 300 Cyrillic capitals end 12 s early, so the last few letters never appear.
+- **Correction:** let the audience window report the measured pass length and have the engine end the message at the first pass that finishes after the chosen time. Keep the estimate as a fallback when no window answers. Smaller option: run the animation a whole number of times and raise the factor from 0.75 to about 1.0.
+- **Acceptance:** 47 and 300 Mongolian characters, 100 Korean characters and 300 capitals all leave the left edge, and no second pass is broken off.
+
+#### UI-117: An intended send right after a panel closes is dropped
+- **Where:** `src/renderer/operator/lib/overlays.ts` (`settling`, `doubleClicked`), `lib/keyboard.ts`. **Severity:** low. **Status:** OPEN
+- **Expected:** a new, deliberate action on a slide works at once.
+- **Actual:** with a tool panel open, a double click on a slide only selected it and closed the panel. The same double click 250 ms after Esc did nothing visible on the screen either. Enter within 700 ms of clicking a slide, and F5 within 700 ms of Esc, were ignored without a sign.
+- **Correction:** end the protection as soon as a pointer goes down outside any panel or dialog, unless it is the second half of a double click that began inside one. Set `closedAt` back to `-Infinity` there, and do not call `noteClosed` for a panel closed by that same press. Leave F5 out of the protection, since no panel uses it.
+- **Acceptance:** with a panel open, a double click on a slide sends it once, and a click followed by Enter after 200 ms sends it. All UI-101 and End cases above still pass.
+
+#### UI-118: The plan does not show that a reading has two translations
+- **Where:** `features/services/ServiceEditor.tsx`, `features/services/refs.ts` (`nameOf`). **Severity:** low. **Status:** OPEN
+- **Actual:** with World English Bible as second translation, the row still says only "Bible: King James Version (1769)". The item must be opened to see it.
+- **Correction:** add the second translation to the line, for example "Bible: KJV / WEB".
+- **Acceptance:** a closed row tells a one-language reading from a two-language one.
+
+### Still not assessed
+
+- A second display or projector. This remains the largest gap for a live service.
+- Audible sound: fades and ducking were checked by state only.
+- A real screen reader, a real clicker, Windows display scaling, macOS and Linux.
+- First start on a Mongolian system, the system's own dialogs, the Mongolian guide and the installer.
+- An imported Mongolian Bible, and timers after a crash.

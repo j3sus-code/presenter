@@ -3,7 +3,7 @@
  * everything else including the logo. Pass countdown={null} while the logo is shown (it covers the countdown but
  * not a message) and hidden while the screen is black. Used by the audience window and the operator's preview.
  */
-import { memo, useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
+import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { TICKER_SPEED, type Countdown, type LiveMessage, type TimerCore } from '../../shared/live';
 import type { TextStyle } from '../../shared/model';
 import { BackgroundLayer } from './SlideView';
@@ -72,7 +72,7 @@ function FitText({ text, size, lines, style }: { text: string; size: number; lin
   return <div ref={ref} style={{ lineHeight, overflowWrap: 'anywhere', textWrap: 'balance', ...style }}>{text}</div>;
 }
 
-function Ticker({ text, width, size }: { text: string; width: number; size: number }) {
+function Ticker({ text, width, size, until }: { text: string; width: number; size: number; until: number | null }) {
   const ref = useRef<HTMLDivElement>(null);
   const [length, setLength] = useState(0);
   useLayoutEffect(() => {
@@ -82,7 +82,10 @@ function Ticker({ text, width, size }: { text: string; width: number; size: numb
     observer.observe(node);
     return () => observer.disconnect();
   }, [text]);
-  const run: CSSProperties = length ? { animation: `overlay-ticker ${(width + length) / TICKER_SPEED}s linear infinite` } : { visibility: 'hidden' };
+  const pass = (width + length) / TICKER_SPEED;
+  // Only whole passes: a text that comes in again and vanishes half-way looks like a fault. The end is fixed when the pass length is known.
+  const passes = useMemo(() => (until === null ? 'infinite' : Math.max(1, Math.floor((until - Date.now()) / 1000 / pass + 0.02))), [until, pass]);
+  const run: CSSProperties = length ? { animation: `overlay-ticker ${pass}s linear ${passes} both` } : { visibility: 'hidden' };
   return (
     <>
       <style>{'@keyframes overlay-ticker { from { transform: translateX(var(--from)); } to { transform: translateX(var(--to)); } }'}</style>
@@ -101,7 +104,7 @@ function Message({ message: m, width, height }: { message: LiveMessage; width: n
   return (
     <div data-testid="message" data-style={m.style} data-position={m.position} style={style}>
       {m.style === 'ticker'
-        ? <Ticker text={m.text} width={width} size={62 * u} />
+        ? <Ticker text={m.text} width={width} size={62 * u} until={m.until} />
         : <FitText text={m.text} size={62 * u} lines={2} style={{ fontFamily: fonts('Noto Sans'), fontWeight: 700, textAlign: 'center' }} />}
     </div>
   );
