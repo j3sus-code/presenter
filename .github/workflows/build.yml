@@ -56,3 +56,24 @@ jobs:
             test-results/**/*.md
           if-no-files-found: warn
           retention-days: 14
+
+  # The complete operator suite, divided over several machines so it takes minutes.
+  operator:
+    strategy:
+      fail-fast: false
+      matrix: { part: [1, 2, 3, 4, 5, 6] }
+    name: operator tests ${{ matrix.part }}/6
+    runs-on: windows-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: 24, cache: npm }
+      - run: npm ci
+      - run: node node_modules/electron/install.js
+      - run: npm run build
+      # A test that passes only the second time is reported as flaky, not as passed.
+      - run: npx playwright test --shard=${{ matrix.part }}/6 --workers=2 --retries=1
+      - uses: actions/upload-artifact@v5
+        if: failure()
+        with: { name: 'operator-${{ matrix.part }}', path: test-results, retention-days: 7 }
