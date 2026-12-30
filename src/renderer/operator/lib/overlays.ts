@@ -9,15 +9,15 @@ const PANEL = '[data-side-panel]';
 const SETTLE_MS = 700;
 
 let closedAt = -Infinity;
-/** The pointer is down on the page itself. A panel that closes because of that has nothing left to protect from. */
-let outside = false;
+/** What was open when the pointer went down on the page itself. A panel that closes because of that press has nothing left to protect from; one opened by it has. */
+let dismissed = new Set<Element>();
 export const noteClosed = (): void => { closedAt = performance.now(); };
 /** Something has just closed: what comes now may still have been meant for it. */
 export const settling = (): boolean => performance.now() - closedAt < SETTLE_MS;
 
-const holds = (n: Node, what: string): boolean => n instanceof Element && (n.matches(what) || !!n.querySelector(what));
+const layersIn = (n: Node): Element[] => (n instanceof Element ? [...(n.matches(LAYER) ? [n] : []), ...n.querySelectorAll(LAYER)] : []);
 // Everything that opens over the page is a child of the body.
-new MutationObserver((changes) => { if (changes.some((c) => [...c.removedNodes].some((n) => holds(n, LAYER))) && !outside) { noteClosed(); for (const ms of [0, 60, 250]) setTimeout(markReturned, ms); } }).observe(document.body, { childList: true });
+new MutationObserver((changes) => { if (changes.some((c) => [...c.removedNodes].flatMap(layersIn).some((l) => !dismissed.has(l)))) { noteClosed(); for (const ms of [0, 60, 250]) setTimeout(markReturned, ms); } }).observe(document.body, { childList: true });
 
 export const panelOpen = (): boolean => !!document.querySelector(PANEL);
 export const inPanel = (el: Element): boolean => !!el.closest(PANEL);
@@ -29,7 +29,7 @@ export const blocked = (): boolean => [...document.querySelectorAll(LAYER)].some
 const returned = new WeakSet<Element>();
 let pressing = false;
 let tabbing = false;
-document.addEventListener('keydown', (e) => { tabbing = e.key === 'Tab'; }, true);
+document.addEventListener('keydown', (e) => { tabbing = e.key === 'Tab'; dismissed = new Set(); }, true);
 /** Focus came back here from something that closed, so Enter means this control, however it was used before. */
 export const givenBack = (el: Element): boolean => returned.has(el);
 /** Looks where the focus is. The event below comes late, or not at all, while another program's window is in front. */
@@ -52,13 +52,13 @@ for (const end of ['pointerup', 'pointercancel']) document.addEventListener(end,
 // Pressing on the page is a new intention and taken at its word, unless it is the second half of a double click that began in something now closed.
 let lastInLayer: { x: number; y: number; at: number } | null = null;
 document.addEventListener('pointerdown', (e) => {
+  dismissed = new Set();
   if (!(e.target instanceof Element) || e.target.closest(LAYER)) return;
   const l = lastInLayer;
   if (l && performance.now() - l.at < SETTLE_MS && Math.hypot(e.clientX - l.x, e.clientY - l.y) < 10) return;
-  outside = true;
+  dismissed = new Set(document.querySelectorAll(LAYER));
   closedAt = -Infinity;
 }, true);
-for (const end of ['pointerup', 'pointercancel']) document.addEventListener(end, () => { setTimeout(() => { outside = false; }); }, true);
 
 interface Hit { target: Element; layer: Element | null }
 let hits: [Hit | null, Hit | null] = [null, null];

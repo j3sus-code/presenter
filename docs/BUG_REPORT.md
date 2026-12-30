@@ -27,3 +27,13 @@ Steps and evidence: `E2E_TEST_REPORT.md` (BUG) and `UI_AUDIT_REPORT.md` (UI).
 | UI-017 | Low | The page is called "Templates" but holds themes. Kept, because the brief names it so; a subtitle explains it |
 | G-1 | Low | Quitting during a media import can leave an unused file in the media folder |
 | G-2 | Low | Media left behind by a restore is kept rather than deleted, so the folder can grow |
+
+## 0.2 and 0.3
+
+BUG-101 to 105 and BUG-201 to 208 are fixed; each has an operator test named in `E2E_TEST_REPORT.md`. Two more were found by the first runs on GitHub and fixed: the shared-library race (`sharing.test.ts`, "in the same instant") and the timing of the Enter protection (L7).
+
+| Open | Severity | Problem |
+|---|---|---|
+| UI-213 | Low | On a tablet, "Next" in the speaker view shows only the first line of the next verse |
+| UI-114 | Low | Mongolian wording awaits a native speaker |
+| G-3 | Low | The same media file imported separately on two computers appears twice after they start sharing |

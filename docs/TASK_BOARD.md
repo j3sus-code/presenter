@@ -27,11 +27,11 @@ T05 stays open until the output has run on a second physical display. T14 stays 
 | ID | Objective | Agent | Depends on | Acceptance | Status |
 |---|---|---|---|---|---|
 | T20 | Contract, two-language and cross-chapter logic, translation core | 01 | – | unit tests | COMPLETED |
-| T21 | Engine: music window, timers, messages, migration, resolve, engine texts | 05 | T20 | old library opens unchanged; spec above | IN_PROGRESS |
-| T22 | GUI: Mongolian, music, timers, messages, two languages, readings | 02 | T20 | every text translated; nothing cut off | IN_PROGRESS |
-| T23 | macOS and Linux builds on GitHub Actions | 01 | – | app starts on both | NOT_STARTED |
-| T24 | Judge and operator tests | 03, 04 | T21, T22 | ≥ 90, no critical/high | NOT_STARTED |
+| T21 | Engine: music window, timers, messages, migration, resolve, engine texts | 05 | T20 | old library opens unchanged; spec above | COMPLETED |
+| T22 | GUI: Mongolian, music, timers, messages, two languages, readings | 02 | T20 | every text translated; nothing cut off | COMPLETED |
+| T23 | macOS and Linux builds on GitHub Actions | 01 | – | app starts on both | COMPLETED |
+| T24 | Judge and operator tests | 03, 04 | T21, T22 | ≥ 90, no critical/high | COMPLETED |
 
 ## Release 0.3 (wave B)
 
-PDF and PowerPoint import · phone remote and speaker view · livestream lower third · shared library.
+PDF and PowerPoint import · phone remote and speaker view · livestream lower third · shared library. COMPLETED, judged 91/100.

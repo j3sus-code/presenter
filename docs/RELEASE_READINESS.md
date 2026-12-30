@@ -1,3 +1,32 @@
+# Release readiness: 0.3.0
+
+**Decision (30 December 2026): pre-release, for trying out and rehearsing.** It contains 0.2 and 0.3. No critical, high or medium defect is open.
+
+| Gate | Result |
+|---|---|
+| Type check, lint | Clean |
+| Unit and integration tests | On Windows, macOS and Linux, by GitHub Actions |
+| Operator tests (117) | Divided over ten machines by GitHub Actions; the release is made only from a run in which every part passed |
+| Packaged app | Tried on Windows, macOS (Apple and Intel) and Linux with twelve operator tests each |
+| UI judge | 0.2: 91/100. 0.3: 91/100 (`UI_AUDIT_0.2.md`, `UI_AUDIT_0.3.md`) |
+
+The first runs on GitHub found two defects that had never shown on the development computer: two computers saving the same document in the same instant could stay different without a word, and the protection against a second Enter depended on timing. Both are fixed and have tests.
+
+## Never tested
+
+A real projector or second display · a real phone, real Wi-Fi, scanning the QR codes · OBS · audible sound · "Exact pictures" with Microsoft PowerPoint, and with LibreOffice on macOS and Linux · real cloud or network folders for the shared library, and two computers running at once · sessions of several hours · a screen reader · running the installers themselves.
+
+The Mongolian wording has not been fully reviewed by a native speaker.
+
+## Before relying on it
+
+1. Rehearse a whole service with the real projector, sound and clicker, including unplugging the projector.
+2. Connect the phones on the church's own Wi-Fi, and see that they still work an hour later.
+3. Read the Mongolian texts you will use.
+4. For the shared library: make a backup with media on every computer first.
+
+---
+
 # Release readiness: 0.1.0
 
 **Decision (28 December 2026): ready for a supervised trial, not yet for an unattended Sunday service.** No critical, high or medium defect is open. What blocks a full release is that nobody has run it on a real projector yet.
