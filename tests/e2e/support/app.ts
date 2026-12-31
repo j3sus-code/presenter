@@ -7,7 +7,7 @@ import { join } from 'node:path';
 import { _electron, expect, test as base, type ElectronApplication, type Locator, type Page } from '@playwright/test';
 import type { GracelandApi } from '../../../src/shared/contract';
 
-declare global { interface Window { Graceland: GracelandApi } }
+declare global { interface Window { chancel: GracelandApi } }
 
 const electronPath = createRequire(__filename)('electron') as unknown as string;
 
@@ -20,7 +20,7 @@ export class Graceland {
   /** Console errors and uncaught exceptions from every window, for the "nothing broke quietly" checks. */
   readonly problems: string[] = [];
   readonly files: string;
-  private readonly root = mkdtempSync(join(tmpdir(), 'Graceland-e2e-'));
+  private readonly root = mkdtempSync(join(tmpdir(), 'chancel-e2e-'));
   readonly dataDir = join(this.root, 'data');
 
   constructor(private readonly options: LaunchOptions = {}) {
@@ -33,9 +33,9 @@ export class Graceland {
     const first = join(this.root, 'first.cjs');
     if (this.options.runFirst) writeFileSync(first, this.options.runFirst);
     this.app = await _electron.launch({
-      // GRACELAND_EXE runs the same tests against a packaged app.
-      ...(process.env.GRACELAND_EXE ? { executablePath: process.env.GRACELAND_EXE, args: [], cwd: tmpdir() } : { executablePath: electronPath, args: this.options.runFirst ? ['-r', first, '.'] : ['.'] }),
-      env: { ...(process.env as Record<string, string>), GRACELAND_DATA_DIR: this.dataDir, ...this.options.env },
+      // CHANCEL_EXE runs the same tests against a packaged app.
+      ...(process.env.CHANCEL_EXE ? { executablePath: process.env.CHANCEL_EXE, args: [], cwd: tmpdir() } : { executablePath: electronPath, args: this.options.runFirst ? ['-r', first, '.'] : ['.'] }),
+      env: { ...(process.env as Record<string, string>), CHANCEL_DATA_DIR: this.dataDir, ...this.options.env },
       ...(this.options.offline && { offline: true }),
     });
     const watch = (page: Page) => {
@@ -113,7 +113,7 @@ export class Graceland {
 
   /** A second launch on the same data folder; resolves to its exit code. */
   startAgain(): Promise<number | null> {
-    const child = spawn(process.env.GRACELAND_EXE ?? electronPath, process.env.GRACELAND_EXE ? [] : ['.'], { env: { ...process.env, GRACELAND_DATA_DIR: this.dataDir }, stdio: 'ignore', windowsHide: true, timeout: 30_000 });
+    const child = spawn(process.env.CHANCEL_EXE ?? electronPath, process.env.CHANCEL_EXE ? [] : ['.'], { env: { ...process.env, CHANCEL_DATA_DIR: this.dataDir }, stdio: 'ignore', windowsHide: true, timeout: 30_000 });
     return new Promise((done, fail) => { child.once('error', fail); child.once('exit', (code) => done(code)); });
   }
 
@@ -135,7 +135,7 @@ export class Graceland {
     await this.app.evaluate(({ dialog }, file) => { dialog.showSaveDialog = () => Promise.resolve({ canceled: false, filePath: file }); }, path);
   }
 
-  log(): string { try { return readFileSync(join(this.dataDir, 'logs', 'graceland.log'), 'utf8'); } catch { return ''; } }
+  log(): string { try { return readFileSync(join(this.dataDir, 'logs', 'chancel.log'), 'utf8'); } catch { return ''; } }
 }
 
 export class Audience {
@@ -172,7 +172,7 @@ export class Audience {
   }
   /** Keeps every frame main sends to the audience window from now on, as text. */
   async record(): Promise<() => Promise<string>> {
-    await this.page.evaluate(() => { const w = window as unknown as { GracelandOutput: { onFrame(f: (x: unknown) => void): void }; seen: string }; w.seen = ''; w.GracelandOutput.onFrame((x) => { w.seen += JSON.stringify(x); }); });
+    await this.page.evaluate(() => { const w = window as unknown as { chancelOutput: { onFrame(f: (x: unknown) => void): void }; seen: string }; w.seen = ''; w.chancelOutput.onFrame((x) => { w.seen += JSON.stringify(x); }); });
     return () => this.page.evaluate(() => (window as unknown as { seen: string }).seen);
   }
   /**
@@ -199,9 +199,9 @@ export class Audience {
   slideId(): Promise<string | null> { return this.slide.getAttribute('data-slide-id'); }
 }
 
-export const test = base.extend<{ launch: LaunchOptions; Graceland: Graceland }>({
+export const test = base.extend<{ launch: LaunchOptions; chancel: Graceland }>({
   launch: [{}, { option: true }],
-  Graceland: async ({ launch }, use) => {
+  chancel: async ({ launch }, use) => {
     const c = new Graceland(launch);
     try { await c.start(); await use(c); } finally { await c.dispose(); }
   },

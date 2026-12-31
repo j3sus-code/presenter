@@ -15,8 +15,8 @@ All the earth will sing
 Higher than the mountains`;
 
 test.describe('A. Songs', () => {
-  test('A1 create by pasting lyrics, edit, reorder, save, reopen after restart, find by lyric', async ({ Graceland }) => {
-    const { op } = Graceland;
+  test('A1 create by pasting lyrics, edit, reorder, save, reopen after restart, find by lyric', async ({ chancel }) => {
+    const { op } = chancel;
     await goTo(op, 'songs');
     await op.getByTestId('song-new').click();
     await op.getByTestId('song-title').fill('Hills of Morning');
@@ -59,8 +59,8 @@ test.describe('A. Songs', () => {
     });
     await saveSong(op);
 
-    await Graceland.restart();
-    const again = Graceland.op;
+    await chancel.restart();
+    const again = chancel.op;
     await goTo(again, 'songs');
     // A word from the lyrics, not the title.
     await again.getByTestId('song-search').fill('higher than');
@@ -72,15 +72,15 @@ test.describe('A. Songs', () => {
     await expect(again.getByLabel('Lyrics of Chorus')).toHaveValue(/Bless His holy name$/);
   });
 
-  test('A2 generate a presentation, reopen it, present, advance and go back on the audience window', async ({ Graceland }) => {
-    const { op } = Graceland;
+  test('A2 generate a presentation, reopen it, present, advance and go back on the audience window', async ({ chancel }) => {
+    const { op } = chancel;
     await newSong(op, 'Hills of Morning', LYRICS);
     await op.getByTestId('song-create-presentation').click();
     await expect(op.getByLabel('Presentation name')).toHaveValue('Hills of Morning');
     await expect(thumbs(op)).toHaveCount(4);
     await openPresentation(op, 'Hills of Morning');
     await op.getByTestId('live-go').click();
-    const out = await Graceland.audience();
+    const out = await chancel.audience();
     await out.shows('Morning light on the hills\nEvery valley sings');
     await tap(op, 'next');
     await out.shows('Every river answers\nPraise to the King');
@@ -92,8 +92,8 @@ test.describe('A. Songs', () => {
     await expect(out.slide).not.toContainText('Morning light');
   });
 
-  test('A3 Mongolian Cyrillic with Ө and Ү: typed, searched in any case, projected unchanged', async ({ Graceland }) => {
-    const { op } = Graceland;
+  test('A3 Mongolian Cyrillic with Ө and Ү: typed, searched in any case, projected unchanged', async ({ chancel }) => {
+    const { op } = chancel;
     const first = 'Өглөөний нар мандахад\nҮүрийн гэгээ цацарна';
     await newSong(op, 'Өглөөний магтаал', `${first}\n\nЭзэн минь ээ, Таныг магтъя\nҮргэлж, үүрд мөнхөд`);
     // Letters missing from a font would be measured in another one; the slide must keep every character.
@@ -102,7 +102,7 @@ test.describe('A. Songs', () => {
     await op.getByTestId('song-search').fill('өглөөний');
     await expect(op.getByTestId('song-row')).toHaveCount(1);
     await op.getByTestId('song-present').click();
-    const out = await Graceland.audience();
+    const out = await chancel.audience();
     await out.shows(first);
     await press(op, 'PageDown');
     await out.shows('Эзэн минь ээ, Таныг магтъя\nҮргэлж, үүрд мөнхөд');
@@ -110,8 +110,8 @@ test.describe('A. Songs', () => {
     expect(await out.slide.locator('[data-element-id]').first().evaluate((e) => e.scrollWidth <= e.clientWidth + 1)).toBe(true);
   });
 
-  test('A4 favourite, arrangement order, leaving with unsaved changes, delete', async ({ Graceland }) => {
-    const { op } = Graceland;
+  test('A4 favourite, arrangement order, leaving with unsaved changes, delete', async ({ chancel }) => {
+    const { op } = chancel;
     await test.step('favourite and filter', async () => {
       await openSong(op, 'Holy, Holy, Holy');
       await op.getByRole('button', { name: 'Add to favourites', exact: true }).click();

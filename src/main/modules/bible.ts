@@ -7,7 +7,7 @@ import { breathe, nowIso } from '../core/text';
 import { t } from '../../shared/i18n';
 
 export const bibleFileSchema = z.object({
-  format: z.union([z.literal('Graceland-bible'), z.literal('chancel-bible')]), version: z.literal(1),
+  format: z.literal('chancel-bible'), version: z.literal(1),
   code: z.string().trim().min(1).max(20), name: z.string().trim().min(1).max(200), language: z.string().max(40).default(''), copyright: z.string().max(2000).default(''),
   books: z.array(z.object({ number: z.number().int().min(1).max(200), name: z.string().trim().min(1).max(100), chapters: z.array(z.array(z.string().max(5000)).max(300)).min(1).max(200) })).min(1).max(200),
 });

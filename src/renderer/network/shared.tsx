@@ -58,6 +58,6 @@ export function Waiting() {
 
 /** Said once: over plain http a page cannot keep the screen awake itself. */
 export function useOnce(key: string): [boolean, () => void] {
-  const [seen, setSeen] = useState(() => { try { return localStorage.getItem(`Graceland.${key}`) === '1'; } catch { return false; } });
-  return [!seen, () => { setSeen(true); try { localStorage.setItem(`Graceland.${key}`, '1'); } catch { /* Shown again next time. */ } }];
+  const [seen, setSeen] = useState(() => { try { return localStorage.getItem(`chancel.${key}`) === '1'; } catch { return false; } });
+  return [!seen, () => { setSeen(true); try { localStorage.setItem(`chancel.${key}`, '1'); } catch { /* Shown again next time. */ } }];
 }

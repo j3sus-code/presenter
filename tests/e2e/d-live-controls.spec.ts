@@ -3,15 +3,15 @@ import { png } from './support/media';
 import { endLive, goTo, liveStatus, newPresentation, newSong, openSong, pastGuard, presentSong, press, retype, saved, saveSong, tap, thumb } from './support/ui';
 
 test.describe('D. Live controls', () => {
-  test('D1 every control changes the audience window: go live, next, previous, jump, black, clear, logo, restore, end', async ({ Graceland }) => {
-    const { op } = Graceland;
+  test('D1 every control changes the audience window: go live, next, previous, jump, black, clear, logo, restore, end', async ({ chancel }) => {
+    const { op } = chancel;
     await test.step('nothing is shown before going live', async () => {
       await expect(liveStatus(op)).toContainText('Off air');
-      expect(Graceland.audienceOpen()).toBe(false);
+      expect(chancel.audienceOpen()).toBe(false);
       await expect(op.getByTestId('live-black')).toBeDisabled();
     });
     await presentSong(op);
-    const out = await Graceland.audience();
+    const out = await chancel.audience();
     const covers = out.page.locator('.cover[data-on="true"]');
     await out.shows('Amazing grace! how sweet the sound,\nThat saved a wretch like me!');
     await tap(op, 'next');
@@ -49,7 +49,7 @@ test.describe('D. Live controls', () => {
       await expect(out.page.locator('.elements')).toHaveCSS('opacity', '1');
     });
     await test.step('logo, chosen in settings while live', async () => {
-      await Graceland.chooseFiles([png(Graceland.files, 'logo.png', 'blue')]);
+      await chancel.chooseFiles([png(chancel.files, 'logo.png', 'blue')]);
       await goTo(op, 'settings');
       await op.getByRole('button', { name: 'Choose…' }).first().click();
       await op.getByRole('button', { name: 'Import files…' }).click();
@@ -72,10 +72,10 @@ test.describe('D. Live controls', () => {
     });
   });
 
-  test('D2 keyboard: every live shortcut works, never while typing, and also with the audience window focused', async ({ Graceland }) => {
-    const { op } = Graceland;
+  test('D2 keyboard: every live shortcut works, never while typing, and also with the audience window focused', async ({ chancel }) => {
+    const { op } = chancel;
     await presentSong(op);
-    const out = await Graceland.audience();
+    const out = await chancel.audience();
     const state = () => out.root.getAttribute('data-screen');
     for (const key of ['ArrowRight', 'PageDown', 'Space']) await press(op, key);
     await expect(liveStatus(op)).toContainText('Slide 4 of 8');
@@ -103,7 +103,7 @@ test.describe('D. Live controls', () => {
       await expect(liveStatus(op)).toContainText('Slide 7 of 8');
     });
     await test.step('keys pressed while the audience window has the keyboard', async () => {
-      const send = (keyCode: string) => Graceland.app.evaluate(({ BrowserWindow }, k) => {
+      const send = (keyCode: string) => chancel.app.evaluate(({ BrowserWindow }, k) => {
         const w = BrowserWindow.getAllWindows().find((x) => x.webContents.getURL().endsWith('output.html'))!;
         w.webContents.sendInputEvent({ type: 'keyDown', keyCode: k });
         w.webContents.sendInputEvent({ type: 'keyUp', keyCode: k });
@@ -115,10 +115,10 @@ test.describe('D. Live controls', () => {
     });
   });
 
-  test('D3 double-press guard: two quick presses move one slide, two deliberate presses move two', async ({ Graceland }) => {
-    const { op } = Graceland;
+  test('D3 double-press guard: two quick presses move one slide, two deliberate presses move two', async ({ chancel }) => {
+    const { op } = chancel;
     await presentSong(op);
-    const out = await Graceland.audience();
+    const out = await chancel.audience();
     // Dispatched together, like a bouncing clicker; two separate protocol calls could be slower than the guard.
     await op.evaluate(() => { for (let i = 0; i < 2; i++) window.dispatchEvent(new KeyboardEvent('keydown', { key: 'PageDown', code: 'PageDown', bubbles: true, cancelable: true })); });
     await expect(liveStatus(op)).toContainText('Slide 2 of 8');
@@ -142,13 +142,13 @@ test.describe('D. Live controls', () => {
     });
   });
 
-  test('D4 editing on air: the audience is unchanged until "Update live", and stays on the same slide', async ({ Graceland }) => {
-    const { op } = Graceland;
+  test('D4 editing on air: the audience is unchanged until "Update live", and stays on the same slide', async ({ chancel }) => {
+    const { op } = chancel;
     await newPresentation(op, 'Notices');
     await op.getByTestId('slide-add').click();
     await retype(op, 'empty', 'Lunch at noom', 'last');
     await op.getByTestId('live-go').click();
-    const out = await Graceland.audience();
+    const out = await chancel.audience();
     await out.shows('Lunch at noom');
     await expect(op.getByTestId('live-update')).toHaveCount(0);
     await retype(op, 'Lunch at noom', 'Lunch at noon');
@@ -161,11 +161,11 @@ test.describe('D. Live controls', () => {
     await expect(op.getByTestId('live-update')).toHaveCount(0);
   });
 
-  test('D5 correcting a song on air from the song page', async ({ Graceland }) => {
-    const { op } = Graceland;
+  test('D5 correcting a song on air from the song page', async ({ chancel }) => {
+    const { op } = chancel;
     await newSong(op, 'Typo song', 'First line\nSecond line\nThird lnie\nFourth line');
     await op.getByTestId('song-present').click();
-    const out = await Graceland.audience();
+    const out = await chancel.audience();
     await tap(op, 'next');
     await out.shows('Third lnie');
     await openSong(op, 'Typo song');
@@ -178,8 +178,8 @@ test.describe('D. Live controls', () => {
     await expect(liveStatus(op)).toContainText('Slide 2 of 2');
   });
 
-  test('D6 the audience window holds no editor UI and is never told the operator notes', async ({ Graceland }) => {
-    const { op } = Graceland;
+  test('D6 the audience window holds no editor UI and is never told the operator notes', async ({ chancel }) => {
+    const { op } = chancel;
     await newPresentation(op, 'With notes');
     await op.getByTestId('canvas').press('Escape');
     await op.getByTestId('slide-notes').fill('SECRET-CUE pause here');
@@ -189,8 +189,8 @@ test.describe('D. Live controls', () => {
     // Record everything main sends to the audience renderer from now on.
     await op.getByTestId('output-status').click();
     await op.getByTestId('output-toggle').click();
-    const out = await Graceland.audience();
-    await out.page.evaluate(() => { const w = window as unknown as { GracelandOutput: { onFrame(f: (x: unknown) => void): void }; seen: string }; w.seen = ''; w.GracelandOutput.onFrame((x) => { w.seen += JSON.stringify(x); }); });
+    const out = await chancel.audience();
+    await out.page.evaluate(() => { const w = window as unknown as { chancelOutput: { onFrame(f: (x: unknown) => void): void }; seen: string }; w.seen = ''; w.chancelOutput.onFrame((x) => { w.seen += JSON.stringify(x); }); });
     await op.keyboard.press('Escape');
     await op.getByTestId('live-go').click();
     await out.shows('With notes');
@@ -201,6 +201,6 @@ test.describe('D. Live controls', () => {
     expect(await out.page.content()).not.toContain('SECRET-CUE');
     await expect(out.page.locator('button, input, textarea, select, a, [contenteditable], [role="toolbar"], [role="dialog"]')).toHaveCount(0);
     expect((await out.page.locator('body').innerText()).trim()).toBe('With notes');
-    expect(await out.page.evaluate(() => 'Graceland' in window)).toBe(false);
+    expect(await out.page.evaluate(() => 'chancel' in window)).toBe(false);
   });
 });

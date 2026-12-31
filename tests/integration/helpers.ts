@@ -15,7 +15,7 @@ const cleanups: (() => void)[] = [];
 afterEach(() => { for (const c of cleanups.splice(0).reverse()) c(); });
 
 export function tempDir(): string {
-  const dir = realpathSync.native(mkdtempSync(join(tmpdir(), 'Graceland-')));
+  const dir = realpathSync.native(mkdtempSync(join(tmpdir(), 'chancel-')));
   cleanups.push(() => rmSync(dir, { recursive: true, force: true, maxRetries: 5 }));
   return dir;
 }
@@ -68,6 +68,6 @@ export async function makeZip(file: string, entries: Record<string, string | Buf
   return file;
 }
 export const smallBible = (patch: Partial<BibleFile> = {}): BibleFile => ({
-  format: 'Graceland-bible', version: 1, code: 'TST', name: 'Test Bible', language: 'mn', copyright: '© Test',
+  format: 'chancel-bible', version: 1, code: 'TST', name: 'Test Bible', language: 'mn', copyright: '© Test',
   books: [{ number: 1, name: 'Эхлэл', chapters: [['Эхэндээ Бурхан тэнгэр, газрыг бүтээжээ.', 'Байгаль ёс тогтов.', ''], ['Second chapter.']] }, { number: 43, name: 'Иохан', chapters: [['Эхэнд Үг байсан.']] }], ...patch,
 });

@@ -20,8 +20,8 @@ async function readAll(op: Page, out: Audience): Promise<string[]> {
 }
 
 test.describe('M. Two languages and readings across chapters', () => {
-  test('M1 a song with a second language: line for line, shared out when longer, a new theme, switched off, corrected on air', async ({ Graceland }) => {
-    const { op } = Graceland;
+  test('M1 a song with a second language: line for line, shared out when longer, a new theme, switched off, corrected on air', async ({ chancel }) => {
+    const { op } = chancel;
     await goTo(op, 'songs');
     await op.getByTestId('song-new').click();
     await op.getByTestId('song-title').fill('Two tongues');
@@ -36,7 +36,7 @@ test.describe('M. Two languages and readings across chapters', () => {
     await expect(op.getByTestId('line-counts')).toHaveText('Lines: 4 / 6');
     await saveSong(op);
     await op.getByTestId('song-present').click();
-    const out = await Graceland.audience();
+    const out = await chancel.audience();
     await out.shows('One');
     const pairs: [string, string][] = [['One\nTwo', 'Нэг\nХоёр'], ['Three\nFour', 'Гурав\nДөрөв'], ['Five\nSix', 'Тав\nЗургаа\nДолоо'], ['Seven\nEight', 'Найм\nЕс\nАрав']];
     for (const [i, [a, b]] of pairs.entries()) {
@@ -74,8 +74,8 @@ test.describe('M. Two languages and readings across chapters', () => {
     });
   });
 
-  test('M2 a passage in two translations, by itself and in a service with a two-language song; "Update live" keeps the place', async ({ Graceland }) => {
-    const { op } = Graceland;
+  test('M2 a passage in two translations, by itself and in a service with a two-language song; "Update live" keeps the place', async ({ chancel }) => {
+    const { op } = chancel;
     await openBible(op);
     const names = await op.getByTestId('bible-translation').locator('option').allTextContents();
     await op.getByTestId('bible-translation').selectOption({ label: names.find((n) => n.includes('KJV'))! });
@@ -83,7 +83,7 @@ test.describe('M. Two languages and readings across chapters', () => {
     await lookUp(op, 'John 3:16-18');
     await expect(op.getByTestId('bible-copyright').locator('p')).toHaveCount(2);
     await op.getByTestId('bible-present').click();
-    const out = await Graceland.audience();
+    const out = await chancel.audience();
     await out.shows('his only begotten Son');
     await expect(first(out)).toContainText('begotten');
     await expect(second(out)).toContainText(/only born Son|one and only Son/);
@@ -119,14 +119,14 @@ test.describe('M. Two languages and readings across chapters', () => {
     expect(await liveStatus(op).textContent()).toBe(place);
   });
 
-  test('M3 a reading across chapters: typed, taken with shift-click, in a service, opened again from the history; too long is refused', async ({ Graceland }) => {
-    const { op } = Graceland;
+  test('M3 a reading across chapters: typed, taken with shift-click, in a service, opened again from the history; too long is refused', async ({ chancel }) => {
+    const { op } = chancel;
     await openBible(op);
     await lookUp(op, 'John 3:36-4:3');
     await expect(heading(op)).toHaveText('John 3:36–4:3');
     for (const [c, n, on] of [[3, 35, false], [3, 36, true], [4, 1, true], [4, 3, true], [4, 4, false]] as const) await expect(verse(op, c, n)).toHaveAttribute('aria-pressed', String(on));
     await op.getByTestId('bible-present').click();
-    const out = await Graceland.audience();
+    const out = await chancel.audience();
     const said = await readAll(op, out);
     const all = said.join('\n');
     expect(all).toMatch(/believes? (on|in)|believeth/);
@@ -163,13 +163,13 @@ test.describe('M. Two languages and readings across chapters', () => {
       await addReading(op, 'John 3:36-4:3');
       await expect(op.getByTestId('service-item')).toContainText('John 3:36–4:3');
       await saved(op);
-      await Graceland.restart();
-      const again = Graceland.op;
+      await chancel.restart();
+      const again = chancel.op;
       await goTo(again, 'services');
       await again.getByTestId('service-row').filter({ hasText: 'Reading' }).click();
       await again.getByTestId('service-start').click();
       await again.getByTestId('live-go').click();
-      const screen = await Graceland.audience();
+      const screen = await chancel.audience();
       await screen.shows('John 3:36');
       expect(await readAll(again, screen)).toEqual(said);
     });

@@ -23,11 +23,11 @@ npm start          # run the production build
 
 If Electron's download was skipped: `node node_modules/electron/install.js`.
 
-**Windows path length:** keep the project in a short folder such as `C:\dev\Graceland`. Long base paths can exceed the 260-character limit during packaging.
+**Windows path length:** keep the project in a short folder such as `C:\dev\chancel`. Long base paths can exceed the 260-character limit during packaging.
 
 ## Data
 
-The SQLite database is created and migrated on first start; there is no set-up step. Songs, media and backups live in Electron's user-data folder (Settings > About Graceland shows it). Set `GRACELAND_DATA_DIR` to use another folder, for example on a USB drive.
+The SQLite database is created and migrated on first start; there is no set-up step. Songs, media and backups live in Electron's user-data folder (Settings > About Graceland shows it). Set `CHANCEL_DATA_DIR` to use another folder, for example on a USB drive.
 
 FFmpeg comes from the `ffmpeg-static` package and is used only while importing media.
 
@@ -55,7 +55,7 @@ In the app: Settings > Backup and restore. See the [user guide](docs/USER_GUIDE.
 An encrypted backup is stored in `backups/graceland-backup.enc`. To decrypt it:
 
 ```
-openssl enc -d -aes-256-cbc -pbkdf2 -in backups/graceland-backup.enc -out backup.graceland-backup -pass pass:YOUR_KEY
+openssl enc -d -aes-256-cbc -pbkdf2 -in backups/graceland-backup.enc -out library.graceland-backup -pass pass:YOUR_KEY
 ```
 
 Then restore the decrypted `.graceland-backup` file from Settings > Backup and restore > Restore.

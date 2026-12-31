@@ -29,7 +29,7 @@ export async function parseBible(buf: Buffer, fallbackName: string): Promise<Bib
   if (!books.size) throw new UserError(t('No verses were found in that file.'));
   const name = (meta.name || fallbackName).trim().slice(0, 200) || t('Imported Bible');
   const result = bibleFileSchema.safeParse({
-    format: 'Graceland-bible', version: 1, name, code: (meta.code || name.split(/\s+/).map((w) => w[0]).join('')).trim().slice(0, 20) || 'BIBLE', language: meta.language.trim().slice(0, 40), copyright: meta.copyright.trim().slice(0, 2000),
+    format: 'chancel-bible', version: 1, name, code: (meta.code || name.split(/\s+/).map((w) => w[0]).join('')).trim().slice(0, 20) || 'BIBLE', language: meta.language.trim().slice(0, 40), copyright: meta.copyright.trim().slice(0, 2000),
     books: [...books].sort(([a], [b]) => a - b).map(([number, b]) => ({
       number, name: b.name,
       chapters: dense(b.verses).map((c) => dense(c ?? new Map<number, string>()).map((v) => (v ?? '').replace(/\s+/g, ' ').trim())),

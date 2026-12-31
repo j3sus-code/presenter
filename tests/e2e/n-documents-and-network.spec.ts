@@ -7,9 +7,9 @@ import { goTo, pastGuard, presentSong, subMenu, thumbs } from './support/ui';
 const file = (name: string) => join(__dirname, '../integration/files', name);
 
 test.describe('N. Documents, phones and the livestream', () => {
-  test('N1 a PDF comes in as pictures: the choice, a wrong page list, one import for a double click, cancel; a locked one is refused', async ({ Graceland }) => {
-    const { op } = Graceland;
-    await Graceland.chooseFiles([file('three-pages.pdf')]);
+  test('N1 a PDF comes in as pictures: the choice, a wrong page list, one import for a double click, cancel; a locked one is refused', async ({ chancel }) => {
+    const { op } = chancel;
+    await chancel.chooseFiles([file('three-pages.pdf')]);
     await subMenu(op, 'file', 'Import', 'importPresentation');
     await expect(op.getByTestId('import-dialog')).toBeVisible({ timeout: 20_000 });
     await expect(op.getByTestId('import-editable')).toBeDisabled();
@@ -32,17 +32,17 @@ test.describe('N. Documents, phones and the livestream', () => {
       await expect(op.getByTestId('presentation-card')).toHaveCount(1);
     });
     await test.step('a password', async () => {
-      await Graceland.chooseFiles([file('encrypted.pdf')]);
+      await chancel.chooseFiles([file('encrypted.pdf')]);
       await subMenu(op, 'file', 'Import', 'importPresentation');
       await expect(op.locator('[data-sonner-toast]').filter({ hasText: /password/i })).toBeVisible({ timeout: 20_000 });
       await expect(op.getByTestId('import-dialog')).toHaveCount(0);
     });
-    expect(Graceland.problems).toEqual([]);
+    expect(chancel.problems).toEqual([]);
   });
 
-  test('N2 PowerPoint as editable slides: what was left out is listed, then the presentation opens', async ({ Graceland }) => {
-    const { op } = Graceland;
-    await Graceland.chooseFiles([file('rich.pptx')]);
+  test('N2 PowerPoint as editable slides: what was left out is listed, then the presentation opens', async ({ chancel }) => {
+    const { op } = chancel;
+    await chancel.chooseFiles([file('rich.pptx')]);
     await goTo(op, 'presentations');
     await op.getByRole('button', { name: 'Import', exact: true }).click();
     await op.getByTestId('import-editable').click();
@@ -57,23 +57,23 @@ test.describe('N. Documents, phones and the livestream', () => {
     await expect(thumbs(op)).toHaveCount(10);
     await test.step('the table, the notes and the clicks are really there', async () => {
       await op.getByTestId('live-go').click();
-      const out = await Graceland.audience();
+      const out = await chancel.audience();
       for (const words of ['Цуглааны хуваарь', 'Их танхим', 'Залуучууд']) await out.shows(words);
-      const slides = await op.evaluate(async () => { const [p] = await window.Graceland.presentations.list({}); return (await window.Graceland.presentations.get(p!.id)).slides.map((s) => ({ notes: s.notes, words: s.elements.map((e) => (e.type === 'text' ? e.text : '')).join(' ') })); });
+      const slides = await op.evaluate(async () => { const [p] = await window.chancel.presentations.list({}); return (await window.chancel.presentations.get(p!.id)).slides.map((s) => ({ notes: s.notes, words: s.elements.map((e) => (e.type === 'text' ? e.text : '')).join(' ') })); });
       expect(slides[0]!.notes).toContain('Зарлалыг унших');
       expect(slides.slice(-4).map((s) => ['Итгэл', 'Найдвар', 'Хайр', '1 Коринт 13:13'].filter((w) => s.words.includes(w)).length)).toEqual([1, 2, 3, 4]);
       expect(await out.page.content()).not.toContain('Зарлалыг унших');
     });
   });
 
-  test('N3 a phone steers the show, shows a slide only after two touches, says when the connection is gone, and comes back; OBS gets the words', async ({ Graceland }) => {
-    const { op } = Graceland;
-    const live = () => op.evaluate(() => window.Graceland.live.state().then((s) => ({ live: s.live, index: s.index, screen: s.screen })));
+  test('N3 a phone steers the show, shows a slide only after two touches, says when the connection is gone, and comes back; OBS gets the words', async ({ chancel }) => {
+    const { op } = chancel;
+    const live = () => op.evaluate(() => window.chancel.live.state().then((s) => ({ live: s.live, index: s.index, screen: s.screen })));
     const port = await freePort();
-    const enabled = (on: boolean) => op.evaluate(([e, p]) => window.Graceland.settings.get().then((s) => window.Graceland.settings.update({ network: { ...s.network, port: p, thisComputerOnly: true, enabled: e } })).then(() => undefined), [on, port] as const);
+    const enabled = (on: boolean) => op.evaluate(([e, p]) => window.chancel.settings.get().then((s) => window.chancel.settings.update({ network: { ...s.network, port: p, thisComputerOnly: true, enabled: e } })).then(() => undefined), [on, port] as const);
     await enabled(true);
-    await expect.poll(() => op.evaluate(() => window.Graceland.network.status().then((s) => s.running))).toBe(true);
-    const link = (role: 'remote' | 'lowerThird') => op.evaluate((r) => window.Graceland.network.pageLink(r).then((l) => l.url), role);
+    await expect.poll(() => op.evaluate(() => window.chancel.network.status().then((s) => s.running))).toBe(true);
+    const link = (role: 'remote' | 'lowerThird') => op.evaluate((r) => window.chancel.network.pageLink(r).then((l) => l.url), role);
     let browser: Browser | undefined;
     try {
       browser = await chromium.launch();

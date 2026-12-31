@@ -179,7 +179,7 @@ describe('media:// protocol', () => {
     expect(Buffer.from(await part.arrayBuffer()).equals(bytes.subarray(10, 20))).toBe(true);
     expect((await get(`media://asset/${id}`, `bytes=${bytes.length}-`)).status).toBe(416);
     expect((await get(`media://thumb/${id}`)).status).toBe(200);
-    for (const bad of ['media://asset/..%2f..%2fgraceland.db', 'media://asset/graceland.db', 'media://files/x', `media://asset/${id}/x`, 'media://asset/%']) expect((await get(bad)).status).toBeGreaterThanOrEqual(400);
+    for (const bad of ['media://asset/..%2f..%2fchancel.db', 'media://asset/chancel.db', 'media://files/x', `media://asset/${id}/x`, 'media://asset/%']) expect((await get(bad)).status).toBeGreaterThanOrEqual(400);
     expect((await get(`media://asset/${id}`, undefined, 'POST')).status).toBe(405);
     expect(await (await get(`media://asset/${id}`, undefined, 'HEAD')).text()).toBe('');
   });

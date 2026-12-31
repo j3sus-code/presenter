@@ -31,4 +31,4 @@ for (const channel of CHANNELS) {
   const target = (api[group] ??= {}) as Record<string, unknown>;
   target[method] = (...args: unknown[]) => invoke(channel, args);
 }
-contextBridge.exposeInMainWorld('Graceland', api);
+contextBridge.exposeInMainWorld('chancel', api);

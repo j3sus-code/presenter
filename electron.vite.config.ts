@@ -11,7 +11,7 @@ const pages = ['operator', 'output', 'player', 'pdf', 'remote', 'speaker', 'lowe
 
 /** The character maps, fonts and decoders pdf.js loads while it draws, beside the pages so they work offline. */
 const pdfData = (): Plugin => ({
-  name: 'Graceland:pdf-data', apply: 'build',
+  name: 'chancel:pdf-data', apply: 'build',
   writeBundle({ dir }) {
     const from = resolve(import.meta.dirname, 'node_modules/pdfjs-dist');
     for (const name of ['cmaps', 'standard_fonts', 'wasm', 'iccs']) cpSync(resolve(from, name), resolve(dir!, 'pdfjs', name), { recursive: true });

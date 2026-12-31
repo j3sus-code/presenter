@@ -1,4 +1,5 @@
-appId: app.graceland.desktop
+# From when the app was called Chancel. Unchanged, so an installer replaces that version instead of adding a second app.
+appId: app.chancel.desktop
 productName: Graceland
 copyright: Graceland contributors
 directories:

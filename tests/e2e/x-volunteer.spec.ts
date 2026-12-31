@@ -4,10 +4,10 @@ import { closePanel, endLive, liveStatus, openSong, openTool, press, presentSong
 
 /** Found or confirmed by using 0.2 the way an impatient volunteer does. */
 test.describe('X. Impatient volunteer, 0.2', () => {
-  test('X20 everything at once: countdown, message, music, a song on air, another language, a correction, black, end', async ({ Graceland }) => {
-    const { op } = Graceland;
-    await op.evaluate((all) => window.Graceland.media.importPaths(all), [mp3(Graceland.files, 'Piano.mp3', 60), mp3(Graceland.files, 'Organ.mp3', 61)]);
-    const music = () => op.evaluate(() => window.Graceland.music.state());
+  test('X20 everything at once: countdown, message, music, a song on air, another language, a correction, black, end', async ({ chancel }) => {
+    const { op } = chancel;
+    await op.evaluate((all) => window.chancel.media.importPaths(all), [mp3(chancel.files, 'Piano.mp3', 60), mp3(chancel.files, 'Organ.mp3', 61)]);
+    const music = () => op.evaluate(() => window.chancel.music.state());
     await op.getByTestId('music-choose').click();
     for (const i of [0, 1]) await op.getByTestId('music-pick').nth(i).click();
     await op.getByTestId('music-pick-ok').dblclick();
@@ -20,7 +20,7 @@ test.describe('X. Impatient volunteer, 0.2', () => {
       await expect.poll(() => music().then((s) => s.index === 1 && s.playing && s.positionSec > 0.3)).toBe(true);
     });
     await presentSong(op);
-    const out = await Graceland.audience();
+    const out = await chancel.audience();
     await tap(op, 'next');
     await startCountdown(op, { length: '8:00', corner: true, label: 'Break' });
     await startSermonTimer(op, '30:00', 5);
@@ -66,13 +66,13 @@ test.describe('X. Impatient volunteer, 0.2', () => {
       await op.getByTestId('live-end').click();
       await expect(out.message).toHaveCount(0);
     });
-    expect(Graceland.problems).toEqual([]);
+    expect(chancel.problems).toEqual([]);
   });
 
-  test('X21 a double-click on "End live session" ends it, and it stays ended', async ({ Graceland }) => {
-    const { op } = Graceland;
+  test('X21 a double-click on "End live session" ends it, and it stays ended', async ({ chancel }) => {
+    const { op } = chancel;
     await presentSong(op);
-    const out = await Graceland.audience();
+    const out = await chancel.audience();
     await op.getByTestId('live-end').click();
     await op.getByTestId('confirm-ok').dblclick({ delay: 40 });
     await expect(op.getByTestId('confirm-dialog')).toHaveCount(0);
@@ -81,8 +81,8 @@ test.describe('X. Impatient volunteer, 0.2', () => {
     await expect(liveStatus(op)).toContainText('Off air');
   });
 
-  test('X22 with one small panel open, one click on the next button opens that panel', async ({ Graceland }) => {
-    const { op } = Graceland;
+  test('X22 with one small panel open, one click on the next button opens that panel', async ({ chancel }) => {
+    const { op } = chancel;
     for (const [from, to] of [['message', 'countdown'], ['countdown', 'sermon'], ['sermon', 'message']] as const) {
       await openTool(op, from);
       await tool(op, to).click();

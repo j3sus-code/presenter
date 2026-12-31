@@ -15,9 +15,9 @@ export function registerSchemes(): void {
   ]);
 }
 
-/** app://Graceland/ is the built renderer, app://guide/ the user guide, media:// the library. */
+/** app://chancel/ is the built renderer, app://guide/ the user guide, media:// the library. */
 export function handleSchemes(roots: { renderer: string; guide: string }, media: Media, onError: (e: unknown) => void): void {
-  const served: Record<string, string> = { Graceland: resolve(roots.renderer), guide: resolve(roots.guide) };
+  const served: Record<string, string> = { chancel: resolve(roots.renderer), guide: resolve(roots.guide) };
   protocol.handle('app', async (request) => {
     const url = new URL(request.url);
     const root = served[url.hostname];

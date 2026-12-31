@@ -18,7 +18,7 @@ jobs:
           - { os: windows-latest, name: windows-x64, args: '--win', exe: 'release/win-unpacked/Graceland.exe' }
           - { os: macos-15, name: macos-arm64, args: '--mac --arm64', exe: 'release/mac-arm64/Graceland.app/Contents/MacOS/Graceland' }
           - { os: macos-15-intel, name: macos-x64, args: '--mac --x64', exe: 'release/mac/Graceland.app/Contents/MacOS/Graceland' }
-          - { os: ubuntu-24.04, name: linux-x64, args: '--linux', exe: 'release/linux-unpacked/Graceland' }
+          - { os: ubuntu-24.04, name: linux-x64, args: '--linux', exe: 'release/linux-unpacked/graceland' }
     name: ${{ matrix.name }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 40
@@ -41,7 +41,7 @@ jobs:
       - name: Try the packaged app
         shell: bash
         run: |
-          export GRACELAND_EXE="$PWD/${{ matrix.exe }}"
+          export CHANCEL_EXE="$PWD/${{ matrix.exe }}"
           try=(npx playwright test --workers=1 -g "B2|D1|E1 |H4|H5|H6|R1 |K1|N1|N2|O1")
           if [ "$RUNNER_OS" = Linux ]; then
             # Ubuntu blocks Chromium's sandbox for programs without an AppArmor profile; the .deb installs one, an unpacked folder has none.

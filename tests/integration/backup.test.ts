@@ -56,7 +56,7 @@ test('a backup made on another computer can be restored from a file', async () =
   const [a, b] = [openApp(), openApp()];
   a.core.songs.save(song({ title: 'From A' }));
   const made = await a.call('backup.create', { includeMedia: false });
-  a.dialogs.save = join(tempDir(), 'copy.graceland-backup');
+  a.dialogs.save = join(tempDir(), 'copy.chancel-backup');
   await a.call('backup.saveCopy', made.id);
   b.dialogs.open = [a.dialogs.save];
   expect(await b.call('backup.restoreFromFile')).toEqual({ restored: true });
@@ -92,17 +92,17 @@ describe('damaged backups are recognised and never replace anything', () => {
     for (const n of zip.names) entries[n] = await zip.read(n, 1e9);
     zip.close();
     const work = tempDir(); change(entries, work);
-    return makeZip(join(work, 'bad.graceland-backup'), entries);
+    return makeZip(join(work, 'bad.chancel-backup'), entries);
   };
   const editDb = (entries: Record<string, Buffer>, work: string, sql: string) => {
-    const f = join(work, 'edit.db'); writeFileSync(f, entries['graceland.db']!);
+    const f = join(work, 'edit.db'); writeFileSync(f, entries['chancel.db']!);
     const db = new DatabaseSync(f); db.exec('PRAGMA journal_mode = DELETE; PRAGMA foreign_keys = OFF;'); db.exec(sql); db.close();
-    entries['graceland.db'] = readFileSync(f);
+    entries['chancel.db'] = readFileSync(f);
   };
   test.each<[string, Parameters<typeof spoil>[1], RegExp]>([
     ['a missing picture', (e) => { delete e[Object.keys(e).find((n) => n.startsWith('media/'))!]; }, /1 media file is missing/],
-    ['a corrupt database', (e) => { const d = e['graceland.db']!; d.fill(0xff, 4096, Math.min(d.length, 40_000)); }, /library is damaged/],
-    ['not a database', (e) => { e['graceland.db'] = Buffer.from('nope'); }, /library is damaged/],
+    ['a corrupt database', (e) => { const d = e['chancel.db']!; d.fill(0xff, 4096, Math.min(d.length, 40_000)); }, /library is damaged/],
+    ['not a database', (e) => { e['chancel.db'] = Buffer.from('nope'); }, /library is damaged/],
     ['orphaned rows', (e, w) => editDb(e, w, "INSERT INTO song_sections VALUES ('ghost', 'x', 0, 'verse', 'x', 'x', '')"), /library is damaged/],
     ['a newer version', (e, w) => editDb(e, w, 'PRAGMA user_version = 999'), /newer version/],
     ['no manifest', (e) => { delete e['manifest.json']; }, /incomplete/],
@@ -119,8 +119,8 @@ describe('damaged backups are recognised and never replace anything', () => {
   test('a truncated archive in the folder is listed as unusable', async () => {
     const a = openApp(); const made = await a.call('backup.create', { includeMedia: false });
     const path = a.core.backups.pathOf(made.id);
-    writeFileSync(join(a.core.paths.backups, 'cut.graceland-backup'), readFileSync(path).subarray(0, 5000));
-    expect((await a.call('backup.list')).find((b) => b.fileName === 'cut.graceland-backup')).toMatchObject({ valid: false });
+    writeFileSync(join(a.core.paths.backups, 'cut.chancel-backup'), readFileSync(path).subarray(0, 5000));
+    expect((await a.call('backup.list')).find((b) => b.fileName === 'cut.chancel-backup')).toMatchObject({ valid: false });
   });
 });
 
@@ -155,11 +155,11 @@ describe('a restore that fails half way', () => {
 
 test('deleting a backup and files copied in by hand', async () => {
   const a = openApp(); const made = await a.call('backup.create', { includeMedia: false });
-  copyFileSync(a.core.backups.pathOf(made.id), join(a.core.paths.backups, 'by hand.graceland-backup'));
-  expect((await a.call('backup.list')).map((b) => b.fileName)).toContain('by hand.graceland-backup');
+  copyFileSync(a.core.backups.pathOf(made.id), join(a.core.paths.backups, 'by hand.chancel-backup'));
+  expect((await a.call('backup.list')).map((b) => b.fileName)).toContain('by hand.chancel-backup');
   await a.call('backup.remove', made.id);
-  expect((await a.call('backup.list')).map((b) => b.fileName)).toEqual(['by hand.graceland-backup']);
-  rmSync(join(a.core.paths.backups, 'by hand.graceland-backup'));
+  expect((await a.call('backup.list')).map((b) => b.fileName)).toEqual(['by hand.chancel-backup']);
+  rmSync(join(a.core.paths.backups, 'by hand.chancel-backup'));
   expect(await a.call('backup.list')).toEqual([]);
   await expect(a.call('backup.restore', made.id)).rejects.toThrow(/no longer exists/);
 });

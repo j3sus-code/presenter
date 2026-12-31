@@ -2,8 +2,8 @@
 import { expect, test } from './support/app';
 import { confirmDialog, goTo, newPresentation, newSong, openPresentation, openSong, press, retype, saved, thumb, thumbs } from './support/ui';
 
-test('X4 leaving the page or closing the app straight after typing loses nothing', async ({ Graceland }) => {
-  let { op } = Graceland;
+test('X4 leaving the page or closing the app straight after typing loses nothing', async ({ chancel }) => {
+  let { op } = chancel;
   await newPresentation(op, 'Hurry');
   await retype(op, 'Hurry', 'Typed and gone');
   await op.getByTestId('nav-songs').click();
@@ -14,42 +14,42 @@ test('X4 leaving the page or closing the app straight after typing loses nothing
   await op.keyboard.press('Control+A');
   await op.keyboard.insertText('Last words');
   // The window's own close button, with the cursor still in the text.
-  const gone = new Promise<void>((done) => Graceland.app.process().once('exit', () => done()));
-  await Graceland.closeWindow('operator.html');
+  const gone = new Promise<void>((done) => chancel.app.process().once('exit', () => done()));
+  await chancel.closeWindow('operator.html');
   await gone;
-  await Graceland.start();
-  op = Graceland.op;
+  await chancel.start();
+  op = chancel.op;
   await openPresentation(op, 'Hurry');
   await op.getByTestId('live-go').click();
-  await (await Graceland.audience()).shows('Last words');
+  await (await chancel.audience()).shows('Last words');
 });
 
-test('X5 closing the app with an unsaved song asks; "Save" saves it', async ({ Graceland }) => {
-  const { op } = Graceland;
+test('X5 closing the app with an unsaved song asks; "Save" saves it', async ({ chancel }) => {
+  const { op } = chancel;
   await goTo(op, 'songs');
   await op.getByTestId('song-new').click();
   await op.getByTestId('song-title').fill('Half written');
   await op.getByTestId('section-text').fill('Only one line');
-  await Graceland.closeWindow('operator.html');
+  await chancel.closeWindow('operator.html');
   await expect(confirmDialog(op)).toContainText('Save changes to Half written?');
   await op.getByTestId('confirm-cancel').click();
   await expect(op.getByTestId('song-title')).toHaveValue('Half written');
-  const gone = new Promise<void>((done) => Graceland.app.process().once('exit', () => done()));
-  await Graceland.closeWindow('operator.html');
+  const gone = new Promise<void>((done) => chancel.app.process().once('exit', () => done()));
+  await chancel.closeWindow('operator.html');
   await op.getByTestId('confirm-ok').click();
   await gone;
-  await Graceland.start();
-  await openSong(Graceland.op, 'Half written');
-  await expect(Graceland.op.getByTestId('section-text')).toHaveValue('Only one line');
+  await chancel.start();
+  await openSong(chancel.op, 'Half written');
+  await expect(chancel.op.getByTestId('section-text')).toHaveValue('Only one line');
 });
 
-test('X6 a 200-slide presentation opens, steps and jumps without delay', async ({ Graceland }) => {
-  const { op } = Graceland;
+test('X6 a 200-slide presentation opens, steps and jumps without delay', async ({ chancel }) => {
+  const { op } = chancel;
   await newSong(op, 'Marathon', Array.from({ length: 200 }, (_, i) => `Line number ${i + 1}`).join('\n\n').replace(/^/, 'Verse 1\n'));
   await op.getByTestId('song-create-presentation').click();
   await expect(thumbs(op)).toHaveCount(200);
   await op.getByTestId('live-go').click();
-  const out = await Graceland.audience();
+  const out = await chancel.audience();
   await out.shows('Line number 1');
   await thumb(op, 0).focus();
   await op.keyboard.press('End');
@@ -59,7 +59,7 @@ test('X6 a 200-slide presentation opens, steps and jumps without delay', async (
   await out.shows('Line number 199');
   const took = await op.evaluate(async () => {
     const t = performance.now();
-    await window.Graceland.live.command({ type: 'select', index: 99 });
+    await window.chancel.live.command({ type: 'select', index: 99 });
     return performance.now() - t;
   });
   await out.shows('Line number 100');
@@ -70,8 +70,8 @@ test('X6 a 200-slide presentation opens, steps and jumps without delay', async (
   await saved(op);
 });
 
-test('X9 a double click on a "create" button makes one document', async ({ Graceland }) => {
-  const { op } = Graceland;
+test('X9 a double click on a "create" button makes one document', async ({ chancel }) => {
+  const { op } = chancel;
   await goTo(op, 'presentations');
   await op.getByTestId('presentation-new').click();
   await op.getByTestId('new-presentation-name').fill('Once');
@@ -85,8 +85,8 @@ test('X9 a double click on a "create" button makes one document', async ({ Grace
   await op.getByTestId('song-create-presentation').dblclick();
   await expect(op.getByLabel('Presentation name')).toHaveValue('Amazing Grace');
   const made = await op.evaluate(async () => ({
-    presentations: (await window.Graceland.presentations.list({})).map((p) => p.name).sort(),
-    services: (await window.Graceland.services.list()).filter((s) => !s.isTemplate).map((s) => s.name),
+    presentations: (await window.chancel.presentations.list({})).map((p) => p.name).sort(),
+    services: (await window.chancel.services.list()).filter((s) => !s.isTemplate).map((s) => s.name),
   }));
   expect(made).toEqual({ presentations: ['Amazing Grace', 'Once'], services: ['Sunday service'] });
 });

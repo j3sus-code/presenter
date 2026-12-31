@@ -24,15 +24,15 @@ async function addMoment(op: Page, name: string): Promise<void> {
 }
 
 test.describe('F. Services', () => {
-  test('F1 plan a service with every kind of item, reorder, reopen after restart, run it from start to end', async ({ Graceland }) => {
-    let { op } = Graceland;
+  test('F1 plan a service with every kind of item, reorder, reopen after restart, run it from start to end', async ({ chancel }) => {
+    let { op } = chancel;
     await openBible(op);
-    const video = mp4(Graceland.files, 'bumper.mp4', 4);
+    const video = mp4(chancel.files, 'bumper.mp4', 4);
     await op.evaluate(async (path) => {
       const now = new Date().toISOString();
-      await window.Graceland.media.importPaths([path]);
-      await window.Graceland.presentations.create({ name: 'Sermon: Hope', kind: 'sermon', themeId: null });
-      for (const title of ['Church picnic', 'Choir practice']) await window.Graceland.announcements.save({ id: crypto.randomUUID(), title, body: 'All welcome', category: 'event', imageMediaId: null, themeId: null, displaySec: 60, startsAt: null, expiresAt: null, isTemplate: false, createdAt: now, updatedAt: now });
+      await window.chancel.media.importPaths([path]);
+      await window.chancel.presentations.create({ name: 'Sermon: Hope', kind: 'sermon', themeId: null });
+      for (const title of ['Church picnic', 'Choir practice']) await window.chancel.announcements.save({ id: crypto.randomUUID(), title, body: 'All welcome', category: 'event', imageMediaId: null, themeId: null, displaySec: 60, startsAt: null, expiresAt: null, isTemplate: false, createdAt: now, updatedAt: now });
     }, video);
     await newService(op, 'Morning service', 'An empty service');
     await addMoment(op, 'Welcome');
@@ -56,8 +56,8 @@ test.describe('F. Services', () => {
       await saved(op);
     });
 
-    await Graceland.restart();
-    op = Graceland.op;
+    await chancel.restart();
+    op = chancel.op;
     await test.step('Home leads with the coming service', async () => {
       await expect(op.getByRole('heading', { name: 'Morning service' })).toBeVisible();
       await op.getByTestId('home-start-service').click();
@@ -69,14 +69,14 @@ test.describe('F. Services', () => {
     const count = await thumbs(op).count();
     expect(count).toBeGreaterThanOrEqual(15);
     await op.getByTestId('live-go').click();
-    const out = await Graceland.audience();
+    const out = await chancel.audience();
     const seen: string[] = [];
     const said: string[] = [];
     for (let i = 0; i < count; i++) {
       await expect(liveStatus(op)).toContainText(`Slide ${i + 1} of ${count}`);
       const id = await op.locator(`[data-testid="slide-thumb"][data-live="true"]`).getAttribute('data-slide-id');
       await expect(out.slide).toHaveAttribute('data-slide-id', id!);
-      const group = (await op.evaluate(() => window.Graceland.live.state().then((s) => s.playlist!.groups.find((g) => s.index >= g.start && s.index < g.start + g.count)!.title)));
+      const group = (await op.evaluate(() => window.chancel.live.state().then((s) => s.playlist!.groups.find((g) => s.index >= g.start && s.index < g.start + g.count)!.title)));
       await expect(liveStatus(op)).toContainText(group);
       if (seen.at(-1) !== group) seen.push(group);
       said.push((await out.slide.textContent()) ?? '');
@@ -91,8 +91,8 @@ test.describe('F. Services', () => {
     await expect(op.getByTestId('live-next')).toBeDisabled();
   });
 
-  test('F2 save as a template, start a new service from it, undo a removal; the template itself does not change', async ({ Graceland }) => {
-    const { op } = Graceland;
+  test('F2 save as a template, start a new service from it, undo a removal; the template itself does not change', async ({ chancel }) => {
+    const { op } = chancel;
     await newService(op, 'Christmas Eve', 'Sunday service');
     await expect(items(op)).toHaveCount(9);
     await addFromList(op, 'song', 'Holy, Holy, Holy');
@@ -118,8 +118,8 @@ test.describe('F. Services', () => {
     await expect(op.getByTestId('service-start')).toHaveCount(0);
   });
 
-  test('F3 a deleted song is flagged in the plan and before going live, shown as a blank slide, and can be replaced', async ({ Graceland }) => {
-    const { op } = Graceland;
+  test('F3 a deleted song is flagged in the plan and before going live, shown as a blank slide, and can be replaced', async ({ chancel }) => {
+    const { op } = chancel;
     await newService(op, 'Evening', 'An empty service');
     await addMoment(op, 'Opening');
     await addFromList(op, 'song', 'It Is Well');
@@ -138,7 +138,7 @@ test.describe('F. Services', () => {
     await op.getByTestId('service-start').click();
     await expect(op.getByText('It Is Well with My Soul: the song has been deleted.')).toBeVisible();
     await op.getByTestId('live-go').click();
-    const out = await Graceland.audience();
+    const out = await chancel.audience();
     await out.shows('Opening');
     await tap(op, 'next');
     await expect(liveStatus(op)).toContainText('Slide 2 of 3');

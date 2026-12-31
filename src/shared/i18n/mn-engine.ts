@@ -219,7 +219,7 @@ export const mnEngine: Record<string, string> = {
   'presentation': 'үзүүлэн', 'theme': 'загвар', 'announcement': 'зарлал', 'service': 'цуглаан',
   'Church logo (settings)': 'Сүмийн лого (тохиргоо)', 'Default background (settings)': 'Үндсэн дэвсгэр (тохиргоо)', 'Lyrics background (settings)': 'Дууны үгийн дэвсгэр (тохиргоо)',
 
-  // .Graceland files and backups
+  // .graceland files and backups
   '{file} is not a Graceland file.': '“{file}” нь Graceland программын файл биш байна.',
   '{file} is damaged: its contents do not follow the Graceland format.': '“{file}” гэмтсэн байна: агуулга нь Graceland программын форматад нийцэхгүй байна.',
   '{file} is damaged: the service itself is missing.': '“{file}” гэмтсэн байна: цуглаан нь өөрөө алга.',

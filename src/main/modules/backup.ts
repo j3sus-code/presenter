@@ -13,10 +13,12 @@ import { writeZip, ZipReader, type ZipInput } from '../core/zip';
 import { t, tn } from '../../shared/i18n';
 
 const EXT = '.graceland-backup';
+/** The app was called Chancel until 0.3.1. The names inside the files stay, so both versions read them. */
+const OLD_EXT = '.chancel-backup';
 /** Generated names only; doubles as the check that a listed file is safe to write. */
 const MEDIA_NAME = /^[0-9a-f-]{36}\.[a-z0-9]{2,5}$/;
 const manifestSchema = z.object({
-  format: z.union([z.literal('graceland-backup'), z.literal('chancel-backup')]), version: z.literal(1), id: z.string().min(1).max(64), createdAt: z.string().max(40), reason: z.enum(['manual', 'before-restore']), includesMedia: z.boolean(),
+  format: z.literal('chancel-backup'), version: z.literal(1), id: z.string().min(1).max(64), createdAt: z.string().max(40), reason: z.enum(['manual', 'before-restore']), includesMedia: z.boolean(),
   files: z.array(z.object({ dir: z.enum(['media', 'thumbs']), name: z.string().regex(MEDIA_NAME), size: z.number().int().min(0) })).max(100_000),
 });
 type Manifest = z.infer<typeof manifestSchema>;
@@ -31,7 +33,7 @@ export class Backups {
 
   /** The folder is the truth: files copied in appear, deleted ones disappear, and a restore forgets nothing. */
   async list(): Promise<BackupRecord[]> {
-    const files = new Set((await readdir(this.paths.backups)).filter((f) => f.endsWith(EXT) || f.endsWith('.chancel-backup')));
+    const files = new Set((await readdir(this.paths.backups)).filter((f) => f.endsWith(EXT) || f.endsWith(OLD_EXT)));
     const known = new Set<string>();
     for (const r of this.db.all<Row>('SELECT * FROM backup_records')) {
       if (files.has(r.file_name)) known.add(r.file_name);
@@ -92,7 +94,7 @@ export class Backups {
       try {
         const { check, manifest } = await this.unpackDatabase(file, work);
         if (!check.valid || !manifest) throw new UserError(t('This backup cannot be restored. {reason}', { reason: check.problems.join(' ') }));
-        const staged = new Database(join(work, 'graceland.db'));
+        const staged = new Database(join(work, 'chancel.db'));
         staged.open();
         staged.close();
         await this.make(false, 'before-restore');
@@ -141,7 +143,7 @@ export class Backups {
   private async make(includeMedia: boolean, reason: BackupRecord['reason']): Promise<BackupRecord> {
     const work = await this.workDir();
     try {
-      const copy = join(work, 'graceland.db');
+      const copy = join(work, 'chancel.db');
       await this.db.copyTo(copy);
       const id = uid();
       const createdAt = nowIso();
@@ -157,13 +159,13 @@ export class Backups {
           }
         }
       }
-      const manifest: Manifest = { format: 'graceland-backup', version: 1, id, createdAt, reason, includesMedia: includeMedia, files };
+      const manifest: Manifest = { format: 'chancel-backup', version: 1, id, createdAt, reason, includesMedia: includeMedia, files };
       const local = new Date();
       const pad = (n: number) => String(n).padStart(2, '0');
       const stamp = `${local.getFullYear()}-${pad(local.getMonth() + 1)}-${pad(local.getDate())} ${pad(local.getHours())}.${pad(local.getMinutes())}.${pad(local.getSeconds())}`;
       const fileName = `Graceland ${stamp}${reason === 'before-restore' ? ' before restore' : ''} ${id.slice(0, 4)}${EXT}`;
       const target = join(this.paths.backups, fileName);
-      await writeZip(target, [{ name: 'manifest.json', data: Buffer.from(JSON.stringify(manifest)) }, { name: 'graceland.db', file: copy }, ...entries]);
+      await writeZip(target, [{ name: 'manifest.json', data: Buffer.from(JSON.stringify(manifest)) }, { name: 'chancel.db', file: copy }, ...entries]);
       const record: BackupRecord = { id, fileName, createdAt, size: (await stat(target)).size, includesMedia: includeMedia, valid: null, reason };
       this.insert(record);
       return record;
@@ -180,8 +182,8 @@ export class Backups {
       check.includesMedia = manifest.includesMedia;
       const lost = manifest.files.filter((f) => zip.size(`${f.dir}/${f.name}`) !== f.size).length;
       if (lost) check.problems.push(tn(lost, '{n} media file is missing or incomplete.', '{n} media files are missing or incomplete.'));
-      const dbFile = join(work, 'graceland.db');
-      await zip.extract('graceland.db', dbFile);
+      const dbFile = join(work, 'chancel.db');
+      await zip.extract('chancel.db', dbFile);
       check.problems.push(...this.inspect(dbFile, check.counts));
       check.valid = !check.problems.length;
       return { check, manifest };

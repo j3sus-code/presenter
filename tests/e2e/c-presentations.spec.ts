@@ -3,15 +3,15 @@ import { png } from './support/media';
 import { drag, newPresentation, openPresentation, retype, saved, thumb, thumbs, toast } from './support/ui';
 
 test.describe('C. Presentations', () => {
-  test('C1 create, text, picture, background, reorder, undo and redo, save, reopen after restart, present', async ({ Graceland }) => {
-    const { op } = Graceland;
-    const picture = png(Graceland.files, 'cross.png', 'red');
+  test('C1 create, text, picture, background, reorder, undo and redo, save, reopen after restart, present', async ({ chancel }) => {
+    const { op } = chancel;
+    const picture = png(chancel.files, 'cross.png', 'red');
     await newPresentation(op, 'Sermon on Hope');
     await retype(op, 'Sermon on Hope', 'Hope that holds');
 
     await test.step('insert a picture that is imported on the way', async () => {
       await op.getByTestId('insert-image').click();
-      await Graceland.chooseFiles([picture]);
+      await chancel.chooseFiles([picture]);
       await op.getByRole('button', { name: 'Import files…' }).click();
       await op.getByTestId('media-pick').click();
       await expect(op.getByTestId('canvas-element').and(op.getByRole('button', { name: 'Picture' }))).toHaveCount(1);
@@ -41,21 +41,21 @@ test.describe('C. Presentations', () => {
     });
     await saved(op);
 
-    await Graceland.restart();
-    await openPresentation(Graceland.op, 'Sermon on Hope');
-    await expect(thumbs(Graceland.op)).toHaveCount(3);
-    await Graceland.op.getByTestId('live-go').click();
-    const out = await Graceland.audience();
+    await chancel.restart();
+    await openPresentation(chancel.op, 'Sermon on Hope');
+    await expect(thumbs(chancel.op)).toHaveCount(3);
+    await chancel.op.getByTestId('live-go').click();
+    const out = await chancel.audience();
     await out.shows('Third point');
     await expect(out.page.locator('[data-layer="background"] > div').first()).toHaveCSS('background-color', /rgb\(\d+, \d+, \d+\)/);
-    await Graceland.op.getByTestId('live-next').click();
+    await chancel.op.getByTestId('live-next').click();
     await out.shows('Hope that holds');
     // The picture is really decoded, not just referenced.
     await expect.poll(() => out.slide.locator('img').evaluate((i) => (i as HTMLImageElement).naturalWidth)).toBe(320);
   });
 
-  test('C2 copy, paste, duplicate, delete with the keyboard; undo goes back step by step', async ({ Graceland }) => {
-    const { op } = Graceland;
+  test('C2 copy, paste, duplicate, delete with the keyboard; undo goes back step by step', async ({ chancel }) => {
+    const { op } = chancel;
     await newPresentation(op, 'Keys');
     await op.getByTestId('mode-grid').click();
     await thumb(op, 0).click();
@@ -76,8 +76,8 @@ test.describe('C. Presentations', () => {
     expect(new Set(ids).size).toBe(ids.length);
   });
 
-  test('C3 move and resize an object by mouse and keyboard, apply a theme to every slide, rename, duplicate, delete', async ({ Graceland }) => {
-    const { op } = Graceland;
+  test('C3 move and resize an object by mouse and keyboard, apply a theme to every slide, rename, duplicate, delete', async ({ chancel }) => {
+    const { op } = chancel;
     await newPresentation(op, 'Layout');
     await op.getByTestId('insert-shape').click();
     await op.getByRole('menuitem', { name: 'Rectangle' }).click();
@@ -114,7 +114,7 @@ test.describe('C. Presentations', () => {
       await op.getByRole('menuitem', { name: 'Apply to all slides…' }).click();
       await op.getByTestId('theme-picker').getByRole('button', { name: /Notice Board/ }).click();
       await op.getByTestId('live-go').click();
-      const out = await Graceland.audience();
+      const out = await chancel.audience();
       await expect(out.page.locator('[data-layer="background"] > div').first()).toHaveCSS('background-color', 'rgb(243, 190, 69)');
     });
     await saved(op);

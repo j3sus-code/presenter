@@ -12,7 +12,7 @@ import { defaultSettings, type SlideElement } from '../../src/shared/model';
 import type { RemoteCommand } from '../../src/shared/network';
 import { imageElement, playlist, slide, textElement, videoElement } from '../fixtures';
 
-const dir = mkdtempSync(join(tmpdir(), 'Graceland-net-'));
+const dir = mkdtempSync(join(tmpdir(), 'chancel-net-'));
 afterAll(() => rmSync(dir, { recursive: true, force: true }));
 let files = 0;
 
@@ -43,7 +43,7 @@ function setup() {
   const commands: RemoteCommand[] = [];
   let fresh = true;
   const d: RequestDeps = {
-    access, port: () => 8317, hosts: () => new Set(['localhost', '192.168.1.20']), hello: () => ({ app: 'Graceland', language: 'mn', churchName: 'Сүм' }), paired: () => undefined,
+    access, port: () => 8317, hosts: () => new Set(['localhost', '192.168.1.20']), hello: () => ({ app: 'chancel', language: 'mn', churchName: 'Сүм' }), paired: () => undefined,
     files: new Map([['/remote', { type: 'text/html; charset=utf-8', read: () => Buffer.from('<html>') }]]), command: (c) => { if (fresh) commands.push(c); return fresh; },
   };
   const ask = (patch: Omit<Partial<Incoming>, 'headers' | 'body'> & { headers?: Incoming['headers']; json?: unknown; body?: Buffer | null }) => {
@@ -61,8 +61,8 @@ describe('requests', () => {
     const { ask, statusOf } = setup();
     const page = ask({ url: '/remote?x=1' });
     expect(page).toMatchObject({ status: 200, headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', 'Content-Security-Policy': expect.stringMatching(/default-src 'none'.*frame-ancestors 'none'/) } });
-    expect(JSON.parse(String((ask({}) as { body: string }).body))).toEqual({ app: 'Graceland', language: 'mn', churchName: 'Сүм' });
-    for (const url of ['/', '/remote/', '/remote/../remote', '/%72emote', '/..%2f..%2fgraceland.db', '//remote', '/assets/', '/operator.html', '/api', '/__proto__', '/constructor']) expect([url, statusOf(ask({ url }))]).toEqual([url, 404]);
+    expect(JSON.parse(String((ask({}) as { body: string }).body))).toEqual({ app: 'chancel', language: 'mn', churchName: 'Сүм' });
+    for (const url of ['/', '/remote/', '/remote/../remote', '/%72emote', '/..%2f..%2fchancel.db', '//remote', '/assets/', '/operator.html', '/api', '/__proto__', '/constructor']) expect([url, statusOf(ask({ url }))]).toEqual([url, 404]);
     for (const method of ['PUT', 'DELETE', 'OPTIONS', 'HEAD', 'TRACE']) expect([method, statusOf(ask({ method }))]).toEqual([method, 405]);
     for (const h of Object.keys((page as { headers: object }).headers)) expect(h).not.toMatch(/access-control|set-cookie/i);
   });

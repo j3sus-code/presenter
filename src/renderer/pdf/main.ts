@@ -50,7 +50,7 @@ async function run(job: PdfJob): Promise<Omit<PdfDone, 'job'>> {
       const picture = await draw(page, job.maxSide);
       const text = await words(page);
       page.cleanup();
-      await window.GracelandPdf.page({ job: job.job, page: n, ...picture, text });
+      await window.chancelPdf.page({ job: job.job, page: n, ...picture, text });
     } catch { failed.push(n); }
   }
   const count = pdf.numPages;
@@ -58,5 +58,5 @@ async function run(job: PdfJob): Promise<Omit<PdfDone, 'job'>> {
   return { count, problem: null, failed };
 }
 
-window.GracelandPdf.onJob((job) => { void run(job).catch((): Omit<PdfDone, 'job'> => ({ count: 0, problem: 'damaged', failed: [] })).then((r) => window.GracelandPdf.done({ job: job.job, ...r })); });
-window.GracelandPdf.ready();
+window.chancelPdf.onJob((job) => { void run(job).catch((): Omit<PdfDone, 'job'> => ({ count: 0, problem: 'damaged', failed: [] })).then((r) => window.chancelPdf.done({ job: job.job, ...r })); });
+window.chancelPdf.ready();

@@ -194,7 +194,7 @@ None found in what was retested. Enter off air on Songs did nothing (UI-001). Bu
 ## Round 2
 
 - **Date:** 2026-12-30
-- **Build:** the packaged app `win-unpacked/Graceland.exe`, version 0.2.0, supplied as commit `c437875`. The reviewer did not build it and did not verify the commit independently.
+- **Build:** the packaged app `win-unpacked/Chancel.exe`, version 0.2.0, supplied as commit `c437875`. The reviewer did not build it and did not verify the commit independently.
 - **Verdict: PASSED, 91/100.** No critical, high or medium finding is open. Five low ones are.
 
 ### Method

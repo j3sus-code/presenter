@@ -2,7 +2,7 @@
 
 ## Release 0.3, 30 December 2026
 
-Build tested: the packaged Windows app of commit `705c60b` (`GRACELAND_EXE`). `ff0d10f` and anything later is **not** covered. By reading only: its `server.ts` still has BUG-201.
+Build tested: the packaged Windows app of commit `705c60b` (`CHANCEL_EXE`). `ff0d10f` and anything later is **not** covered. By reading only: its `server.ts` still has BUG-201.
 
 | | |
 |---|---|
@@ -22,13 +22,13 @@ Each has a correct test marked `test.fail()`. When it is fixed the test reports 
 | ID | Severity | What happens | Cause | Test |
 |---|---|---|---|---|
 | BUG-202 | **High** | While a PDF or PowerPoint is being imported, the clicker, the keys and the live bar do nothing. The dialog cannot be put aside, only cancelled, and a long file takes minutes. A phone still works | `components/ImportDocument.tsx:57,94` keeps a modal dialog open while working; `lib/overlays.ts:25` and `lib/keyboard.ts:38,62` ignore every key while a dialog is open | P5 |
-| BUG-207 | **High** | A service with a Bible reading that was planned before the computer joined does not receive changes from other computers until Graceland is restarted. "1 change waiting" never goes away. Nothing is lost: after a restart the change arrives | `sharing/sharing.ts:254` counts what is waiting before `:264` learns the translation codes, so the service is hashed with its internal translation id; `sharing/library.ts:56` keeps that hash. `sharing.ts:424` then sees a different hash each time and puts the change off. Not seen by the integration tests, because nothing saved in the last 2 s is kept | Q10 |
+| BUG-207 | **High** | A service with a Bible reading that was planned before the computer joined does not receive changes from other computers until Chancel is restarted. "1 change waiting" never goes away. Nothing is lost: after a restart the change arrives | `sharing/sharing.ts:254` counts what is waiting before `:264` learns the translation codes, so the service is hashed with its internal translation id; `sharing/library.ts:56` keeps that hash. `sharing.ts:424` then sees a different hash each time and puts the change off. Not seen by the integration tests, because nothing saved in the last 2 s is kept | Q10 |
 | BUG-201 | Medium | The operator presses Black and, before the phone has heard of it, the phone presses Black too: the screen is **uncovered**. Same for Logo and Clear | The phone names the screen it wants, but `network/server.ts:201` passes it to `live.ts:228`, which switches a cover that is already on off again | P2 |
 | BUG-205 | Medium | Cancelling a PDF import says "Nothing was added", but one page can stay in the media library | `documents.ts:83` tidies up while the page of that moment is still being stored; it is added to the list at `:167`, after the tidying | R3 |
 | BUG-204 | Low | Song editor: "Discard" after a version from another computer arrived shows the old words, not the stored ones. Saving from there makes an unnecessary copy; nothing is lost. The announcement and theme editors share the code (not tested) | `lib/draft.ts:17-22` does not take the new version over as the one to go back to; `:35` goes back to the old one | Q9 |
 | BUG-203 | Low | After a restore the reason why sharing is off is shown nowhere. The question before the restore does mention it | `sharing.ts:204` writes the sentence into `problems`; `features/settings/SharingSettings.tsx:103` does not show them while sharing is off | Q7 |
 | BUG-208 | Low | "Update live" pressed within about a third of a second after saving a second correction sends the first one. The button stays, so a second press corrects it | `stores/workspace.ts:234-242` works out the new version only after 350 ms, and the button meanwhile sends the old one | X23 |
-| BUG-206 | Low | Closing Graceland during an import leaves picture files in `media/` and `thumbs/` that belong to nothing | `documents.ts:104` starts deleting without waiting, and the app ends first | R4 |
+| BUG-206 | Low | Closing Chancel during an import leaves picture files in `media/` and `thumbs/` that belong to nothing | `documents.ts:104` starts deleting without waiting, and the app ends first | R4 |
 
 ### What was tested
 
@@ -97,7 +97,7 @@ Each has a correct test marked `test.fail()`. When it is fixed the test reports 
 
 | ID | Severity | What happens | Cause | Test |
 |---|---|---|---|---|
-| BUG-103 | **High** | Pressing Enter twice in the message, countdown or sermon panel: the first shows the message, the second is "Go live / send slide". On air the congregation gets the next slide. Off air, with slides loaded, **Graceland goes live**. Happens with 0 to 250 ms between the presses, when the panel was opened with the mouse | `closeTool()` runs as soon as the first Enter is handled (`shell/tools/MessageTool.tsx:41`, `CountdownTool.tsx:38`, `SermonTool.tsx:23`), focus returns to the strip's button, and `lib/keyboard.ts:47-51` gives Enter on a control last used with the mouse to the live shortcut | L7 |
+| BUG-103 | **High** | Pressing Enter twice in the message, countdown or sermon panel: the first shows the message, the second is "Go live / send slide". On air the congregation gets the next slide. Off air, with slides loaded, **Chancel goes live**. Happens with 0 to 250 ms between the presses, when the panel was opened with the mouse | `closeTool()` runs as soon as the first Enter is handled (`shell/tools/MessageTool.tsx:41`, `CountdownTool.tsx:38`, `SermonTool.tsx:23`), focus returns to the strip's button, and `lib/keyboard.ts:47-51` gives Enter on a control last used with the mouse to the live shortcut | L7 |
 | BUG-104 | **High** | Double-clicking "End live session" ends the show and puts a slide back on air at once | The dialog closes on the first click; the second lands on the slide behind it, and `features/workspace/SlideGrid.tsx` sends on double-click. The double-click handler is the same in 0.1.1, so this is probably older than 0.2; 0.1.1 was not run | X21 |
 | BUG-102 | Medium | A Mongolian computer starts in English. The first start never follows a Mongolian system, against `TRANSLATION.md` | `main/index.ts:52,54` use `app.getLocale()`, which only returns languages Chromium ships, and Mongolian is not one: `electron --lang=mn` answers `en-US`, `--lang=fr` answers `fr`. `app.getPreferredSystemLanguages()` does list `mn`. Tested with the system's answers replaced, not on a Mongolian Windows | J3 |
 | BUG-105 | Low | With the message, countdown or sermon panel open, clicking another of these buttons only closes the first. A second click is needed | The new panel opens, then the closing one returns the focus to its own button; the new one takes that as a click outside and closes (seen in this order within 15 ms). `shell/tools/parts.tsx:20-22` | X22 |
@@ -152,7 +152,7 @@ All 59 pass and none was changed. Four shared steps in `support/ui.ts` (song sav
 >
 > A later run on `ca4e269`, after OpenLP import and vertical Mongolian text were added: 58 of 59 passed; X12 failed once, then passed 10 of 10 repeats.
 >
-> To repeat it on a packaged app, set `GRACELAND_EXE` to the path of `Graceland.exe`.
+> To repeat it on a packaged app, set `CHANCEL_EXE` to the path of `Chancel.exe`.
 
 Independent operator simulation and E2E test, 2026-12-28.
 
@@ -184,7 +184,7 @@ npx playwright test --workers=1                 # everything
 npx playwright test --workers=1 -g "F1"         # one test
 ```
 
-Each test starts the real app with its own data folder in the temp directory (`GRACELAND_DATA_DIR`) and removes it afterwards. Native file and message boxes are replaced; everything else is clicks, typing and keys. Assertions are made on the DOM of the real audience window. Two waits are fixed on purpose: 200 ms between deliberate Next presses (the double-press guard is 150 ms) and 80 ms after a drag (the drag library swallows clicks for 50 ms). `config.workers` is 2; one was used because of memory. Files take 17 to 75 s; three are slightly over a minute.
+Each test starts the real app with its own data folder in the temp directory (`CHANCEL_DATA_DIR`) and removes it afterwards. Native file and message boxes are replaced; everything else is clicks, typing and keys. Assertions are made on the DOM of the real audience window. Two waits are fixed on purpose: 200 ms between deliberate Next presses (the double-press guard is 150 ms) and 80 ms after a drag (the drag library swallows clicks for 50 ms). `config.workers` is 2; one was used because of memory. Files take 17 to 75 s; three are slightly over a minute.
 
 ## Results by workflow
 
@@ -226,7 +226,7 @@ Each test starts the real app with its own data folder in the temp directory (`G
 | R2 | Close the audience window while live | Told in words; same slide on reopening | As expected | Pass |
 | R3 | Reload, then crash, the operator window while live | Audience unaffected, control returns | As expected | Pass |
 | R4 | Kill the process, start again | Resume offered, never automatic, same slide | As expected | Pass |
-| R5 | Close Graceland while live | Asks; both answers behave | As expected | Pass |
+| R5 | Close Chancel while live | Asks; both answers behave | As expected | Pass |
 | R6 | Display list, open, full screen, Escape, identify, close | As described | As expected on one display | Pass |
 
 ### E. Media: `e-media.spec.ts`
@@ -286,7 +286,7 @@ Each test starts the real app with its own data folder in the temp directory (`G
 | X15 | The same inside a service | Corrected slide stays | As expected | Pass |
 | X16 | Save a song with 120 verses | A sentence for a person | Validator text | **Fail: BUG-007** |
 | X17 | Start the default service without announcements | No failure message | "could not be loaded" | **Fail: BUG-008** |
-| X18 | Start Graceland twice while live | First one unaffected | As expected | Pass |
+| X18 | Start Chancel twice while live | First one unaffected | As expected | Pass |
 
 ## Defects
 

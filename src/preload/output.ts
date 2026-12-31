@@ -10,7 +10,7 @@ const subscribe = (channel: string) => (listener: (payload: unknown) => void) =>
   ipcRenderer.on(channel, handler);
   return () => { ipcRenderer.removeListener(channel, handler); };
 };
-contextBridge.exposeInMainWorld('GracelandOutput', {
+contextBridge.exposeInMainWorld('chancelOutput', {
   ready: () => ipcRenderer.send(channels.ready),
   onFrame: subscribe(channels.frame),
   onIdentify: subscribe(channels.identify),

@@ -20,7 +20,7 @@ export async function importDocument(): Promise<void> {
   clearTimeout(timer);
   toast.dismiss('document');
   if (!doc) return;
-  if (doc.type !== 'Graceland') { openDialog({ type: 'document', doc }); return; }
+  if (doc.type !== 'chancel') { openDialog({ type: 'document', doc }); return; }
   const r = await importDocs(() => api.documents.import({ ticket: doc.ticket, mode: 'editable', pages: null, steps: false }));
   if (r?.ids[0]) await openPresentation(r.ids[0]);
 }

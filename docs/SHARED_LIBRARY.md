@@ -8,7 +8,7 @@ The database file itself is never placed in the folder: SQLite over network or s
 
 ```
 Graceland shared library/
-  Graceland-share.json              { format, version, id }
+  chancel-share.json              { format, version, id }
   items/<area>/<id>.json          { area, id, updatedAt, by, deleted, data }
   media/<sha256>.<ext>            + items/media/<id>.json
   computers/<id>.json             { name, lastSeen, version }

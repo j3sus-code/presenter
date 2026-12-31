@@ -24,7 +24,7 @@ function emit(file, meta, byBook) {
     });
     return { number: i + 1, name, chapters: filled };
   });
-  writeFileSync(join(import.meta.dirname, '..', 'resources', 'bibles', file), JSON.stringify({ format: 'Graceland-bible', version: 1, ...meta, books }));
+  writeFileSync(join(import.meta.dirname, '..', 'resources', 'bibles', file), JSON.stringify({ format: 'chancel-bible', version: 1, ...meta, books }));
   console.log(`${meta.code}: ${books.length} books, ${books.reduce((n, b) => n + b.chapters.length, 0)} chapters, ${count} verses`);
 }
 

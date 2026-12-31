@@ -70,9 +70,9 @@ export class Documents {
     if (file.type === 'pdf' && o.mode === 'editable') throw new UserError(t('A PDF can only be imported as pictures.'));
     if (this.running) throw new UserError(t('Another document is still being imported. Wait for it to finish or cancel it.'));
     // Checked before the ticket is spent, so a typing mistake does not mean choosing the file again.
-    if (o.pages !== null && file.type !== 'Graceland') parsePages(o.pages, null);
+    if (o.pages !== null && file.type !== 'chancel') parsePages(o.pages, null);
     this.tickets.delete(o.ticket);
-    if (file.type === 'Graceland') return this.d.archive.import(file.path, 'presentation');
+    if (file.type === 'chancel') return this.d.archive.import(file.path, 'presentation');
 
     const stop = new AbortController();
     this.running = { ticket: o.ticket, stop };
@@ -249,7 +249,7 @@ async function typeOf(path: string): Promise<OpenedDocument['type']> {
   if (head.includes('%PDF-')) return 'pdf';
   const zip = head.subarray(0, 2).toString('latin1') === 'PK';
   const ext = extname(path).toLowerCase();
-  if (ext === '.Graceland') return 'Graceland';
+  if (ext === '.graceland' || ext === '.chancel') return 'chancel';
   if (zip) return 'pptx';
   // Office files from before 2007, and new ones with a password, share one container.
   if (head.readUInt32BE(0) === 0xd0cf11e0) throw new UserError(t('This is an old .ppt file, or one protected by a password. Open it in PowerPoint and save it as .pptx without a password.'));

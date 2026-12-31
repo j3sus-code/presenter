@@ -12,7 +12,7 @@ const row = (op: Page, title: string) => op.getByTestId('song-row').filter({ has
 /** A library exactly as 0.1 wrote it: its schema, and rows without anything 0.2 added. */
 function libraryOf01(dataDir: string): void {
   const now = '2026-12-20T08:00:00.000Z';
-  const db = new DatabaseSync(join(dataDir, 'graceland.db'));
+  const db = new DatabaseSync(join(dataDir, 'chancel.db'));
   db.exec(`${MIGRATIONS[0]} PRAGMA user_version = 1;`);
   const add = (table: string, row: Record<string, string | number | null>) => { db.prepare(`INSERT INTO ${table} (${Object.keys(row).join()}) VALUES (${Object.keys(row).map(() => '?').join()})`).run(...Object.values(row)); };
   add('songs', { id: 's1', title: 'Хуучин дуу', author: 'A', copyright: '', ccli: '', key: 'G', tempo: null, category: 'Hymn', favorite: 1, theme_id: null, search_title: 'хуучин дуу', search: 'хуучин дуу нэг мөр', created_at: now, updated_at: now });
@@ -45,7 +45,7 @@ function libraryOf01(dataDir: string): void {
 /** A library exactly as 0.2 wrote it: the second language in songs, readings into a later chapter, music and a second translation in the plan. */
 function libraryOf02(dataDir: string): void {
   libraryOf01(dataDir);
-  const db = new DatabaseSync(join(dataDir, 'graceland.db'));
+  const db = new DatabaseSync(join(dataDir, 'chancel.db'));
   db.exec(`${MIGRATIONS[1]} PRAGMA user_version = 2;`);
   db.prepare("UPDATE song_sections SET translation = 'One line\nTwo lines' WHERE id = 'v1'").run();
   db.prepare("INSERT INTO bible_chapters (translation_id, book, chapter, verse_count) VALUES ('tr', 43, 2, 1)").run();
@@ -63,9 +63,9 @@ function libraryOf02(dataDir: string): void {
 async function openBackups(op: Page) { await goTo(op, 'settings'); await op.getByTestId('settings-backup').click(); }
 
 test.describe('H. Data', () => {
-  test('H1 back up, change and delete things, restore: everything is as it was, media included', async ({ Graceland }) => {
-    const { op } = Graceland;
-    await Graceland.chooseFiles([png(Graceland.files, 'banner.png')]);
+  test('H1 back up, change and delete things, restore: everything is as it was, media included', async ({ chancel }) => {
+    const { op } = chancel;
+    await chancel.chooseFiles([png(chancel.files, 'banner.png')]);
     await goTo(op, 'media');
     await op.getByTestId('media-import').click();
     await expect(op.getByTestId('media-card')).toHaveCount(1);
@@ -112,20 +112,20 @@ test.describe('H. Data', () => {
     await expect(op.getByText('Made automatically before a restore')).toBeVisible();
   });
 
-  test('H2 damaged and foreign backup files are refused, also while live, and nothing is lost', async ({ Graceland }) => {
-    const { op } = Graceland;
+  test('H2 damaged and foreign backup files are refused, also while live, and nothing is lost', async ({ chancel }) => {
+    const { op } = chancel;
     await newSong(op, 'Precious', 'Do not lose me');
     await openBackups(op);
     await op.getByTestId('backup-create').click();
     await expect(op.getByTestId('backup-row')).toHaveCount(1);
-    const folder = join(Graceland.dataDir, 'backups');
+    const folder = join(chancel.dataDir, 'backups');
     const good = readFileSync(join(folder, readdirSync(folder)[0]!));
     // Flip bytes in the middle, where the library is.
     const scrambled = Buffer.from(good);
     for (let i = 0; i < 4000; i++) { const at = Math.floor(good.length / 2) + i; scrambled[at] = scrambled[at]! ^ 0xff; }
-    const bad = [text(Graceland.files, 'cut.graceland-backup', good.subarray(0, Math.floor(good.length / 2))), text(Graceland.files, 'scrambled.graceland-backup', scrambled), text(Graceland.files, 'foreign.graceland-backup', 'not a backup at all')];
+    const bad = [text(chancel.files, 'cut.chancel-backup', good.subarray(0, Math.floor(good.length / 2))), text(chancel.files, 'scrambled.chancel-backup', scrambled), text(chancel.files, 'foreign.chancel-backup', 'not a backup at all')];
     for (const file of bad) {
-      await Graceland.chooseFiles([file]);
+      await chancel.chooseFiles([file]);
       await op.getByRole('button', { name: 'Restore from a file…' }).click();
       await op.getByTestId('confirm-ok').click();
       const refusal = toast(op, 'This backup cannot be restored.');
@@ -139,27 +139,27 @@ test.describe('H. Data', () => {
     await op.getByRole('button', { name: 'Restore from a file…' }).click();
     await expect(confirmDialog(op)).toContainText('End the live session first');
     await op.getByTestId('confirm-ok').click();
-    await (await Graceland.audience()).shows('Do not lose me');
+    await (await chancel.audience()).shows('Do not lose me');
     await endLive(op);
     await openSong(op, 'Precious');
     await expect(op.getByLabel('Lyrics of Verse 1')).toHaveValue('Do not lose me');
   });
 
-  test('H3 export and import through the menus: a presentation with its picture, a theme, a song', async ({ Graceland }) => {
-    const { op } = Graceland;
-    const at = (name: string) => join(Graceland.files, name);
+  test('H3 export and import through the menus: a presentation with its picture, a theme, a song', async ({ chancel }) => {
+    const { op } = chancel;
+    const at = (name: string) => join(chancel.files, name);
     const written = (name: string) => expect.poll(() => { try { return statSync(at(name)).size; } catch { return 0; } }).toBeGreaterThan(100);
     await test.step('presentation', async () => {
       await newPresentation(op, 'Travelling talk');
       await retype(op, 'Travelling talk', 'Сайн уу, дэлхий');
       await op.getByTestId('insert-image').click();
-      await Graceland.chooseFiles([png(Graceland.files, 'map.png', 'green')]);
+      await chancel.chooseFiles([png(chancel.files, 'map.png', 'green')]);
       await op.getByRole('button', { name: 'Import files…' }).click();
       await op.getByTestId('media-pick').click();
       await saved(op);
-      await Graceland.chooseSaveTarget(at('talk.Graceland'));
+      await chancel.chooseSaveTarget(at('talk.chancel'));
       await subMenu(op, 'file', 'Export', 'exportPresentation');
-      await written('talk.Graceland');
+      await written('talk.chancel');
       await goTo(op, 'presentations');
       await moreActions(op, 'Travelling talk', 'Delete…');
       await op.getByTestId('confirm-ok').click();
@@ -169,25 +169,25 @@ test.describe('H. Data', () => {
       await op.getByTestId('media-delete').click();
       await op.getByTestId('confirm-ok').click();
       await expect(op.getByTestId('media-card')).toHaveCount(0);
-      await Graceland.chooseFiles([at('talk.Graceland')]);
+      await chancel.chooseFiles([at('talk.chancel')]);
       await subMenu(op, 'file', 'Import', 'importPresentation');
       await expect(op.getByLabel('Presentation name')).toHaveValue('Travelling talk');
       await expect(thumbs(op)).toHaveCount(1);
       await op.getByTestId('live-go').click();
-      const out = await Graceland.audience();
+      const out = await chancel.audience();
       await out.shows('Сайн уу, дэлхий');
       await expect.poll(() => out.slide.locator('img').evaluate((i) => (i as HTMLImageElement).naturalWidth)).toBe(320);
       await endLive(op);
     });
     await test.step('song', async () => {
       await newSong(op, 'Магтаал', 'Өдөр бүр\nҮүрд');
-      await Graceland.chooseSaveTarget(at('song.Graceland'));
+      await chancel.chooseSaveTarget(at('song.chancel'));
       await subMenu(op, 'file', 'Export', 'exportSong');
-      await written('song.Graceland');
+      await written('song.chancel');
       await moreActions(op, 'Магтаал', 'Delete song…');
       await op.getByTestId('confirm-ok').click();
       await expect(row(op, 'Магтаал')).toHaveCount(0);
-      await Graceland.chooseFiles([at('song.Graceland')]);
+      await chancel.chooseFiles([at('song.chancel')]);
       await subMenu(op, 'file', 'Import', 'importSongs');
       await expect(op.getByTestId('song-title')).toHaveValue('Магтаал');
       await expect(op.getByLabel('Lyrics of Verse 1')).toHaveValue('Өдөр бүр\nҮүрд');
@@ -198,20 +198,20 @@ test.describe('H. Data', () => {
       await op.getByLabel('Theme name').fill('House style');
       await op.getByTestId('theme-save').click();
       await expect(op.getByTestId('theme-save')).toHaveText('Saved');
-      await Graceland.chooseSaveTarget(at('theme.Graceland'));
+      await chancel.chooseSaveTarget(at('theme.chancel'));
       await subMenu(op, 'file', 'Export', 'exportTheme');
-      await written('theme.Graceland');
+      await written('theme.chancel');
       await op.getByRole('button', { name: 'Templates', exact: true }).and(op.locator('main button')).click();
       await moreActions(op, 'House style', 'Delete…');
       await op.getByTestId('confirm-ok').click();
       const card = op.getByTestId('theme-card').filter({ hasText: 'House style' });
       await expect(card).toHaveCount(0);
-      await Graceland.chooseFiles([at('theme.Graceland')]);
+      await chancel.chooseFiles([at('theme.chancel')]);
       await op.getByRole('button', { name: 'Import', exact: true }).click();
       await expect(card).toHaveCount(1);
     });
     await test.step('a file that is not a Graceland file is refused in words', async () => {
-      await Graceland.chooseFiles([text(Graceland.files, 'fake.Graceland', 'nothing')]);
+      await chancel.chooseFiles([text(chancel.files, 'fake.chancel', 'nothing')]);
       await op.getByRole('button', { name: 'Import', exact: true }).click();
       await expect(op.locator('[data-sonner-toast][data-type="error"]')).toBeVisible();
       await openPresentation(op, 'Travelling talk');
@@ -220,11 +220,11 @@ test.describe('H. Data', () => {
 
   test.describe('coming from 0.1', () => {
     test.use({ launch: { prepare: libraryOf01 } });
-    test('H7 a library made by 0.1 opens with everything in it, runs its service and takes the new features', async ({ Graceland }) => {
-      const { op } = Graceland;
+    test('H7 a library made by 0.1 opens with everything in it, runs its service and takes the new features', async ({ chancel }) => {
+      const { op } = chancel;
       await expect(op.getByRole('heading', { name: 'Our church' })).toBeVisible();
       // The copy made before the change can still be opened by 0.1.
-      const copy = new DatabaseSync(join(Graceland.dataDir, 'graceland.db.v1.bak'), { readOnly: true });
+      const copy = new DatabaseSync(join(chancel.dataDir, 'chancel.db.v1.bak'), { readOnly: true });
       expect(copy.prepare('PRAGMA user_version').get()).toEqual({ user_version: 1 });
       expect(copy.prepare('SELECT text FROM song_sections ORDER BY position').all()).toEqual([{ text: 'Нэг мөр\nХоёр мөр' }, { text: 'Дахилтын мөр' }]);
       expect(copy.prepare('SELECT * FROM song_sections LIMIT 1').get()).not.toHaveProperty('translation');
@@ -255,7 +255,7 @@ test.describe('H. Data', () => {
       await expect(op.getByTestId('slide-grid').getByText('Old cue')).toBeVisible();
       await expect(thumbs(op)).toHaveCount(7);
       await op.getByTestId('live-go').click();
-      const out = await Graceland.audience();
+      const out = await chancel.audience();
       for (const text of ['Welcome', 'Дахилтын мөр', 'Нэг мөр', 'Хоёр мөр', 'Дахилтын мөр', 'Old verse 1', 'Old verse 2']) {
         await out.shows(text);
         if (text !== 'Old verse 2') await tap(op, 'next');
@@ -269,25 +269,25 @@ test.describe('H. Data', () => {
         await out.shows('One line');
       });
       await test.step('the next start changes nothing more', async () => {
-        await Graceland.restart();
-        await openSong(Graceland.op, 'Хуучин дуу');
-        await expect(Graceland.op.getByTestId('section-translation').first()).toHaveValue('One line\nTwo lines');
+        await chancel.restart();
+        await openSong(chancel.op, 'Хуучин дуу');
+        await expect(chancel.op.getByTestId('section-translation').first()).toHaveValue('One line\nTwo lines');
       });
     });
   });
 
   test.describe('coming from 0.2', () => {
     test.use({ launch: { prepare: libraryOf02 } });
-    test('H8 a library made by 0.2 opens in its language with everything in it; phones and sharing are off until asked for; it can be shared at once', async ({ Graceland }) => {
-      const { op } = Graceland;
+    test('H8 a library made by 0.2 opens in its language with everything in it; phones and sharing are off until asked for; it can be shared at once', async ({ chancel }) => {
+      const { op } = chancel;
       await expect(op.locator('html')).toHaveAttribute('lang', 'mn');
       await expect(op.getByRole('heading', { name: 'Our church' })).toBeVisible();
-      const copy = new DatabaseSync(join(Graceland.dataDir, 'graceland.db.v2.bak'), { readOnly: true });
+      const copy = new DatabaseSync(join(chancel.dataDir, 'chancel.db.v2.bak'), { readOnly: true });
       expect(copy.prepare('PRAGMA user_version').get()).toEqual({ user_version: 2 });
       expect(copy.prepare("SELECT translation FROM song_sections WHERE id = 'v1'").get()).toEqual({ translation: 'One line\nTwo lines' });
       copy.close();
       const now = await op.evaluate(async () => {
-        const c = window.Graceland;
+        const c = window.chancel;
         const settings = await c.settings.get();
         return { network: settings.network, guard: settings.doubleTriggerGuardMs, running: (await c.network.status()).running, sharing: (await c.sharing.status()).state, saved: (await c.bible.saved()).filter((p) => p.favorite).length };
       });
@@ -299,11 +299,11 @@ test.describe('H. Data', () => {
       await expect(op.getByTestId('service-item')).toHaveCount(3);
       await op.getByTestId('service-start').click();
       await op.getByTestId('live-go').click();
-      const out = await Graceland.audience();
+      const out = await chancel.audience();
       const said: string[] = [];
       const count = await thumbs(op).count();
       for (let i = 0; i < count; i++) {
-        await expect.poll(() => op.evaluate(() => window.Graceland.live.state().then((s) => s.index))).toBe(i);
+        await expect.poll(() => op.evaluate(() => window.chancel.live.state().then((s) => s.index))).toBe(i);
         said.push((await out.slide.textContent()) ?? '');
         if (i < count - 1) { await op.waitForTimeout(100); await tap(op, 'next'); }
       }
@@ -312,9 +312,9 @@ test.describe('H. Data', () => {
       for (const words of ['Мэндчилгээ', 'Дахилтын мөр', 'Нэг мөр', 'One line', 'Old verse 3', 'Next chapter']) expect(all).toContain(words);
       await endLive(op);
       await test.step('shared straight away: the old documents go into the folder unharmed', async () => {
-        const drive = join(Graceland.files, 'drive');
+        const drive = join(chancel.files, 'drive');
         mkdirSync(drive);
-        await joinShare(Graceland, drive, 'Church');
+        await joinShare(chancel, drive, 'Church');
         expect((['songs', 'services', 'announcements', 'media'] as const).map((a) => itemsIn(drive, a).length)).toEqual([1, 1, 1, 1]);
         // That nothing is left waiting is Q10's question (BUG-207).
         expect(await statusOf(op)).toMatchObject({ problems: [], conflicts: [] });

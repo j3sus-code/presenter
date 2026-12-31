@@ -14,7 +14,7 @@ export default tseslint.config(
     plugins: { 'react-hooks': reactHooks },
     rules: {
       'react-hooks/rules-of-hooks': 'error', 'react-hooks/exhaustive-deps': 'error',
-      'no-restricted-imports': ['error', { patterns: [{ group: ['electron', 'node:*', '**/main/**'], message: 'Renderers reach the system only through window.Graceland.' }] }],
+      'no-restricted-imports': ['error', { patterns: [{ group: ['electron', 'node:*', '**/main/**'], message: 'Renderers reach the system only through window.chancel.' }] }],
     },
   },
   { files: ['src/shared/**'], ignores: ['src/shared/zod.ts'], rules: { 'no-restricted-imports': ['error', { paths: [{ name: 'zod', message: "Import z from './zod'." }], patterns: ['electron', 'node:*', 'react', '**/main/**', '**/renderer/**'] }] } },

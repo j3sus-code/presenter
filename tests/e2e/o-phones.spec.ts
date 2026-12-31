@@ -8,17 +8,17 @@ const SECRET = 'Speak slowly here';
 /** Amazing Grace with a note for the preacher on its first slide, on air. */
 async function withNotes({ op }: Graceland): Promise<void> {
   const id = await op.evaluate(async (notes) => {
-    const [song] = await window.Graceland.songs.list({ query: 'Amazing Grace' });
-    const made = await window.Graceland.songs.createPresentation(song!.id, { arrangementId: null, sectionIds: null, themeId: null, options: null });
-    await window.Graceland.presentations.save({ ...made, name: 'With notes', slides: made.slides.map((s, i) => (i ? s : { ...s, notes })) });
+    const [song] = await window.chancel.songs.list({ query: 'Amazing Grace' });
+    const made = await window.chancel.songs.createPresentation(song!.id, { arrangementId: null, sectionIds: null, themeId: null, options: null });
+    await window.chancel.presentations.save({ ...made, name: 'With notes', slides: made.slides.map((s, i) => (i ? s : { ...s, notes })) });
     return made.id;
   }, SECRET);
-  await op.evaluate(async (i) => { const playlist = await window.Graceland.presentations.toPlaylist(i); await window.Graceland.live.command({ type: 'goLive', playlist, index: 0 }); await window.Graceland.live.openOutput(); }, id);
+  await op.evaluate(async (i) => { const playlist = await window.chancel.presentations.toPlaylist(i); await window.chancel.live.command({ type: 'goLive', playlist, index: 0 }); await window.chancel.live.openOutput(); }, id);
 }
 
 test.describe('O. Phones', () => {
-  test('O1 a code typed wrong five times locks the phone out, the right one included; a removed phone loses control at once', async ({ Graceland }) => {
-    const { op } = Graceland;
+  test('O1 a code typed wrong five times locks the phone out, the right one included; a removed phone loses control at once', async ({ chancel }) => {
+    const { op } = chancel;
     const port = await freePort();
     const devices = new Devices();
     try {
@@ -48,7 +48,7 @@ test.describe('O. Phones', () => {
       await goTo(op, 'settings');
       await op.getByTestId('settings-network').click();
       await expect(op.getByTestId('network-device')).toContainText('connected now');
-      const token = await good.evaluate(() => localStorage.getItem('Graceland.remote.token')!);
+      const token = await good.evaluate(() => localStorage.getItem('chancel.remote.token')!);
       const { show } = await viewOf<RemoteView>(port, token);
       await op.getByTestId('network-remove').click();
       expect((await command(port, token, { type: 'next', show: show! })).status).toBe(401);
@@ -61,12 +61,12 @@ test.describe('O. Phones', () => {
     } finally { await devices.close(); }
   });
 
-  test('O2 speaker and remote in Mongolian; notes reach the speaker only, the speaker cannot steer; the livestream is empty under black, logo and off air', async ({ Graceland }) => {
-    const { op } = Graceland;
+  test('O2 speaker and remote in Mongolian; notes reach the speaker only, the speaker cannot steer; the livestream is empty under black, logo and off air', async ({ chancel }) => {
+    const { op } = chancel;
     const port = await freePort();
     const devices = new Devices();
     try {
-      await op.evaluate(() => window.Graceland.settings.update({ language: 'mn' }).then(() => undefined));
+      await op.evaluate(() => window.chancel.settings.update({ language: 'mn' }).then(() => undefined));
       await serve(op, port);
       await expect(op.locator('html')).toHaveAttribute('lang', 'mn');
       const { page: door } = await devices.open(await linkTo(op, 'speaker'));
@@ -78,7 +78,7 @@ test.describe('O. Phones', () => {
       const { page: obs } = await devices.open(await linkTo(op, 'lowerThird'), 'obs');
       await expect(remote.getByTestId('state')).toHaveText('Гараагүй');
 
-      await withNotes(Graceland);
+      await withNotes(chancel);
       await expect(door.getByTestId('speaker-current')).toContainText('Amazing grace!');
       await expect(door.getByTestId('speaker-next')).toContainText('I once was lost');
       await expect(door.getByTestId('speaker-notes')).toContainText(SECRET);
@@ -96,7 +96,7 @@ test.describe('O. Phones', () => {
       await test.step('the notes are in nothing else that leaves the computer', async () => {
         for (const role of ['remote', 'lowerThird'] as const) expect(JSON.stringify(await viewOf(port, await tokenFor(op, port, role)))).not.toContain(SECRET);
         expect(await remote.content()).not.toContain(SECRET);
-        expect(await (await Graceland.audience()).page.content()).not.toContain(SECRET);
+        expect(await (await chancel.audience()).page.content()).not.toContain(SECRET);
       });
       await test.step('a speaker token is no remote', async () => {
         const token = await tokenFor(op, port, 'speaker');
@@ -123,13 +123,13 @@ test.describe('O. Phones', () => {
     } finally { await devices.close(); }
   });
 
-  test('O3 attacks from the network: foreign names, no token, paths out of the folder, huge bodies; the show does not notice', async ({ Graceland }) => {
-    const { op } = Graceland;
+  test('O3 attacks from the network: foreign names, no token, paths out of the folder, huge bodies; the show does not notice', async ({ chancel }) => {
+    const { op } = chancel;
     const port = await freePort();
     await serve(op, port);
     await presentSong(op);
     await startSermonTimer(op, '20:00', 5);
-    const out = await Graceland.audience();
+    const out = await chancel.audience();
     const report = await out.watch();
     const token = await tokenFor(op, port, 'remote');
     const { show } = await viewOf<RemoteView>(port, token);
@@ -142,7 +142,7 @@ test.describe('O. Phones', () => {
         const r = await raw(port, '/remote', { headers: { Host: host } });
         expect([400, 403], `Host "${host}"`).toContain(r.status);
       }
-      for (const origin of ['http://evil.example', 'null', `https://${here}`, `http://${here}.evil.example`, 'app://Graceland']) {
+      for (const origin of ['http://evil.example', 'null', `https://${here}`, `http://${here}.evil.example`, 'app://chancel']) {
         expect((await command(port, token, next, { Origin: origin })).status, `Origin "${origin}"`).toBe(403);
       }
       const without = await raw(port, '/api/command', { method: 'POST', body: JSON.stringify(next), headers: { ...json, Authorization: `Bearer ${token}` } });
@@ -159,7 +159,7 @@ test.describe('O. Phones', () => {
       expect((await raw(port, `/api/events?token=${token}`)).status).toBe(401);
     });
     await test.step('only the listed files, however the path is written', async () => {
-      const paths = ['/', '/operator.html', '/output.html', '/graceland.db', '/phones.json', '/.vite/manifest.json', '/../../package.json', '/remote/../../../main/index.js', '/%2e%2e/%2e%2e/main/index.js', '/..%2f..%2fmain%2findex.js', '/..\\..\\main\\index.js', '/assets/', '/assets/..%5c..%5cmain%5cindex.js', '/C:/Windows/win.ini', '//evil.example/remote', '/remote%00.html', '/api/songs'];
+      const paths = ['/', '/operator.html', '/output.html', '/chancel.db', '/phones.json', '/.vite/manifest.json', '/../../package.json', '/remote/../../../main/index.js', '/%2e%2e/%2e%2e/main/index.js', '/..%2f..%2fmain%2findex.js', '/..\\..\\main\\index.js', '/assets/', '/assets/..%5c..%5cmain%5cindex.js', '/C:/Windows/win.ini', '//evil.example/remote', '/remote%00.html', '/api/songs'];
       for (const path of paths) { const r = await raw(port, path); expect([400, 403, 404], path).toContain(r.status); expect(r.body, path).toBe(''); }
       const page = await raw(port, '/remote');
       expect(page.status).toBe(200);
@@ -191,8 +191,8 @@ test.describe('O. Phones', () => {
     expect((await report()).stallMs).toBeLessThan(1000);
   });
 
-  test('O4 the phone says when the audience does not see the slide; nervous double taps count once', async ({ Graceland }) => {
-    const { op } = Graceland;
+  test('O4 the phone says when the audience does not see the slide; nervous double taps count once', async ({ chancel }) => {
+    const { op } = chancel;
     const port = await freePort();
     const devices = new Devices();
     try {
@@ -214,7 +214,7 @@ test.describe('O. Phones', () => {
         await phone.getByTestId('cover-restore').tap();
         await expect(state).toHaveText('On air');
         await expect(phone.getByTestId('hidden')).toHaveCount(0);
-        await (await Graceland.audience()).shows('Amazing grace!');
+        await (await chancel.audience()).shows('Amazing grace!');
       });
       await test.step('double taps', async () => {
         for (const [i, gap] of [120, 250].entries()) {
@@ -233,7 +233,7 @@ test.describe('O. Phones', () => {
         }
       });
       await test.step('the audience window is closed', async () => {
-        await op.evaluate(() => window.Graceland.live.closeOutput().then(() => undefined));
+        await op.evaluate(() => window.chancel.live.closeOutput().then(() => undefined));
         await expect(state).toHaveText('Not showing', { timeout: 1500 });
         await expect(speaker.locator('.hidden-now')).toBeVisible();
       });

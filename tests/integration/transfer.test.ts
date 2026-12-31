@@ -7,16 +7,16 @@ import { makeImage, makeZip, openApp, smallBible, tempDir, writeText } from './h
 
 const deck = (patch: Partial<Presentation>): Presentation => ({ id: uid(), name: 'Deck', kind: 'sermon', themeId: null, songId: null, width: 1920, height: 1080, slides: [], createdAt: '', updatedAt: '', ...patch });
 
-describe('.Graceland files', () => {
+describe('.chancel files', () => {
   test('a presentation arrives with its pictures and theme, and new ids', async () => {
     const dir = tempDir(); const [a, b] = [openApp(), openApp()];
     const picture = (await a.core.media.import([{ path: makeImage(join(dir, 'Logo.png')) }])).imported[0]!;
     a.core.media.update(picture.id, { name: 'Our logo', category: 'logo' });
     const theme = a.core.themes.save({ ...a.core.themes.duplicate('builtin-worship'), name: 'Ours', background: { type: 'image', mediaId: picture.id, fit: 'cover', dim: 0.5 } });
     const p = a.core.presentations.save(deck({ name: 'Talk: 1/2?', themeId: theme.id, slides: [slide('1', { elements: [textElement('hello'), imageElement(picture.id)], background: theme.background })] }));
-    a.dialogs.save = join(dir, 'talk.Graceland');
+    a.dialogs.save = join(dir, 'talk.chancel');
     expect(await a.call('presentations.export', p.id)).toEqual({ path: a.dialogs.save });
-    expect(a.dialogs.suggested).toBe('Talk 1 2.Graceland');
+    expect(a.dialogs.suggested).toBe('Talk 1 2.graceland');
 
     b.dialogs.open = [a.dialogs.save];
     const r = (await b.importDocument())!;
@@ -37,7 +37,7 @@ describe('.Graceland files', () => {
   test('songs round-trip', async () => {
     const dir = tempDir(); const [a, b] = [openApp(), openApp()];
     const s = a.core.songs.save(song({ title: 'Дуу', arrangements: [{ id: 'x', name: 'Full', sectionIds: ['v1', 'c', 'v1'] }] }));
-    a.dialogs.save = join(dir, 's.Graceland'); await a.call('songs.export', [s.id]);
+    a.dialogs.save = join(dir, 's.chancel'); await a.call('songs.export', [s.id]);
     b.dialogs.open = [a.dialogs.save];
     const { ids } = (await b.call('songs.import'))!;
     expect(b.core.songs.get(ids[0]!)).toEqual({ ...s, id: ids[0], createdAt: expect.any(String), updatedAt: expect.any(String) });
@@ -55,7 +55,7 @@ describe('.Graceland files', () => {
       { type: 'song', ...itemBase('Song'), songId: s.id, arrangementId: 'arr' }, { type: 'presentation', ...itemBase('Talk'), presentationId: p.id }, { type: 'media', ...itemBase('Picture'), mediaId: picture.id },
       { type: 'bible', secondTranslationId: null, ...itemBase('Reading'), passage: passage(bibleA.id) }, { type: 'announcement', ...itemBase('News'), announcementId: null }, { type: 'song', ...itemBase('Gone'), songId: 'gone', arrangementId: null },
     ]));
-    a.dialogs.save = join(dir, 'x.Graceland'); await a.call('services.export', original.id);
+    a.dialogs.save = join(dir, 'x.chancel'); await a.call('services.export', original.id);
     b.dialogs.open = [a.dialogs.save];
     const first = (await b.call('services.import'))!;
     expect(first.warnings).toEqual(['“Gone” refers to something that is not in the file.']);
@@ -76,7 +76,7 @@ describe('.Graceland files', () => {
 
   test('a file of another kind says where it belongs; cancelling does nothing', async () => {
     const dir = tempDir(); const a = openApp();
-    a.dialogs.save = join(dir, 't.Graceland'); await a.call('themes.export', 'builtin-easter');
+    a.dialogs.save = join(dir, 't.chancel'); await a.call('themes.export', 'builtin-easter');
     a.dialogs.open = [a.dialogs.save];
     await expect(a.call('songs.import')).rejects.toThrow('This file contains a theme. Import it from Templates.');
     expect(await a.call('themes.import')).toMatchObject({ imported: 1, names: ['First Light'] });
@@ -86,10 +86,10 @@ describe('.Graceland files', () => {
 });
 
 describe('hostile and damaged archives', () => {
-  const manifest = (patch: object = {}) => JSON.stringify({ format: 'Graceland', version: 1, type: 'presentation', exportedAt: '', presentations: [deck({ slides: [slide('1', { elements: [textElement('kept'), imageElement('m')], background: { type: 'image', mediaId: 'm', fit: 'cover', dim: 0 } })] })], ...patch });
+  const manifest = (patch: object = {}) => JSON.stringify({ format: 'chancel', version: 1, type: 'presentation', exportedAt: '', presentations: [deck({ slides: [slide('1', { elements: [textElement('kept'), imageElement('m')], background: { type: 'image', mediaId: 'm', fit: 'cover', dim: 0 } })] })], ...patch });
   const media = [{ id: 'm', entry: 'media/1.png', name: 'x', originalName: 'x.png', category: 'general' }];
   const attempt = async (entries: Record<string, string | Buffer>, patch?: (b: Buffer) => Buffer) => {
-    const a = openApp(); const file = await makeZip(join(tempDir(), 'x.Graceland'), entries);
+    const a = openApp(); const file = await makeZip(join(tempDir(), 'x.chancel'), entries);
     if (patch) writeFileSync(file, patch(readFileSync(file)));
     a.dialogs.open = [file];
     return { a, file, run: () => a.importDocument() };
@@ -108,9 +108,9 @@ describe('hostile and damaged archives', () => {
     }
   });
   test.each([
-    ['not a zip', async () => writeText(join(tempDir(), 'x.Graceland'), 'hello'), /damaged or is not the right kind/], ['no manifest', () => makeZip(join(tempDir(), 'x.Graceland'), { a: 'b' }), /not a Graceland file/],
-    ['broken JSON', () => makeZip(join(tempDir(), 'x.Graceland'), { 'manifest.json': '{' }), /damaged/], ['another format', () => makeZip(join(tempDir(), 'x.Graceland'), { 'manifest.json': '{"format":"other"}' }), /not a Graceland file/],
-    ['invalid contents', () => makeZip(join(tempDir(), 'x.Graceland'), { 'manifest.json': manifest({ presentations: [{ name: 5 }] }) }), /do not follow/], ['a newer version', () => makeZip(join(tempDir(), 'x.Graceland'), { 'manifest.json': manifest({ version: 2 }) }), /newer version/],
+    ['not a zip', async () => writeText(join(tempDir(), 'x.chancel'), 'hello'), /damaged or is not the right kind/], ['no manifest', () => makeZip(join(tempDir(), 'x.chancel'), { a: 'b' }), /not a Graceland file/],
+    ['broken JSON', () => makeZip(join(tempDir(), 'x.chancel'), { 'manifest.json': '{' }), /damaged/], ['another format', () => makeZip(join(tempDir(), 'x.chancel'), { 'manifest.json': '{"format":"other"}' }), /not a Graceland file/],
+    ['invalid contents', () => makeZip(join(tempDir(), 'x.chancel'), { 'manifest.json': manifest({ presentations: [{ name: 5 }] }) }), /do not follow/], ['a newer version', () => makeZip(join(tempDir(), 'x.chancel'), { 'manifest.json': manifest({ version: 2 }) }), /newer version/],
   ])('%s', async (_name, make, message) => {
     const a = openApp(); a.dialogs.open = [await make()];
     await expect(a.importDocument()).rejects.toThrow(message);

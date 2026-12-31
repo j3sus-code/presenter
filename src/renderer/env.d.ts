@@ -6,17 +6,17 @@ import type { MediaProgress, OutputFrame } from '../shared/live';
 declare global {
   interface Window {
     /** Operator window only. */
-    Graceland: GracelandApi;
+    chancel: GracelandApi;
     /** Audience window only. */
-    GracelandOutput: {
+    chancelOutput: {
       ready(): void;
       onFrame(listener: (frame: OutputFrame) => void): () => void;
       onIdentify(listener: (label: string) => void): () => void;
       progress(p: MediaProgress): void;
     };
     /** Hidden music window only. */
-    GracelandPlayer: { ready(): void; onCommand(listener: (command: PlayerCommand) => void): void; report(r: PlayerReport): void };
+    chancelPlayer: { ready(): void; onCommand(listener: (command: PlayerCommand) => void): void; report(r: PlayerReport): void };
     /** Hidden PDF window only. */
-    GracelandPdf: { ready(): void; onJob(listener: (job: PdfJob) => void): void; page(p: PdfPage): Promise<void>; done(d: PdfDone): void };
+    chancelPdf: { ready(): void; onJob(listener: (job: PdfJob) => void): void; page(p: PdfPage): Promise<void>; done(d: PdfDone): void };
   }
 }

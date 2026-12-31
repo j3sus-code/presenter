@@ -9,15 +9,15 @@ import { changedElsewhere, itemsIn, joinShare, ownSong, readSong, removeSongs, s
 import { endLive, goTo, liveStatus, openSong, pastGuard, press, presentSong, subMenu, tap } from './support/ui';
 
 test.describe('P. The service goes on', () => {
-  test('P1 phone and keyboard at the same moment move one slide; a phone with an old show, or one that was offline, moves nothing', async ({ Graceland }) => {
-    const { op } = Graceland;
+  test('P1 phone and keyboard at the same moment move one slide; a phone with an old show, or one that was offline, moves nothing', async ({ chancel }) => {
+    const { op } = chancel;
     const port = await freePort();
     const devices = new Devices();
     const wifi = new Wifi();
     try {
       await serve(op, port);
       await presentSong(op);
-      const out = await Graceland.audience();
+      const out = await chancel.audience();
       const { page: phone } = await devices.paired(op, 'remote', await wifi.start());
       await expect(phone.getByTestId('next')).toBeEnabled();
       const token = await tokenFor(op, port, 'remote');
@@ -65,18 +65,18 @@ test.describe('P. The service goes on', () => {
         await phone.getByTestId('previous').tap();
         await expect.poll(() => liveOf(op)).toMatchObject({ index: 3 });
       });
-      expect(Graceland.problems).toEqual([]);
+      expect(chancel.problems).toEqual([]);
     } finally { await devices.close(); wifi.stop(); }
   });
 
-  test('P2 the operator and the phone both press Black: the screen is black', async ({ Graceland }) => {
-    const { op } = Graceland;
+  test('P2 the operator and the phone both press Black: the screen is black', async ({ chancel }) => {
+    const { op } = chancel;
     const port = await freePort();
     const devices = new Devices();
     try {
       await serve(op, port);
       await presentSong(op);
-      const out = await Graceland.audience();
+      const out = await chancel.audience();
       const { page: phone } = await devices.paired(op, 'remote');
       await expect(phone.getByTestId('cover-black')).toBeEnabled();
       // The operator is a moment faster than the Wi-Fi.
@@ -93,16 +93,16 @@ test.describe('P. The service goes on', () => {
     } finally { await devices.close(); }
   });
 
-  test('P3 the shared folder changes, disappears and returns: the audience sees one slide all along, and everything arrives when the show has ended', async ({ Graceland }) => {
-    const { op } = Graceland;
-    const drive = join(Graceland.files, 'drive');
+  test('P3 the shared folder changes, disappears and returns: the audience sees one slide all along, and everything arrives when the show has ended', async ({ chancel }) => {
+    const { op } = chancel;
+    const drive = join(chancel.files, 'drive');
     mkdirSync(drive);
     const [onAir, second, gone] = [ownSong('On air', 'The old words'), ownSong('Second', 'Second old'), ownSong('Doomed', 'Soon away')];
     await saveSongs(op, [onAir, second, gone]);
-    await joinShare(Graceland, drive, 'Church');
+    await joinShare(chancel, drive, 'Church');
     expect(itemsIn(drive, 'songs')).toHaveLength(3);
     await presentSong(op, 'On air');
-    const out = await Graceland.audience();
+    const out = await chancel.audience();
     await out.shows('The old words');
     await expect.poll(async () => (await statusOf(op)).state).toBe('paused');
     const report = await out.watch();
@@ -114,14 +114,14 @@ test.describe('P. The service goes on', () => {
     await op.getByTestId('song-save').click();
     await removeSongs(op, [gone.id]);
     // Asking for it does not help either while something is on air.
-    await op.evaluate(() => window.Graceland.sharing.syncNow().then(() => undefined));
+    await op.evaluate(() => window.chancel.sharing.syncNow().then(() => undefined));
     await expect(op.getByTestId('sharing-foot')).toContainText('Paused while on air');
     renameSync(join(drive, SHARE), join(drive, 'away'));
-    await op.evaluate(() => window.Graceland.sharing.syncNow().then(() => undefined));
+    await op.evaluate(() => window.chancel.sharing.syncNow().then(() => undefined));
     // Longer than the delay after a save, so a sync that was wrongly planned would have run.
     await op.waitForTimeout(3500);
     renameSync(join(drive, 'away'), join(drive, SHARE));
-    await op.evaluate(() => window.Graceland.sharing.syncNow().then(() => undefined));
+    await op.evaluate(() => window.chancel.sharing.syncNow().then(() => undefined));
     await expect.poll(async () => (await statusOf(op)).state).toBe('paused');
 
     expect(await wordsIn(op)).toEqual({ 'On air': 'The old words', Second: 'Second, typed here while live' });
@@ -137,16 +137,16 @@ test.describe('P. The service goes on', () => {
     await out.shows('New words from home');
   });
 
-  test('P4 a PDF comes in during the show: the audience sees nothing of it and nothing stalls', async ({ Graceland }) => {
-    const { op } = Graceland;
+  test('P4 a PDF comes in during the show: the audience sees nothing of it and nothing stalls', async ({ chancel }) => {
+    const { op } = chancel;
     const port = await freePort();
     await serve(op, port);
     await presentSong(op);
-    const out = await Graceland.audience();
+    const out = await chancel.audience();
     const token = await tokenFor(op, port, 'remote');
     const { show } = await viewOf<RemoteView>(port, token);
     const report = await out.watch();
-    await Graceland.chooseFiles([pdf(Graceland.files, 'Sermon.pdf', 40)]);
+    await chancel.chooseFiles([pdf(chancel.files, 'Sermon.pdf', 40)]);
     await subMenu(op, 'file', 'Import', 'importPresentation');
     await op.getByTestId('import-start').click();
     await expect(op.getByTestId('import-status')).toContainText(/Page \d+ of 40/, { timeout: 20_000 });
@@ -171,11 +171,11 @@ test.describe('P. The service goes on', () => {
     await out.shows('Twas grace');
   });
 
-  test('P5 the clicker still moves the slides while a PDF is being imported', async ({ Graceland }) => {
-    const { op } = Graceland;
+  test('P5 the clicker still moves the slides while a PDF is being imported', async ({ chancel }) => {
+    const { op } = chancel;
     await presentSong(op);
-    const out = await Graceland.audience();
-    await Graceland.chooseFiles([pdf(Graceland.files, 'Sermon.pdf', 40)]);
+    const out = await chancel.audience();
+    await chancel.chooseFiles([pdf(chancel.files, 'Sermon.pdf', 40)]);
     await subMenu(op, 'file', 'Import', 'importPresentation');
     await test.step('also while the operator is still choosing how', async () => {
       await op.getByTestId('import-pages').fill('1-40');

@@ -1,7 +1,7 @@
 import { app, session, type WebContents } from 'electron';
 
 export const DEV_URL = app.isPackaged ? undefined : process.env.ELECTRON_RENDERER_URL;
-export const APP_ORIGIN = 'app://Graceland';
+export const APP_ORIGIN = 'app://chancel';
 
 export const CSP = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' media: data: blob:; media-src media:; font-src 'self' data:; connect-src 'none'; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'";
 

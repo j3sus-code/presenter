@@ -59,7 +59,7 @@ export const commands = {
   newSong: cmd(() => t('New song'), () => go('songs', 'new')),
   open: cmd(() => t('Open…'), () => openDialog({ type: 'open' }), { keys: ['Ctrl+O'] }),
   save: cmd(() => t('Save'), save, { keys: ['Ctrl+S'], enabled: () => !!activeGuard() || (store()?.use.getState().status ?? 'saved') !== 'saved' }),
-  importPresentation: cmd(() => t('Presentation (.Graceland, PDF, PowerPoint)…'), importDocument),
+  importPresentation: cmd(() => t('Presentation (.graceland, PDF, PowerPoint)…'), importDocument),
   importSongs: cmd(() => t('Songs (text, OpenLyrics, OpenLP)…'), () => opened('songs', importDocs(api.songs.import))),
   importService: cmd(() => t('Service…'), () => opened('services', importDocs(api.services.import))),
   importTheme: cmd(() => t('Theme…'), async () => { if (await importDocs(api.themes.import)) await go('templates'); }),

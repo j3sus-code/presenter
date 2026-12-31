@@ -14,7 +14,7 @@ const test = base.extend<{ office: Graceland; hall: Graceland; drive: string }>(
   office: async ({ launch }, use) => { const c = new Graceland(launch); try { await use(c); } finally { await c.dispose(); } },
   hall: async ({ launch }, use) => { const c = new Graceland(launch); try { await use(c); } finally { await c.dispose(); } },
   // eslint-disable-next-line no-empty-pattern
-  drive: async ({}, use) => { const dir = mkdtempSync(join(tmpdir(), 'Graceland-drive-')); try { await use(dir); } finally { rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }); } },
+  drive: async ({}, use) => { const dir = mkdtempSync(join(tmpdir(), 'chancel-drive-')); try { await use(dir); } finally { rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }); } },
 });
 const away = (drive: string) => { renameSync(join(drive, SHARE), join(drive, 'unplugged')); return () => renameSync(join(drive, 'unplugged'), join(drive, SHARE)); };
 const many = (n: number) => Array.from({ length: n }, (_, i) => ownSong(`Song ${String(i + 1).padStart(3, '0')}`, `Words of song ${i + 1}`));
@@ -26,7 +26,7 @@ test.describe('Q. Shared library', () => {
     const song = ownSong('Магтан дуу', 'Эзэнийг магтъя');
     const notice = announcement({ title: 'Lunch after church', body: 'Everyone is welcome' });
     await office.op.evaluate(async ({ s, n, talk, plan }) => {
-      const { Graceland: c } = window;
+      const { chancel: c } = window;
       const picture = (await c.media.import())!.imported[0]!.id;
       await c.songs.save(s);
       await c.announcements.save({ ...n, imageMediaId: picture });
@@ -99,7 +99,7 @@ test.describe('Q. Shared library', () => {
     await reword(hall.op, both.id, 'by the hall');
     await removeSongs(hall.op, [deletedThere.id]);
     await reword(hall.op, deletedHere.id, 'still sung in the hall');
-    await hall.op.evaluate(() => window.Graceland.sharing.syncNow().then(() => undefined));
+    await hall.op.evaluate(() => window.chancel.sharing.syncNow().then(() => undefined));
     await expect(hall.op.getByTestId('sharing-foot')).toContainText('Folder not reachable');
     await hall.quit();
     back();
@@ -178,13 +178,13 @@ test.describe('Q. Shared library', () => {
     await test.step('deleted here too, and the backup made first still has them', async () => {
       await office.start();
       const { op } = office;
-      const backups = () => op.evaluate(() => window.Graceland.backup.list().then((all) => all.map((b) => b.id)));
+      const backups = () => op.evaluate(() => window.chancel.backup.list().then((all) => all.map((b) => b.id)));
       const before = await backups();
       await op.getByTestId('sharing-delete').click({ timeout: 20_000 });
       await expect.poll(() => countSongs(op), { timeout: 20_000 }).toBe(0);
       const made = (await backups()).filter((id) => !before.includes(id));
       expect(made).toHaveLength(1);
-      expect(await op.evaluate((id) => window.Graceland.backup.validate(id), made[0]!)).toMatchObject({ valid: true, counts: { songs: 27 } });
+      expect(await op.evaluate((id) => window.chancel.backup.validate(id), made[0]!)).toMatchObject({ valid: true, counts: { songs: 27 } });
       await expect.poll(async () => (await statusOf(op)).state).toBe('idle');
     });
   });
@@ -199,8 +199,8 @@ test.describe('Q. Shared library', () => {
     /** Syncs once and gives the state that round itself reported, not the one from before. */
     const refused = async () => {
       const state = await op.evaluate(() => new Promise<string>((done) => {
-        const off = window.Graceland.on('sharing.status', (s) => { off(); done(s.state); });
-        void window.Graceland.sharing.syncNow();
+        const off = window.chancel.on('sharing.status', (s) => { off(); done(s.state); });
+        void window.chancel.sharing.syncNow();
       }));
       expect(state).toBe('unreachable');
       await expect(op.getByTestId('sharing-foot')).toContainText('Folder not reachable');
@@ -217,7 +217,7 @@ test.describe('Q. Shared library', () => {
     rmSync(root, { recursive: true });
     cpSync(join(drive, 'unplugged'), root, { recursive: true });
     rmSync(join(root, 'items'), { recursive: true });
-    const marker = join(root, 'Graceland-share.json');
+    const marker = join(root, 'chancel-share.json');
     writeFileSync(marker, readFileSync(marker, 'utf8').replace(/"id":"[^"]+"/, '"id":"another-library"'));
     await refused();
     expect((await statusOf(op)).problems.join()).toContain('different shared library');
@@ -243,7 +243,7 @@ test.describe('Q. Shared library', () => {
     const expected = Object.fromEntries(songs.map((s) => [s.title, s.sections[0]!.text]).sort());
     const begin = async (c: Graceland, name: string) => {
       await c.chooseFiles([drive]);
-      await c.op.evaluate(async (n) => { await window.Graceland.sharing.setComputerName(n); await window.Graceland.sharing.choose(); await window.Graceland.sharing.join(); }, name);
+      await c.op.evaluate(async (n) => { await window.chancel.sharing.setComputerName(n); await window.chancel.sharing.choose(); await window.chancel.sharing.join(); }, name);
     };
     await office.start();
     await saveSongs(office.op, songs);
@@ -277,12 +277,12 @@ test.describe('Q. Shared library', () => {
     const { op } = office;
     const song = ownSong('Restored', 'as it was');
     await saveSongs(op, [song]);
-    await op.evaluate(() => window.Graceland.backup.create({ includeMedia: false }).then(() => undefined));
+    await op.evaluate(() => window.chancel.backup.create({ includeMedia: false }).then(() => undefined));
     await joinShare(office, drive, 'Office');
     await reword(op, song.id, 'newer, shared');
     await synced(op);
     const reloaded = op.waitForEvent('load');
-    await op.evaluate(async () => { const all = await window.Graceland.backup.list(); void window.Graceland.backup.restore(all.at(-1)!.id); });
+    await op.evaluate(async () => { const all = await window.chancel.backup.list(); void window.chancel.backup.restore(all.at(-1)!.id); });
     await reloaded;
     await expect(op.getByTestId('page-home')).toBeVisible();
     expect(await wordsIn(op)).toEqual({ Restored: 'as it was' });
@@ -297,10 +297,10 @@ test.describe('Q. Shared library', () => {
   test('Q7 the operator is told that a restore turned sharing off', async ({ office, drive }) => {
     await office.start();
     const { op } = office;
-    await op.evaluate(() => window.Graceland.backup.create({ includeMedia: false }).then(() => undefined));
+    await op.evaluate(() => window.chancel.backup.create({ includeMedia: false }).then(() => undefined));
     await joinShare(office, drive, 'Office');
     const reloaded = op.waitForEvent('load');
-    await op.evaluate(async () => { const all = await window.Graceland.backup.list(); void window.Graceland.backup.restore(all.at(-1)!.id); });
+    await op.evaluate(async () => { const all = await window.chancel.backup.list(); void window.chancel.backup.restore(all.at(-1)!.id); });
     await reloaded;
     await expect(op.getByTestId('page-home')).toBeVisible();
     // Main has the sentence ready; it has to be visible somewhere the operator looks.
@@ -357,11 +357,11 @@ test.describe('Q. Shared library', () => {
     await office.start();
     await openBible(office.op);
     const plan = service([{ type: 'bible', ...itemBase('John 3:16', 'scripture'), passage: { translationId: 'bible-kjv', book: 43, chapter: 3, verses: [16], to: null }, secondTranslationId: null }], { name: 'Planned earlier' });
-    await office.op.evaluate(async (s) => { await window.Graceland.services.save(s); }, plan);
+    await office.op.evaluate(async (s) => { await window.chancel.services.save(s); }, plan);
     // Joined another day.
     await office.restart();
     const { op } = office;
-    const notes = () => op.evaluate((id) => window.Graceland.services.get(id).then((s) => s.notes), plan.id);
+    const notes = () => op.evaluate((id) => window.chancel.services.get(id).then((s) => s.notes), plan.id);
     await joinShare(office, drive, 'Office');
     expect(itemsIn(drive, 'services')).toHaveLength(1);
     editElsewhere<Service>(drive, 'services', plan.id, (s) => ({ ...s, notes: 'Changed at home' }));

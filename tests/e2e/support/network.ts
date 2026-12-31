@@ -13,13 +13,13 @@ export const freePort = (): Promise<number> => new Promise((done, fail) => {
 
 /** Turns the server on or off through the settings and waits until it is. */
 export async function serve(op: Page, port: number, on = true): Promise<void> {
-  await op.evaluate(([p, enabled]) => window.Graceland.settings.update({ network: { port: p, enabled, thisComputerOnly: true } }).then(() => undefined), [port, on] as const);
-  await expect.poll(() => op.evaluate(() => window.Graceland.network.status().then((s) => s.running))).toBe(on);
+  await op.evaluate(([p, enabled]) => window.chancel.settings.update({ network: { port: p, enabled, thisComputerOnly: true } }).then(() => undefined), [port, on] as const);
+  await expect.poll(() => op.evaluate(() => window.chancel.network.status().then((s) => s.running))).toBe(on);
 }
-export const linkTo = (op: Page, role: NetworkRole): Promise<string> => op.evaluate((r) => window.Graceland.network.pageLink(r).then((l) => l.url), role);
-export const codeOf = (op: Page): Promise<string> => op.evaluate(() => window.Graceland.network.status().then((s) => s.code!));
-export const devicesOf = (op: Page) => op.evaluate(() => window.Graceland.network.status().then((s) => s.devices));
-export const liveOf = (op: Page) => op.evaluate(() => window.Graceland.live.state().then((s) => ({ live: s.live, index: s.index, screen: s.screen, timer: !!s.stageTimer })));
+export const linkTo = (op: Page, role: NetworkRole): Promise<string> => op.evaluate((r) => window.chancel.network.pageLink(r).then((l) => l.url), role);
+export const codeOf = (op: Page): Promise<string> => op.evaluate(() => window.chancel.network.status().then((s) => s.code!));
+export const devicesOf = (op: Page) => op.evaluate(() => window.chancel.network.status().then((s) => s.devices));
+export const liveOf = (op: Page) => op.evaluate(() => window.chancel.live.state().then((s) => ({ live: s.live, index: s.index, screen: s.screen, timer: !!s.stageTimer })));
 
 /** Wi-Fi between a phone and the computer. Out of reach, everything simply goes quiet: no connection is closed and no error comes. */
 export class Wifi {

@@ -48,8 +48,8 @@ $security = $app.AutomationSecurity
 try {
   if ($before.Count -eq 0) { Get-Process -Name POWERPNT -ErrorAction SilentlyContinue | ForEach-Object { [Console]::Out.WriteLine('started ' + $_.Id) } }
   $app.AutomationSecurity = 3
-  $deck = $app.Presentations.Open($env:Graceland_SOURCE, -1, 0, 0)
-  try { $deck.SaveAs($env:Graceland_TARGET, 32) } finally { $deck.Close() }
+  $deck = $app.Presentations.Open($env:CHANCEL_SOURCE, -1, 0, 0)
+  try { $deck.SaveAs($env:CHANCEL_TARGET, 32) } finally { $deck.Close() }
 } finally {
   $app.AutomationSecurity = $security
   if ($before.Count -eq 0) { $app.Quit() }
@@ -60,7 +60,7 @@ export function powerPointCommand(dir: string, systemRoot: string): OfficeComman
   return {
     file: `${systemRoot}\\System32\\WindowsPowerShell\\v1.0\\powershell.exe`,
     args: ['-NoLogo', '-NoProfile', '-NonInteractive', '-EncodedCommand', Buffer.from(POWERPOINT_SCRIPT, 'utf16le').toString('base64')],
-    env: { Graceland_SOURCE: join(dir, 'slides.pptx'), Graceland_TARGET: join(dir, 'slides.pdf') },
+    env: { CHANCEL_SOURCE: join(dir, 'slides.pptx'), CHANCEL_TARGET: join(dir, 'slides.pdf') },
   };
 }
 

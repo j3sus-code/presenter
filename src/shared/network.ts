@@ -18,7 +18,7 @@ export type NetworkRole = (typeof networkRoles)[number];
 export const NETWORK_PAGES: Record<NetworkRole, string> = { remote: '/remote', speaker: '/speaker', lowerThird: '/lower-third' };
 export const DEFAULT_PORT = 8317;
 
-export interface Hello { app: 'Graceland'; language: Language; churchName: string }
+export interface Hello { app: 'chancel'; language: Language; churchName: string }
 export const pairRequestSchema = z.object({ code: z.string().regex(/^\d{6}$/), role: z.enum(networkRoles), name: z.string().trim().max(60) });
 export type PairRequest = z.infer<typeof pairRequestSchema>;
 export interface PairReply { token: string; role: NetworkRole }

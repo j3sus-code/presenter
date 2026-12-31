@@ -44,7 +44,7 @@ export type SavedFile = { path: string } | null;
 export interface ImportSummary { imported: number; names: string[]; ids: string[]; /** What was lost or left out. */ warnings: string[]; /** What is good to know, though nothing was lost. */ notes: string[] }
 /** A document picked for import. Nothing is imported until documents.import names its ticket. */
 export interface OpenedDocument {
-  ticket: string; fileName: string; type: 'Graceland' | 'pdf' | 'pptx';
+  ticket: string; fileName: string; type: 'chancel' | 'pdf' | 'pptx';
   /** Pages or slides, when known without converting. */
   pages: number | null;
   /** For .pptx: the installed program that can show it exactly. null = only 'editable' is possible. */
@@ -74,7 +74,7 @@ export const contract = {
   'songs.toPlaylist': returns<Playlist>()(z.tuple([id, id.nullable()])),
   /** options null = the saved lyric settings; sectionIds null = the whole song in arrangement order. */
   'songs.createPresentation': returns<Presentation>()(z.tuple([id, z.object({ arrangementId: id.nullable(), sectionIds: z.array(id).max(300).nullable(), themeId: id.nullable(), options: lyricOptionsSchema.nullable() })])),
-  /** Plain text, OpenLyrics XML or .Graceland */
+  /** Plain text, OpenLyrics XML or .graceland */
   'songs.import': returns<ImportSummary | null>()(none),
   'songs.export': returns<SavedFile>()(z.tuple([z.array(id).min(1).max(5000)])),
 
@@ -180,12 +180,12 @@ export const contract = {
   'music.fadeOut': returns<MusicState>()(none),
   'music.stop': returns<MusicState>()(none),
 
-  /** Opens the file dialog for .Graceland, .pdf and .pptx. */
+  /** Opens the file dialog for .graceland, .pdf and .pptx. */
   'documents.open': returns<OpenedDocument | null>()(none),
   /**
    * 'pictures': every page as a full-size picture, exactly as designed (PDF always; .pptx through the installed program).
    * 'editable': .pptx only; text, pictures, tables and simple charts as elements. steps: one slide per click of a build animation.
-   * pages: "1-5, 8" or null for all. .Graceland files ignore the options.
+   * pages: "1-5, 8" or null for all. .graceland files ignore the options.
    */
   'documents.import': returns<ImportSummary>()(z.tuple([z.object({ ticket: id, mode: z.enum(['pictures', 'editable']), pages: z.string().max(200).nullable(), steps: z.boolean() })])),
   'documents.cancel': returns<void>()(z.tuple([id])),

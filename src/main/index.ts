@@ -25,17 +25,15 @@ const resources = app.isPackaged ? process.resourcesPath : join(app.getAppPath()
 const icon = join(resources, 'icon.png');
 
 app.setName('Graceland');
-if (process.env.GRACELAND_DATA_DIR) {
-  const dir = resolve(process.env.GRACELAND_DATA_DIR);
+if (process.env.CHANCEL_DATA_DIR) {
+  const dir = resolve(process.env.CHANCEL_DATA_DIR);
   mkdirSync(dir, { recursive: true });
+  // Also separates the single-instance lock, so each data folder has its own.
   app.setPath('userData', dir);
 } else {
-  // Migrate data from the old "Chancel" directory if it exists and the new one does not.
-  const oldDir = join(app.getPath('userData'), '..', 'Chancel');
-  const newDir = app.getPath('userData');
-  if (existsSync(oldDir) && !existsSync(join(newDir, 'graceland.db'))) {
-    try { renameSync(oldDir, newDir); } catch { /* new dir may already exist; user restores from backup */ }
-  }
+  // Named Chancel until 0.3.1: a library from then is used where it is, so nothing has to be moved.
+  const old = join(app.getPath('appData'), 'Chancel');
+  if (existsSync(join(old, 'chancel.db')) && !existsSync(join(app.getPath('appData'), 'Graceland', 'chancel.db'))) app.setPath('userData', old);
 }
 // Clips must start with sound when the operator goes live, without a click in the audience window.
 app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required');
@@ -71,7 +69,7 @@ function openCore(): AppCore {
   try { return make(); } catch (e) {
     if (e instanceof UserError) throw e;
     // A damaged library must not lock a church out on Sunday; the file itself is always kept.
-    const file = join(dataDir, 'graceland.db');
+    const file = join(dataDir, 'chancel.db');
     const choice = dialog.showMessageBoxSync({
       type: 'error', title: 'Graceland', message: t('The library could not be opened.'), detail: `${toUserMessage(e)}\n\n${t('You can start with an empty library and then restore a backup. The damaged file is kept in the data folder.')}`,
       buttons: [t('Quit'), t('Start with an empty library')], defaultId: 0, cancelId: 0, noLink: true,

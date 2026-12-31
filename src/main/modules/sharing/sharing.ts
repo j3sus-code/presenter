@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { rm } from 'node:fs/promises';
 import { basename, join, relative, resolve } from 'node:path';
 import { z } from 'zod';
@@ -13,7 +13,7 @@ import { breathe, nowIso, parseJson } from '../../core/text';
 import type { Backups } from '../backup';
 import type { LiveController } from '../live';
 import type { MusicController } from '../music';
-import { FOLDER_NAME, FolderGone, safeId, ShareFolder, type Item } from './folder';
+import { FOLDER_NAME, FolderGone, OLD_FOLDER_NAME, safeId, ShareFolder, type Item } from './folder';
 import { LocalLibrary, nameOf, type DocArea, type Local, type LocalDeps, type MediaData } from './library';
 import { decide, history, tooManyDeletions, type Action, type Base, type There } from './planner';
 
@@ -108,7 +108,7 @@ export class Sharing {
     if (!own || (!own.startsWith('..') && !/^[A-Za-z]:/.test(own) && own !== resolve(picked))) throw new UserError(t('This folder belongs to Graceland itself. Choose one that the other computers can reach as well.'));
     let folder = new ShareFolder(picked);
     let look = await folder.look();
-    if (look.kind === 'none' && basename(picked) !== FOLDER_NAME) { folder = new ShareFolder(join(picked, FOLDER_NAME)); look = await folder.look(); if (look.kind === 'unreadable') look = { kind: 'none' }; }
+    if (look.kind === 'none' && ![FOLDER_NAME, OLD_FOLDER_NAME].includes(basename(picked))) { folder = new ShareFolder(join(picked, existsSync(join(picked, OLD_FOLDER_NAME)) ? OLD_FOLDER_NAME : FOLDER_NAME)); look = await folder.look(); if (look.kind === 'unreadable') look = { kind: 'none' }; }
     if (look.kind === 'unreadable') throw new UserError(t('This folder cannot be read. Check that it is connected.'));
     if (look.kind === 'newer') throw new UserError(t('This shared library was made by a newer version of Graceland. Install the latest version on this computer.'));
     if (look.kind === 'none' && (await folder.hasRemains())) throw new UserError(t('This folder holds part of a shared library, but its main file is missing. It may still be arriving. Wait a little, or choose another folder.'));

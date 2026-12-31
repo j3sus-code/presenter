@@ -57,7 +57,7 @@ function useMediaProgress(root: React.RefObject<HTMLDivElement | null>): void {
       const now = performance.now();
       if (e.type === 'timeupdate' && now - last < 240) return;
       last = now;
-      window.GracelandOutput.progress({ mediaId: v.dataset.mediaId ?? '', positionSec: v.currentTime, durationSec: Number.isFinite(v.duration) ? v.duration : 0, ended: v.ended });
+      window.chancelOutput.progress({ mediaId: v.dataset.mediaId ?? '', positionSec: v.currentTime, durationSec: Number.isFinite(v.duration) ? v.duration : 0, ended: v.ended });
     };
     // Media events do not bubble; capturing sees them anyway.
     const events = ['timeupdate', 'ended', 'loadedmetadata', 'seeked', 'pause'] as const;
@@ -75,10 +75,10 @@ export function OutputApp() {
   const [logo, setLogo] = useState<string | null>(null);
 
   useEffect(() => {
-    const offFrame = window.GracelandOutput.onFrame((f) => { setFrame(f); act({ type: 'frame', slide: f.live ? f.slide : null }); setLogo((old) => f.logoMediaId ?? (f.screen === 'logo' ? null : old)); });
-    const offIdentify = window.GracelandOutput.onIdentify(setLabel);
+    const offFrame = window.chancelOutput.onFrame((f) => { setFrame(f); act({ type: 'frame', slide: f.live ? f.slide : null }); setLogo((old) => f.logoMediaId ?? (f.screen === 'logo' ? null : old)); });
+    const offIdentify = window.chancelOutput.onIdentify(setLabel);
     for (const family of FONT_FAMILIES) for (const face of ['400', '700', 'italic 400', 'italic 700']) void document.fonts.load(`${face} 40px "${family}"`, 'Aа').catch(() => undefined);
-    window.GracelandOutput.ready();
+    window.chancelOutput.ready();
     return () => { offFrame(); offIdentify(); };
   }, []);
 

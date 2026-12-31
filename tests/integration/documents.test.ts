@@ -135,9 +135,9 @@ describe('PowerPoint and LibreOffice', () => {
     const p = powerPointCommand(evil, 'C:\\Windows');
     const script = Buffer.from(p.args.at(-1)!, 'base64').toString('utf16le');
     expect(script).toBe(POWERPOINT_SCRIPT);
-    expect(JSON.stringify(p.args)).not.toContain('Remove-Item'); expect(p.env.Graceland_SOURCE).toBe(join(evil, 'slides.pptx'));
+    expect(JSON.stringify(p.args)).not.toContain('Remove-Item'); expect(p.env.CHANCEL_SOURCE).toBe(join(evil, 'slides.pptx'));
     expect(p.file).toBe('C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe');
-    expect(script).toMatch(/AutomationSecurity = 3\s+\$deck = \$app\.Presentations\.Open\(\$env:Graceland_SOURCE, -1, 0, 0\)/);
+    expect(script).toMatch(/AutomationSecurity = 3\s+\$deck = \$app\.Presentations\.Open\(\$env:CHANCEL_SOURCE, -1, 0, 0\)/);
     expect(script).toMatch(/if \(\$before\.Count -eq 0\) \{ \$app\.Quit\(\) \}/);
     const l = libreOfficeCommand('soffice', evil);
     expect(l.args.slice(-3)).toEqual(['--outdir', evil, join(evil, 'slides.pptx')]);
