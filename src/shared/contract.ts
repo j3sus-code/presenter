@@ -7,7 +7,7 @@ import type { SharingOffer, SharingStatus } from './sharing';
 import {
   announcementSchema, bibleOptionsSchema, lyricOptionsSchema, mediaPatchSchema, passageSchema, presentationKinds, presentationSchema, repeatModes, serviceItemSchema, serviceSchema, settingsSchema, slideSchema, songSchema, themeSchema,
   type Announcement, type BackupRecord, type BibleBook, type BibleSearchHit, type BibleTranslation, type BibleVerse, type MediaAsset, type MediaCollection, type MediaImportResult,
-  type Presentation, type PresentationSummary, type RecentFile, type ResolvedPassage, type SavedPassage, type Service, type Settings, type Song, type Theme,
+  type Presentation, type PresentationSummary, type RecentFile, type ResolvedPassage, type SavedPassage, type Service, type Settings, type Song, type SongName, type Theme,
 } from './model';
 
 const id = z.string().min(1).max(64);
@@ -52,6 +52,7 @@ export interface OpenedDocument {
 }
 export interface BackupCheck { valid: boolean; problems: string[]; createdAt: string | null; counts: Record<string, number>; includesMedia: boolean }
 
+const songFilter = z.object({ query: z.string().max(200), category: z.string().max(80), favorites: z.boolean() }).partial();
 export const contract = {
   'app.info': returns<AppInfo>()(none),
   'app.recents': returns<RecentFile[]>()(none),
@@ -64,7 +65,8 @@ export const contract = {
   'settings.get': returns<Settings>()(none),
   'settings.update': returns<Settings>()(z.tuple([settingsSchema.partial()])),
 
-  'songs.list': returns<Song[]>()(z.tuple([z.object({ query: z.string().max(200), category: z.string().max(80), favorites: z.boolean() }).partial()])),
+  'songs.list': returns<Song[]>()(z.tuple([songFilter])),
+  'songs.names': returns<SongName[]>()(z.tuple([songFilter])),
   'songs.get': returns<Song>()(z.tuple([id])),
   'songs.save': returns<Song>()(z.tuple([songSchema])),
   'songs.remove': returns<void>()(z.tuple([id])),

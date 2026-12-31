@@ -20,6 +20,8 @@ export interface OutputStatus {
   fullscreen: boolean; displayId: number | null; displayLabel: string | null; width: number; height: number;
   /** Plain-language explanation of an exceptional state, e.g. "HDMI display disconnected". */
   message: string | null;
+  /** The audience display went away while it was in use; the window returns by itself when it is back. */
+  disconnected: boolean;
 }
 export interface MediaTransport { playing: boolean; muted: boolean; volume: number; /** Each new nonce requests one seek. */ seek: { toSec: number; nonce: number } | null }
 

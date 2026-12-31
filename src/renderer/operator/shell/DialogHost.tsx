@@ -12,7 +12,7 @@ import { act, api } from '@/lib/api';
 import { appShortcutList, describeKeys } from '@/lib/commands';
 import { entries, shortDate, shownName, titles } from '@/lib/format';
 import { once } from '@/lib/once';
-import { useQuery } from '@/lib/query';
+import { useQuery, useSongsWith } from '@/lib/query';
 import { themeOptions } from '@/lib/themes';
 import { findTheme, useData } from '@/stores/data';
 import { closeDialog, useDialogs, type ConfirmOptions, type DialogRequest, type PromptOptions } from '@/stores/dialogs';
@@ -85,21 +85,23 @@ function QuickOpen({ onClose }: { onClose: () => void }) {
   const [query, setQuery] = useState('');
   const presentations = useQuery('all', ['presentations'], () => api.presentations.list({}));
   const services = useQuery('all', ['services'], () => api.services.list());
-  const songs = useQuery('all', ['songs'], () => api.songs.list({}));
+  const songs = useQuery('all', ['songs'], () => api.songs.names({}));
   const all = [
     ...(services.data ?? []).filter((s) => !s.isTemplate).map((s) => ({ id: s.id, name: s.name, type: t('Service'), note: s.date ? shortDate(s.date) : '', open: () => go('services', s.id) })),
     ...(presentations.data ?? []).map((p) => ({ id: p.id, name: p.name, type: t('Presentation'), note: '', open: () => openPresentation(p.id) })),
     ...(songs.data ?? []).map((s) => ({ id: s.id, name: s.title, type: t('Song'), note: s.author, open: () => go('songs', s.id) })),
   ];
   const q = query.trim().toLowerCase();
-  const shown = all.filter((x) => `${shownName(x.name)} ${x.note}`.toLowerCase().includes(q)).slice(0, 60);
+  const lyrics = useSongsWith(query);
+  const named = (x: (typeof all)[number]) => `${shownName(x.name)} ${x.note}`.toLowerCase().includes(q);
+  const shown = [...all.filter(named), ...all.filter((x) => lyrics.ids.has(x.id) && !named(x))].slice(0, 60);
   const pick = (x: (typeof all)[number] | undefined) => { if (x) { onClose(); void x.open(); } };
   return (
     <Dialog open onClose={onClose} title={t('Open')} width={560}>
       <form onSubmit={(e) => { e.preventDefault(); pick(shown[0]); }}><SearchInput autoFocus label={t('Search services, presentations and songs')} value={query} onChange={setQuery} /></form>
       <ul className="mt-2 h-80 overflow-y-auto">
-        {shown.map((x) => <li key={x.type + x.id}><button type="button" onClick={() => pick(x)} className="flex h-8 w-full items-center gap-3 rounded-sm px-2 text-left hover:bg-hover"><span className="w-24 shrink-0 text-muted">{x.type}</span><span className="truncate">{shownName(x.name)}</span><span className="ml-auto truncate text-muted">{x.note}</span></button></li>)}
-        {!shown.length && <li><Empty title={q ? t('Nothing matches') : t('Nothing to open yet')} /></li>}
+        {shown.map((x) => <li key={x.type + x.id}><button type="button" data-testid="open-pick" onClick={() => pick(x)} className="flex h-8 w-full items-center gap-3 rounded-sm px-2 text-left hover:bg-hover"><span className="w-24 shrink-0 text-muted">{x.type}</span><span className="truncate">{shownName(x.name)}</span><span className="ml-auto truncate text-muted">{x.note}</span></button></li>)}
+        {!shown.length && !lyrics.pending && <li><Empty title={q ? t('Nothing matches') : t('Nothing to open yet')} /></li>}
       </ul>
     </Dialog>
   );

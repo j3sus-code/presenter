@@ -20,7 +20,7 @@ import { Block } from './Block';
 /** Opens one of the two versions. Media has no page of its own per file. */
 async function openItem(area: SharedArea, name: string): Promise<void> {
   const same = <T extends { id: string }>(all: T[] | undefined, nameOf: (x: T) => string) => all?.find((x) => nameOf(x) === name)?.id;
-  if (area === 'songs') { const id = same(await act(api.songs.list({ query: name })), (x) => x.title); if (id) await go('songs', id); }
+  if (area === 'songs') { const id = same(await act(api.songs.names({ query: name })), (x) => x.title); if (id) await go('songs', id); }
   else if (area === 'presentations') { const id = same(await act(api.presentations.list({})), (x) => x.name); if (id) await openPresentation(id); }
   else if (area === 'services') { const id = same(await act(api.services.list()), (x) => x.name); if (id) await go('services', id); }
   else if (area === 'announcements') { const id = same(await act(api.announcements.list()), (x) => x.title); if (id) await go('announcements', id); }

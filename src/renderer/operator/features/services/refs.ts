@@ -5,7 +5,7 @@ import { useData } from '@/stores/data';
 
 /** What the items of a service point at, to name them and to notice when something was deleted. */
 export function useServiceRefs() {
-  const songs = useQuery('all', ['songs'], () => api.songs.list({}));
+  const songs = useQuery('all', ['songs'], () => api.songs.names({}));
   const pres = useQuery('all', ['presentations'], () => api.presentations.list({}));
   const ann = useQuery('all', ['announcements'], () => api.announcements.list());
   const bibles = useQuery('all', ['bible'], () => api.bible.translations());

@@ -165,7 +165,7 @@ export class DisplayManager {
     if (!this.d.host.isOpen) this.d.host.open(bounds, fullscreen);
     else if (fullscreen || moved) this.d.host.place(bounds, fullscreen);
     const { health, message } = this.status.open && this.status.health !== 'ok' ? this.status : { health: 'ok' as const, message: null };
-    this.report({ open: true, health, fullscreen, displayId: d.id, displayLabel: d.label || null, ...px(d), message });
+    this.report({ open: true, health, fullscreen, displayId: d.id, displayLabel: d.label || null, ...px(d), message, disconnected: false });
   }
 
   private lose(displays: RawDisplay[]): void {
@@ -173,7 +173,7 @@ export class DisplayManager {
     this.lost = { keys: [this.currentKey, this.d.rememberedKey()], label, others: new Set(displays.map((d) => d.id)) };
     this.currentId = null;
     this.d.host.hide();
-    this.report({ ...CLOSED_OUTPUT, message: label
+    this.report({ ...CLOSED_OUTPUT, disconnected: true, message: label
       ? t('{display} was disconnected. The audience window will return when it is reconnected.', { display: label })
       : t('The audience display was disconnected. The audience window will return when it is reconnected.') });
   }

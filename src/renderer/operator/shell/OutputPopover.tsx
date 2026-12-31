@@ -12,6 +12,7 @@ export function outputText(s: LiveState | null): { title: string; detail: string
   if (!o) return { title: t('Audience window'), detail: t('Checking'), warn: false };
   if (o.health === 'failed') return { title: t('Audience window'), detail: t('Stopped working'), warn: true };
   if (o.health === 'recovering') return { title: t('Audience window'), detail: t('Restarting'), warn: true };
+  if (o.disconnected) return { title: t('Audience window'), detail: t('Disconnected'), warn: true };
   if (!o.open) return { title: t('Audience window'), detail: s.live || o.message ? t('Closed') : t('Opens on Go live'), warn: !!o.message || !!s.live };
   return { title: o.displayLabel ?? t('Audience window'), detail: o.message ?? (o.fullscreen ? t('Full screen') : t('Windowed')), ...(!o.message && { size: `${o.width}×${o.height}` }), warn: !!o.message };
 }

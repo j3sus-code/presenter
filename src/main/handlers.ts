@@ -135,6 +135,7 @@ export function createHandlers(core: AppCore, displays: DisplayManager, shell: S
     },
 
     'songs.list': (filter) => songs.list(filter),
+    'songs.names': (filter) => songs.names(filter),
     'songs.get': (id) => { const s = songs.get(id); recents.touch('song', id); return s; },
     'songs.save': (song) => { core.sharing.beforeSave('songs', song); return songs.save(song); },
     'songs.remove': (id) => songs.remove(id),

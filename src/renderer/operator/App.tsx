@@ -1,5 +1,5 @@
 import { t } from '@shared/i18n';
-import { lazy, Suspense, useEffect, useState } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
 import { toast, Toaster } from 'sonner';
 import { LoaderCircle, Upload } from 'lucide-react';
 import { DeletionQuestion } from './components/sharing';
@@ -18,18 +18,28 @@ import { TopBar } from './shell/TopBar';
 import { HomePage } from './features/home/HomePage';
 import { WorkspacePage } from './features/workspace/WorkspacePage';
 
-const pages: Record<Page, React.ComponentType> = {
-  home: HomePage,
-  workspace: WorkspacePage,
-  services: lazy(() => import('./features/services/ServicesPage').then((m) => ({ default: m.ServicesPage }))),
-  presentations: lazy(() => import('./features/presentations/PresentationsPage').then((m) => ({ default: m.PresentationsPage }))),
-  songs: lazy(() => import('./features/songs/SongsPage').then((m) => ({ default: m.SongsPage }))),
-  bible: lazy(() => import('./features/bible/BiblePage').then((m) => ({ default: m.BiblePage }))),
-  media: lazy(() => import('./features/media/MediaPage').then((m) => ({ default: m.MediaPage }))),
-  templates: lazy(() => import('./features/templates/TemplatesPage').then((m) => ({ default: m.TemplatesPage }))),
-  announcements: lazy(() => import('./features/announcements/AnnouncementsPage').then((m) => ({ default: m.AnnouncementsPage }))),
-  settings: lazy(() => import('./features/settings/SettingsPage').then((m) => ({ default: m.SettingsPage }))),
+const later: Record<Exclude<Page, 'home' | 'workspace'>, () => Promise<React.ComponentType>> = {
+  services: () => import('./features/services/ServicesPage').then((m) => m.ServicesPage),
+  presentations: () => import('./features/presentations/PresentationsPage').then((m) => m.PresentationsPage),
+  songs: () => import('./features/songs/SongsPage').then((m) => m.SongsPage),
+  bible: () => import('./features/bible/BiblePage').then((m) => m.BiblePage),
+  media: () => import('./features/media/MediaPage').then((m) => m.MediaPage),
+  templates: () => import('./features/templates/TemplatesPage').then((m) => m.TemplatesPage),
+  announcements: () => import('./features/announcements/AnnouncementsPage').then((m) => m.AnnouncementsPage),
+  settings: () => import('./features/settings/SettingsPage').then((m) => m.SettingsPage),
 };
+const names = Object.keys(later) as (keyof typeof later)[];
+const fetched = Object.fromEntries(names.map((n) => [n, lazy(() => later[n]().then((page) => ({ default: page })))])) as unknown as Record<keyof typeof later, React.ComponentType>;
+const pages: Record<Page, React.ComponentType> = { home: HomePage, workspace: WorkspacePage, ...fetched };
+const loaded: Partial<Record<Page, React.ComponentType>> = {};
+/** React keeps a loading screen up for 300 ms once it is shown, so the pages are fetched before anybody asks for them. */
+async function loadPages(): Promise<void> {
+  for (const n of names) {
+    await new Promise((done) => requestIdleCallback(done, { timeout: 1000 }));
+    // One that fails is tried again when it is opened.
+    await later[n]().then((page) => { loaded[n] = page; }, () => undefined);
+  }
+}
 
 /** Files dropped anywhere are added to the media library. */
 function DropTarget() {
@@ -53,7 +63,9 @@ export function App() {
   const language = useData((s) => s.settings.language);
   // Displays without a name of their own are numbered in words by the main process.
   useEffect(() => { void refreshDisplays(); }, [language]);
-  const Current = pages[page];
+  // Chosen once per visit: a page that changed its component while open would lose what is typed in it.
+  const Current = useMemo(() => loaded[page] ?? pages[page], [page]);
+  useEffect(() => { void loadPages(); }, []);
   useEffect(() => { if (document.activeElement === document.body) focusMain(); }, [page]);
   useEffect(() => {
     if (!sessionStorage.getItem('restored')) return;

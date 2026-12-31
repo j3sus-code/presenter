@@ -69,7 +69,7 @@ describe('unplugging the audience display', () => {
     m.open(); const places = env.host.places;
     plug([laptop]);
     expect(env.host).toMatchObject({ visible: false, isOpen: true, places });
-    expect(env.status).toMatchObject({ open: false, message: expect.stringContaining('EPSON was disconnected') });
+    expect(env.status).toMatchObject({ open: false, disconnected: true, message: expect.stringContaining('EPSON was disconnected') });
     plug([laptop]);
     expect(env.host.visible).toBe(false);
   });
@@ -77,7 +77,7 @@ describe('unplugging the audience display', () => {
     const { m, env, plug } = setup([laptop, projector]);
     m.open(); plug([laptop]); plug([laptop, display(50, 'EPSON', 1440, 1280, 720)]);
     expect(env.host).toMatchObject({ visible: true, fullscreen: true, bounds: { width: 1280 } });
-    expect(env.status).toMatchObject({ open: true, displayId: 50, message: null });
+    expect(env.status).toMatchObject({ open: true, displayId: 50, message: null, disconnected: false });
   });
   test('an identical screen that was there all along is not taken over', () => {
     const [left, right] = [display(2, 'DELL', 1440), display(3, 'DELL', 3360)];

@@ -1,6 +1,6 @@
 /** Exploratory findings kept as tests: an impatient volunteer, five minutes before the service. */
 import { expect, test } from './support/app';
-import { goTo, liveStatus, lookUp, openBible, saved, tap, thumbs } from './support/ui';
+import { goTo, liveStatus, lookUp, newSong, openBible, planService, saved, tap, thumbs } from './support/ui';
 
 test('X7 the longest verse of the Bible fits on its slides, whole', async ({ chancel }) => {
   const { op } = chancel;
@@ -23,6 +23,39 @@ test('X7 the longest verse of the Bible fits on its slides, whole', async ({ cha
   }
   const source = await op.evaluate(() => window.chancel.bible.chapter('bible-kjv', 17, 8).then((v) => v.find((x) => x.verse === 9)!.text));
   expect(words.trim().replace(/\s+/g, ' ')).toBe(`9 ${source}`);
+});
+
+test('X24 a song is found by a line of its lyrics when planning a service and in Open; a title still comes first', async ({ chancel }) => {
+  const { op } = chancel;
+  await newSong(op, 'Ариун', 'Эзэн Бурхан минь ээ\nТаныг би магтъя');
+  await newSong(op, 'Бурхан сайн', 'Өглөө бүр');
+  await test.step('Add a song', async () => {
+    await planService(op, 'Sunday', 'Sunday service');
+    await op.getByTestId('service-add-song').click();
+    const box = op.getByTestId('list-picker').getByRole('textbox');
+    const picks = op.getByTestId('list-pick');
+    await box.fill('бурхан');
+    await expect(picks).toHaveCount(2);
+    await expect(picks.first()).toContainText('Бурхан сайн');
+    await box.fill('МАГТЪЯ, би');
+    await expect(picks).toHaveCount(1);
+    await expect(picks).toContainText('Ариун');
+    await box.fill('nowhere');
+    await expect(op.getByTestId('list-picker')).toContainText('Nothing matches');
+    await box.fill('магтъя');
+    await expect(picks).toHaveCount(1);
+    await box.press('Enter');
+    await expect(op.getByTestId('list-picker')).toHaveCount(0);
+    await expect(op.getByTestId('service-item').filter({ hasText: 'Ариун' })).toHaveCount(1);
+  });
+  await test.step('Open', async () => {
+    await op.keyboard.press('Control+O');
+    const box = op.getByRole('dialog').getByRole('textbox');
+    await box.fill('was blind, but now I see');
+    await expect(op.getByTestId('open-pick')).toHaveCount(1);
+    await box.press('Enter');
+    await expect(op.getByTestId('song-title')).toHaveValue('Amazing Grace');
+  });
 });
 
 test('X8 a song without lyrics cannot be presented, and warns inside a service', async ({ chancel }) => {

@@ -31,6 +31,8 @@ function watchOutput(): void {
   darkTimer ??= setTimeout(() => { darkTimer = undefined; if (unseen(useLive.getState().state)) useLive.setState({ dark: true }); }, 400);
 }
 export const openAudience = (): void => void output(api.live.openOutput());
+/** With the audience display gone and only the operator's left, opening the window means showing it here. */
+export const useReopenLabel = (): string => useLive((s) => (s.state?.output.disconnected && s.displays.length === 1 ? t('Show on this screen') : t('Open audience window')));
 
 function accept(next: LiveState): void {
   useLive.setState((s) => {

@@ -18,7 +18,7 @@ export interface LiveDeps {
 type TimerInput = { label: string; durationSec: number | null; endsAt: string | null };
 export type Resumable = Pick<LiveState, 'index' | 'screen' | 'message' | 'countdown' | 'stageTimer'> & { playlist: Playlist };
 
-export const CLOSED_OUTPUT: OutputStatus = { open: false, health: 'ok', fullscreen: false, displayId: null, displayLabel: null, width: 0, height: 0, message: null };
+export const CLOSED_OUTPUT: OutputStatus = { open: false, health: 'ok', fullscreen: false, displayId: null, displayLabel: null, width: 0, height: 0, message: null, disconnected: false };
 
 const withoutNotes = (s: Slide | undefined): Slide | null => (s ? { ...s, notes: '' } : null);
 const mediaOf = (s: Slide | null | undefined): string[] => (s ? s.elements.flatMap((e) => (e.type === 'video' ? [e.mediaId] : [])) : []);

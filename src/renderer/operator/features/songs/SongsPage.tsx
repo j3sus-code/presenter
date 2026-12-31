@@ -26,8 +26,8 @@ export function SongsPage() {
   const [category, setCategory] = useState('');
   const [favorites, setFavorites] = useState(false);
   const q = useDebounced(query.trim());
-  const list = useQuery(`${q}|${category}|${favorites}`, ['songs'], () => api.songs.list({ ...(q && { query: q }), ...(category && { category }), ...(favorites && { favorites }) }));
-  const everything = useQuery('all', ['songs'], () => api.songs.list({}));
+  const list = useQuery(`${q}|${category}|${favorites}`, ['songs'], () => api.songs.names({ ...(q && { query: q }), ...(category && { category }), ...(favorites && { favorites }) }));
+  const everything = useQuery('all', ['songs'], () => api.songs.names({}));
   const categories = useMemo(() => [...new Set((everything.data ?? []).map((s) => s.category).filter(Boolean))].sort(compare), [everything.data]);
   const song = useQuery(`song:${id}`, ['songs'], () => (id && id !== 'new' ? api.songs.get(id) : Promise.resolve(null)));
   const [blank, setBlank] = useState(blankSong);

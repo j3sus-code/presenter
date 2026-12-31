@@ -8,7 +8,7 @@ import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/cn';
 import { shownLabel, slideNumber } from '@/lib/format';
 import { useData } from '@/stores/data';
-import { countdownCovers, isShowing, onAirSlide, openAudience, useLive } from '@/stores/live';
+import { countdownCovers, isShowing, onAirSlide, openAudience, useLive, useReopenLabel } from '@/stores/live';
 import { liveIndexIn, usePlaylist, useWorkspace } from '@/stores/workspace';
 
 type Tone = 'live' | 'next' | 'covered' | 'off';
@@ -35,15 +35,17 @@ export function onAirTitle(s: LiveState | null, dark: boolean): string {
 function OnAir({ state }: { state: LiveState | null }) {
   const logo = useData((s) => s.settings.logoMediaId);
   const dark = useLive((s) => s.dark);
+  const reopenLabel = useReopenLabel();
   const slide = onAirSlide(state);
   const w = state?.playlist?.width ?? state?.countdown?.look.width ?? 1920;
   const h = state?.playlist?.height ?? state?.countdown?.look.height ?? 1080;
   if (!state || !isShowing(state)) return <Frame title={t('Off air')} note={t('Nothing is live')} tone="off" width={w} height={h} testId="preview-live"><p className="grid h-full place-items-center text-xs text-muted">{t('Nothing is shown')}</p></Frame>;
   if (dark) {
     const waiting = state.output.health === 'recovering';
+    const lost = state.output.disconnected;
     return (
-      <Frame title={t('Not showing')} note={waiting ? t('Restarting') : t('Audience window closed')} tone="covered" width={w} height={h} testId="preview-live">
-        <div className="grid h-full place-items-center p-1">{waiting ? <p className="text-xs text-muted">{t('The audience window is restarting')}</p> : <Button className="h-auto min-h-7 whitespace-normal border-warn px-2 py-1" onClick={openAudience} data-testid="preview-open-window">{t('Open audience window')}</Button>}</div>
+      <Frame title={t('Not showing')} note={waiting ? t('Restarting') : lost ? t('Display disconnected') : t('Audience window closed')} tone="covered" width={w} height={h} testId="preview-live">
+        <div className="flex h-full flex-col items-center justify-center gap-1 p-0.5">{lost && <p className="text-center text-xs leading-4 text-warn" data-testid="preview-disconnected">{t('Plug the display back in')}</p>}{waiting ? <p className="text-xs text-muted">{t('The audience window is restarting')}</p> : <Button className="h-auto min-h-7 whitespace-normal border-warn px-2 py-1" onClick={openAudience} data-testid="preview-open-window">{reopenLabel}</Button>}</div>
       </Frame>
     );
   }

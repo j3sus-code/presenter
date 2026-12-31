@@ -34,6 +34,18 @@ export function useQuery<T>(key: string, areas: Area[], fetcher: () => Promise<T
   return { data: state.data, error: state.error, loading: state.key !== key, reload };
 }
 
+/**
+ * Ids of the songs with these words anywhere, lyrics included; for boxes that match names by themselves.
+ * Empty while the answer for exactly this text is not there yet, so Enter never takes a hit of an earlier one.
+ */
+export function useSongsWith(text: string): { ids: Set<string>; pending: boolean } {
+  const wanted = text.trim();
+  const asked = useDebounced(wanted);
+  const found = useQuery(asked, ['songs'], () => (asked ? api.songs.names({ query: asked }) : Promise.resolve([])));
+  const pending = asked !== wanted || found.loading;
+  return { ids: new Set(pending ? [] : found.data?.map((s) => s.id)), pending };
+}
+
 export function useDebounced<T>(value: T, ms = 180): T {
   const [v, setV] = useState(value);
   useEffect(() => { const x1 = setTimeout(() => setV(value), ms); return () => clearTimeout(x1); }, [value, ms]);

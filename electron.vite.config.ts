@@ -19,7 +19,8 @@ const pdfData = (): Plugin => ({
 });
 
 export default defineConfig({
-  main: { resolve: { alias: shared }, build: { rollupOptions: { input: { index: resolve(import.meta.dirname, 'src/main/index.ts') } } } },
+  // Bundled, because loading their many small files took a third of a second of every start.
+  main: { resolve: { alias: shared }, build: { externalizeDeps: { exclude: ['zod', 'qrcode'] }, rollupOptions: { input: { index: resolve(import.meta.dirname, 'src/main/index.ts') } } } },
   preload: {
     resolve: { alias: shared },
     // Sandboxed preloads can only require 'electron', so everything else is bundled into each file.

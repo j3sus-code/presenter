@@ -10,7 +10,7 @@ import { cn } from '@/lib/cn';
 import { hintOf } from '@/lib/commands';
 import { clock, shownName } from '@/lib/format';
 import { useData } from '@/stores/data';
-import { canRestore, cover, endLive, isShowing, liveGroup, onAirSlide, openAudience, restore, send, slideMedia, useLive } from '@/stores/live';
+import { canRestore, cover, endLive, isShowing, liveGroup, onAirSlide, openAudience, restore, send, slideMedia, useLive, useReopenLabel } from '@/stores/live';
 import { go, useNav } from '@/stores/nav';
 import { sendSelected, showLive, step, updateLive, usePlaylist, useWorkspace } from '@/stores/workspace';
 import { OutputPopover } from './OutputPopover';
@@ -26,6 +26,7 @@ function describe(s: LiveState | null, dark: boolean): Described {
   const slides = s.live && s.playlist ? s.playlist : null;
   const what = slides ? shownName(liveGroup(s)?.title ?? slides.title) : overlay;
   const at = slides ? t('Slide {n} of {total}', { n: s.index + 1, total: slides.slides.length }) : '';
+  if (dark && s.output.disconnected) return { state: t('Disconnected'), tone: 'dark', what: t('Plug the display back in'), at: [what, at].filter(Boolean).join(', ') };
   if (dark) return { state: t('Not showing'), tone: 'dark', what: { ok: t('The audience window is closed'), recovering: t('The audience window is restarting'), failed: t('The audience window has stopped') }[s.output.health], at: [what, at].filter(Boolean).join(', ') };
   if (s.screen !== 'slides') return { state: covered()[s.screen], tone: 'covered', what, at };
   if (slides && s.countdown?.mode === 'full') return { state: t('Countdown'), tone: 'covered', what, at };
@@ -91,6 +92,7 @@ function Transport({ state }: { state: LiveState }) {
 export function LiveBar() {
   const state = useLive((s) => s.state);
   const dark = useLive((s) => s.dark);
+  const reopenLabel = useReopenLabel();
   const pending = useWorkspace((s) => s.pending);
   const cursor = useWorkspace((s) => s.cursor);
   const here = useNav((s) => s.page === 'workspace');
@@ -123,7 +125,7 @@ export function LiveBar() {
             <span className={cn('flex min-h-7 shrink-0 items-center rounded-sm border border-line px-2.5 font-semibold text-muted', reopen && 'max-[1399px]:max-w-28 max-[1399px]:px-2 max-[1399px]:leading-4', d.tone === 'live' && 'border-live bg-live text-black', (d.tone === 'covered' || d.tone === 'dark') && 'border-warn bg-warn text-black')}>{d.state}</span>
             <span className={cn('min-w-0', reopen && 'max-[1399px]:hidden')}><span className="block truncate">{d.what}</span>{d.at && <span className="block truncate text-xs tabular-nums text-muted">{d.at}</span>}</span>
           </button>
-          {reopen ? <button type="button" {...keepFocus} onClick={openAudience} data-testid="live-open-window" className={slot}><Monitor size={16} className="text-warn max-[1279px]:hidden" aria-hidden /><span className="max-w-32 text-left leading-4 min-[1400px]:max-w-none">{t('Open audience window')}</span></button>
+          {reopen ? <button type="button" {...keepFocus} onClick={openAudience} data-testid="live-open-window" className={slot}><Monitor size={16} className="text-warn max-[1279px]:hidden" aria-hidden /><span className="max-w-32 text-left leading-4 min-[1400px]:max-w-none">{reopenLabel}</span></button>
             : pending && live && <button type="button" {...keepFocus} onClick={() => void updateLive()} data-testid="live-update" title={t('Edited since going live')} className={slot}><RefreshCw size={16} className="text-warn max-[1279px]:hidden" aria-hidden /><span className="max-w-20 text-left leading-4 min-[1400px]:max-w-none">{t('Update live')}</span></button>}
         </div>
         <div className="flex shrink-0 gap-1.5">

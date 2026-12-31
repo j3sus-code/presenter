@@ -97,6 +97,8 @@ export const presentationSchema = z.object({
   updatedAt: iso,
 });
 export type Presentation = z.infer<typeof presentationSchema>;
+/** What a list of songs shows. Leaves out the lyrics, which a large library cannot afford to copy for every key typed. */
+export type SongName = Pick<Song, 'id' | 'title' | 'author' | 'category' | 'favorite'> & { arrangements: Pick<Song['arrangements'][number], 'id' | 'name'>[] };
 export type PresentationSummary = Omit<Presentation, 'slides'> & { slideCount: number; firstSlide: Slide | null };
 
 /* ---------- Themes ---------- */

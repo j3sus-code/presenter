@@ -2,7 +2,7 @@
 export const CHANNELS = [
   'app.info', 'app.recents', 'app.openUserGuide', 'app.toggleFullscreen', 'app.zoom', 'app.quit', 'app.minimize',
   'settings.get', 'settings.update',
-  'songs.list', 'songs.get', 'songs.save', 'songs.remove', 'songs.setFavorite', 'songs.toPlaylist', 'songs.createPresentation', 'songs.import', 'songs.export',
+  'songs.list', 'songs.names', 'songs.get', 'songs.save', 'songs.remove', 'songs.setFavorite', 'songs.toPlaylist', 'songs.createPresentation', 'songs.import', 'songs.export',
   'bible.translations', 'bible.books', 'bible.chapter', 'bible.search', 'bible.resolve', 'bible.createPresentation', 'bible.toPlaylist', 'bible.saved', 'bible.setFavorite', 'bible.clearHistory', 'bible.importTranslation', 'bible.removeTranslation',
   'presentations.list', 'presentations.get', 'presentations.create', 'presentations.save', 'presentations.duplicate', 'presentations.remove', 'presentations.applyTheme', 'presentations.export', 'presentations.toPlaylist',
   'themes.list', 'themes.save', 'themes.duplicate', 'themes.remove', 'themes.export', 'themes.import',

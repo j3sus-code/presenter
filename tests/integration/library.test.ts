@@ -66,6 +66,13 @@ describe('songs', () => {
     expect(songs.list({ query: "zebra' --%_" })).toHaveLength(2);
     expect(songs.list({ query: '%ebra' })).toHaveLength(2);
   });
+  test('the light list finds the same songs in the same order as whole songs, without the lyrics', () => {
+    const { songs } = openCore(tempDir(), { ffmpeg: false });
+    const kept = songs.save(song({ title: 'Ариун', category: 'Worship', sections: [section('a', 'Бурхан')], arrangements: [{ id: 'x', name: 'Short', sectionIds: ['a'] }] }));
+    songs.setFavorite(kept.id, true);
+    for (const filter of [{}, { query: 'бурхан' }, { query: 'grace' }, { category: 'Worship' }, { favorites: true }, { query: 'zzz' }]) expect(songs.names(filter).map((s) => s.id)).toEqual(songs.list(filter).map((s) => s.id));
+    expect(songs.names({ favorites: true })).toEqual([{ id: kept.id, title: 'Ариун', author: kept.author, category: 'Worship', favorite: true, arrangements: [{ id: 'x', name: 'Short' }] }]);
+  });
   test('filters, favourites and deletion', () => {
     const { songs, db } = openCore(undefined, { ffmpeg: false });
     const s = songs.save(song({ category: 'Christmas' }));

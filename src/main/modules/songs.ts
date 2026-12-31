@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { songSchema, uid, type Song, type SongSection } from '../../shared/model';
+import { songSchema, uid, type Song, type SongName, type SongSection } from '../../shared/model';
 import type { Database } from '../core/database';
 import { UserError } from '../core/errors';
 import { breathe, fold, groupBy, nowIso, searchTerms } from '../core/text';
@@ -12,21 +12,31 @@ interface ArrangementRow { song_id: string; id: string; name: string; section_id
 const idList = z.array(z.string());
 const COLUMNS = 'id, title, author, copyright, ccli, key, tempo, category, favorite, theme_id, created_at, updated_at';
 
+export interface SongFilter { query?: string; category?: string; favorites?: boolean }
+
 export class Songs {
   constructor(private readonly db: Database) {}
 
-  list(filter: { query?: string; category?: string; favorites?: boolean } = {}): Song[] {
+  list(filter: SongFilter = {}): Song[] { return this.hydrate(this.rows<SongRow>(COLUMNS, filter)); }
+
+  /** For lists. Whole songs are too heavy to read for every key typed, in a process that also has to move the slides. */
+  names(filter: SongFilter = {}): SongName[] {
+    const arrangements = groupBy(this.db.all<{ song_id: string; id: string; name: string }>('SELECT song_id, id, name FROM song_arrangements ORDER BY song_id, position'), (a) => a.song_id);
+    return this.rows<Pick<SongRow, 'id' | 'title' | 'author' | 'category' | 'favorite'>>('id, title, author, category, favorite', filter)
+      .map((r) => ({ id: r.id, title: r.title, author: r.author, category: r.category, favorite: !!r.favorite, arrangements: (arrangements.get(r.id) ?? []).map(({ id, name }) => ({ id, name })) }));
+  }
+
+  private rows<T>(columns: string, filter: SongFilter): T[] {
     const terms = searchTerms(filter.query);
     const where = terms.map(() => 'instr(search, ?) > 0');
     const params: (string | number)[] = [...terms];
     if (filter.category) { where.push('category = ?'); params.push(filter.category); }
     if (filter.favorites) where.push('favorite = 1');
     const phrase = terms.join(' ');
-    const rows = this.db.all<SongRow>(
-      `SELECT ${COLUMNS} FROM songs ${where.length ? `WHERE ${where.join(' AND ')}` : ''} ORDER BY ${phrase ? '(instr(search_title, ?) = 0), ' : ''}search_title, id`,
+    return this.db.all<T>(
+      `SELECT ${columns} FROM songs ${where.length ? `WHERE ${where.join(' AND ')}` : ''} ORDER BY ${phrase ? '(instr(search_title, ?) = 0), ' : ''}search_title, id`,
       ...params, ...(phrase ? [phrase] : []),
     );
-    return this.hydrate(rows);
   }
 
   get(id: string): Song {
@@ -90,8 +100,8 @@ export class Songs {
 
   private hydrate(rows: SongRow[]): Song[] {
     if (!rows.length) return [];
-    const one = rows.length === 1 ? rows[0]!.id : null;
-    const [clause, params] = one ? ['WHERE song_id = ?', [one]] : ['', []];
+    // A few songs are looked up by id; for most of the library reading everything is quicker.
+    const [clause, params] = rows.length <= 200 ? ['WHERE song_id IN (SELECT value FROM json_each(?))', [JSON.stringify(rows.map((r) => r.id))]] : ['', []];
     const sections = groupBy(this.db.all<SectionRow>(`SELECT song_id, id, kind, label, text, translation FROM song_sections ${clause} ORDER BY song_id, position`, ...params), (s) => s.song_id);
     const arrangements = groupBy(this.db.all<ArrangementRow>(`SELECT song_id, id, name, section_ids FROM song_arrangements ${clause} ORDER BY song_id, position`, ...params), (a) => a.song_id);
     return rows.map((r) => ({
