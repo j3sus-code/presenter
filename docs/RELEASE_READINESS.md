@@ -1,4 +1,6 @@
-# Release readiness: 0.3.0
+# Release readiness: 0.3.1
+
+**0.3.1 (31 December 2026): pre-release.** Lyric search in two more places, faster pages, search and start, and a clear message when the display is unplugged. The complete suite passed on GitHub; the three tests for a second screen passed on a real monitor during development, not on the finished download. What follows was written for 0.3.0 and still holds, except that a real second monitor, and pulling its cable during a show, have now been tried. A projector has not.
 
 **Decision (30 December 2026): pre-release, for trying out and rehearsing.** It contains 0.2 and 0.3. No critical, high or medium defect is open.
 
