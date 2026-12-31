@@ -7,7 +7,7 @@ type Reply = { ok: true; data: unknown } | { ok: false; message: string };
 
 async function invoke(channel: string, args: unknown[]): Promise<unknown> {
   let reply: Reply;
-  try { reply = (await ipcRenderer.invoke(channel, ...args)) as Reply; } catch { throw new Error(t('Chancel could not complete that. Try again, or restart the app if it keeps happening.')); }
+  try { reply = (await ipcRenderer.invoke(channel, ...args)) as Reply; } catch { throw new Error(t('Graceland could not complete that. Try again, or restart the app if it keeps happening.')); }
   if (!reply.ok) throw new Error(reply.message);
   // This script has its own copy of the dictionaries, so it follows the language on its own.
   if (channel === 'settings.get' || channel === 'settings.update') setLanguage((reply.data as Settings).language);
@@ -31,4 +31,4 @@ for (const channel of CHANNELS) {
   const target = (api[group] ??= {}) as Record<string, unknown>;
   target[method] = (...args: unknown[]) => invoke(channel, args);
 }
-contextBridge.exposeInMainWorld('chancel', api);
+contextBridge.exposeInMainWorld('Graceland', api);

@@ -1,8 +1,8 @@
 # User guide
 
-Chancel speaks English and Mongolian: Settings > General, or the View menu.
+Graceland speaks English and Mongolian: Settings > General, or the View menu.
 
-Everything in Chancel is stored on this computer and works without the internet.
+Everything in Graceland is stored on this computer and works without the internet.
 
 ## Songs
 
@@ -12,7 +12,7 @@ Everything in Chancel is stored on this computer and works without the internet.
 - **Arrangements** set the sung order, including repeats, without copying text.
 - **Second language:** write a translation beside each section, line for line. It appears smaller, below the first.
 - **Present** uses the song as it is. **Make presentation** makes an editable copy of the slides; later edits to the song do not change that copy.
-- Import: plain text, OpenLyrics XML, `.chancel` files and whole OpenLP song databases (`.sqlite`). From OpenLP, chords are removed, the songbook becomes the category and the songbook number is added to the title, so searching for the number finds the song. Songs you already have are not added twice.
+- Import: plain text, OpenLyrics XML, `.Graceland` files and whole OpenLP song databases (`.sqlite`). From OpenLP, chords are removed, the songbook becomes the category and the songbook number is added to the title, so searching for the number finds the song. Songs you already have are not added twice.
 
 You are responsible for the licence to project copyrighted songs. The copyright line can be shown on the first slide.
 
@@ -22,7 +22,7 @@ Type a reference such as `John 3:16-18` or `Ps 23`, or pick book, chapter and ve
 
 To show two translations together, choose a second one. In a service, each reading keeps its own choice.
 
-The World English Bible and the King James Version are included. The King James Version is under Crown copyright in the United Kingdom. To add another translation, import a Chancel JSON, OSIS or Zefania file that you have the right to use. Every slide names its translation.
+The World English Bible and the King James Version are included. The King James Version is under Crown copyright in the United Kingdom. To add another translation, import a Graceland JSON, OSIS or Zefania file that you have the right to use. Every slide names its translation.
 
 ## Presentations
 
@@ -55,7 +55,7 @@ Turn this on in Settings > Phones and livestream. Nothing leaves your own networ
 
 - **Phone remote:** scan the code with a phone on the same Wi-Fi to change slides and cover the screen. A phone cannot open, edit or delete anything.
 - **Speaker view:** the preacher sees the current and next words, the notes, a clock and the sermon timer on a phone or tablet.
-- **Livestream:** in OBS, add a Browser source with the address Chancel gives you, 1920 wide and 1080 high. The words appear along the bottom of your picture.
+- **Livestream:** in OBS, add a Browser source with the address Graceland gives you, 1920 wide and 1080 high. The words appear along the bottom of your picture.
 
 Use the church's own protected Wi-Fi, never an open guest network. Remove a phone from the list when somebody should no longer have control. Phones switch their screen off by themselves; set a longer time on the phone.
 
@@ -64,13 +64,13 @@ Use the church's own protected Wi-Fi, never an open guest network. Remove a phon
 Several computers can share songs, presentations, services, announcements, templates and media through a folder they can all reach: a network folder, Google Drive, OneDrive, or a USB stick. Each computer keeps its own complete copy, so it also works without a connection.
 
 - Choose the folder in Settings > Shared library on the first computer, then the same folder on the others.
-- If two people change the same song, both versions are kept and Chancel tells you.
+- If two people change the same song, both versions are kept and Graceland tells you.
 - Nothing is synced while you are live.
-- Use the same version of Chancel on all computers. Restoring a backup turns sharing off; join again afterwards.
+- Use the same version of Graceland on all computers. Restoring a backup turns sharing off; join again afterwards.
 - Bible translations, settings and backups are not shared.
 
 ## Backup and restore
 
 **Settings > Backup and restore.** Back up with media to move to a new computer; without media for a quick, small copy. Use **Save a copy** to put the backup on a USB stick: a backup on the same disk does not protect against that disk failing.
 
-Restoring replaces the whole library. Chancel checks the backup first and backs up the current library, so a restore can be undone. You cannot restore while live.
+Restoring replaces the whole library. Graceland checks the backup first and backs up the current library, so a restore can be undone. You cannot restore while live.

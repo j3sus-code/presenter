@@ -86,7 +86,7 @@ export class Database {
 
   private migrate(): void {
     const from = this.version;
-    if (from > SCHEMA_VERSION) throw new UserError(t('This library was made by a newer version of Chancel. Install the latest version to open it.'));
+    if (from > SCHEMA_VERSION) throw new UserError(t('This library was made by a newer version of Graceland. Install the latest version to open it.'));
     if (from === SCHEMA_VERSION) return;
     if (from > 0) {
       this.db.exec('PRAGMA wal_checkpoint(TRUNCATE)');

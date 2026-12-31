@@ -50,7 +50,7 @@ function General() {
     </>
   );
 }
-const Output = () => <Block title={t('Screen to use')} hint={t('Chancel remembers this screen by name and size, and returns to it when it is reconnected.')}><DisplayControls /></Block>;
+const Output = () => <Block title={t('Screen to use')} hint={t('Graceland remembers this screen by name and size, and returns to it when it is reconnected.')}><DisplayControls /></Block>;
 function LiveSettings() {
   const s = useData((d) => d.settings);
   const music = (p: Partial<typeof s.music>) => void updateSettings({ music: { ...s.music, ...p } });
@@ -88,7 +88,7 @@ function About() {
   const row = (k: string, v: ReactNode) => <div className="flex gap-4 border-b border-line py-2 last:border-b-0"><dt className="w-36 shrink-0 text-muted">{k}</dt><dd className="min-w-0 flex-1 select-text break-words">{v}</dd></div>;
   return (
     <>
-      <div className="mb-5 flex items-center gap-4"><Mark size={44} /><div><p className="text-xl font-semibold">Chancel</p><p className="text-muted">{t('Version {version}', { version: data.version })}</p></div></div>
+      <div className="mb-5 flex items-center gap-4"><Mark size={44} /><div><p className="text-xl font-semibold">Graceland</p><p className="text-muted">{t('Version {version}', { version: data.version })}</p></div></div>
       <dl className="max-w-2xl">{row(t('Data folder'), data.dataDir)}{row(t('Media conversion'), data.ffmpegAvailable ? t('Available. Files that cannot play directly are converted on import.') : t('Not available. MP4, WebM, common pictures and audio still import; other formats cannot be converted.'))}{row(t('Internet'), t('Not needed. Everything is stored on this computer.'))}</dl>
       <h3 className="mb-1 mt-6 text-md font-semibold">{t('Bible translations')}</h3>
       <dl className="max-w-2xl">{(bibles.data ?? []).map((th) => <div key={th.id} className="border-b border-line py-2 last:border-b-0"><dt>{th.name} ({th.code})</dt><dd className="text-muted">{th.copyright || t('No copyright statement was included with this translation.')}</dd></div>)}</dl>
@@ -98,7 +98,7 @@ function About() {
 }
 
 const sections = (): Record<string, [string, ComponentType]> => ({
-  general: [t('General'), General], output: [t('Audience display'), Output], live: [t('Live behaviour'), LiveSettings], defaults: [t('Song and Bible slides'), Defaults], shortcuts: [t('Keyboard shortcuts'), ShortcutSettings], network: [t('Phones and livestream'), NetworkSettings], sharing: [t('Shared library'), SharingSettings], backup: [t('Backup and restore'), BackupSettings], about: [t('About Chancel'), About],
+  general: [t('General'), General], output: [t('Audience display'), Output], live: [t('Live behaviour'), LiveSettings], defaults: [t('Song and Bible slides'), Defaults], shortcuts: [t('Keyboard shortcuts'), ShortcutSettings], network: [t('Phones and livestream'), NetworkSettings], sharing: [t('Shared library'), SharingSettings], backup: [t('Backup and restore'), BackupSettings], about: [t('About Graceland'), About],
 });
 export function SettingsPage() {
   const id = useNav((s) => s.ids.settings) ?? 'general';

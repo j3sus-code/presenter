@@ -5,7 +5,7 @@ Independent review by Agent 03 (UI Judge). The reviewer did not build the app an
 ## Round 1
 
 - **Date:** 2026-12-30
-- **Build:** the packaged `Chancel.exe`, version 0.3.0, supplied as commit `705c60b`. The reviewer did not verify the commit independently.
+- **Build:** the packaged `Graceland.exe`, version 0.3.0, supplied as commit `705c60b`. The reviewer did not verify the commit independently.
 - **Verdict: NOT PASSED, 86/100.** One high finding is open (UI-201). Pass needs 90 or more and no open critical or high finding.
 
 ### Method
@@ -98,9 +98,9 @@ Independent review by Agent 03 (UI Judge). The reviewer did not build the app an
 
 #### UI-206: No help when Windows blocks the phones
 - **Page:** Settings > Phones and livestream. **Severity:** medium. **Status:** OPEN
-- **Description:** Windows asks once. If the question is dismissed, or answered with the wrong network type, it blocks Chancel from then on.
+- **Description:** Windows asks once. If the question is dismissed, or answered with the wrong network type, it blocks Graceland from then on.
 - **Actual:** after the server had run on the network during this audit, Windows held inbound **block** rules for this copy of the app. The page showed "On" and two QR codes, with no hint. Advice about the Windows question is shown only before turning on. Afterwards the only help is another address to try, and in this case that was probably a virtual adapter's (172.18.240.1).
-- **Correction:** in `NetworkSettings.tsx`, while no phone has ever connected, show "The phone cannot open the page?" with short steps: same Wi-Fi, no guest network, and how to allow Chancel in Windows Firewall, with a button that opens that Windows page. Do not change the firewall from the app. Leave virtual adapters (such as Hyper-V and WSL) out of `addresses`.
+- **Correction:** in `NetworkSettings.tsx`, while no phone has ever connected, show "The phone cannot open the page?" with short steps: same Wi-Fi, no guest network, and how to allow Graceland in Windows Firewall, with a button that opens that Windows page. Do not change the firewall from the app. Leave virtual adapters (such as Hyper-V and WSL) out of `addresses`.
 - **Acceptance:** the help is visible under the QR codes until a phone connects, in both languages.
 
 #### UI-207: An empty bar stays after a moving message
@@ -112,7 +112,7 @@ Independent review by Agent 03 (UI Judge). The reviewer did not build the app an
 
 #### UI-208: A folder that vanishes during a sync comes back empty
 - **Page:** shared library. **Severity:** low; it needs bad timing. **Status:** OPEN
-- **Actual:** when the shared folder was renamed right after a sync, twice the app created a new "Chancel shared library" with empty `items`, `media` and `computers` folders in its place. In several other tries it did not. Chancel correctly said "Folder not reachable" and lost nothing. But a second computer that was pointed at this empty folder offered "Start a new shared library here", which would split the library in two.
+- **Actual:** when the shared folder was renamed right after a sync, twice the app created a new "Graceland shared library" with empty `items`, `media` and `computers` folders in its place. In several other tries it did not. Graceland correctly said "Folder not reachable" and lost nothing. But a second computer that was pointed at this empty folder offered "Start a new shared library here", which would split the library in two.
 - **Correction:** in `main/modules/sharing/folder.ts`, `prepare()` should create folders without `recursive`, so that it fails when the library folder is missing, and only after the marker file has been read again. In `sharing.choose`, treat a folder with `items` but no marker as damaged, not as new.
 - **Acceptance:** with the folder removed at any moment of a sync, nothing is created there. Choosing a folder without a marker but with `items` gives a warning.
 
@@ -158,7 +158,7 @@ Independent review by Agent 03 (UI Judge). The reviewer did not build the app an
 ## Round 2
 
 - **Date:** 2026-12-30
-- **Build:** the packaged `Chancel.exe`, supplied as commit `051ffc9`; the reviewer did not verify the commit independently.
+- **Build:** the packaged `Graceland.exe`, supplied as commit `051ffc9`; the reviewer did not verify the commit independently.
 - **Verdict: PASSED, 91/100.** No critical, high or medium finding is open. Two new low ones are.
 - **Scope:** short on the owner's wish. Only UI-201 to UI-211 were run again, and what their fixes touch. This is not a new full review, and everything under "Not assessed" in Round 1 still stands.
 - **Network:** the server ran as "This computer only" (127.0.0.1) in every run and was switched off afterwards. For UI-206 only the operator page was told that phones may connect; the server stayed on 127.0.0.1.

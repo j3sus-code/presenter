@@ -65,7 +65,7 @@ export function TopBar() {
   const mac = useData((s) => s.info?.platform === 'darwin');
   return (
     <header className="drag flex h-10 shrink-0 items-center border-b border-line bg-panel" style={{ paddingLeft: mac ? 80 : 12, paddingRight: 'calc(100vw - env(titlebar-area-x, 0px) - env(titlebar-area-width, 100vw) + 8px)' }}>
-      <Mark /><span className="sr-only">Chancel</span>
+      <Mark /><span className="sr-only">Graceland</span>
       <M.Root value={open} onValueChange={setOpen} aria-label={t('Main menu')} className="no-drag ml-2 flex">
         {menus().map(([id, name, items]) => (
           <M.Menu key={id} value={id}>

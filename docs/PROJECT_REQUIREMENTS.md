@@ -1,6 +1,6 @@
 # Requirements
 
-**Product:** Chancel, a desktop app that runs a church service's screens: lyrics, Scripture, sermon slides, announcements and media. For volunteers first, with the control a production team expects. "Chancel" is a working name; no trademark search has been done.
+**Product:** Graceland, a desktop app that runs a church service's screens: lyrics, Scripture, sermon slides, announcements and media. For volunteers first, with the control a production team expects. "Graceland" is a working name; no trademark search has been done.
 
 | ID | Area | Requirement |
 |---|---|---|

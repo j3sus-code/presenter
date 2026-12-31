@@ -312,10 +312,10 @@ const DEFAULT_TITLES: Record<string, () => string> = {
   Opening: () => t('Opening'), Welcome: () => t('Welcome'), 'Opening prayer': () => t('Opening prayer'), Worship: () => t('Worship'), 'Scripture reading': () => t('Scripture reading'),
   Announcements: () => t('Announcements'), Sermon: () => t('Sermon'), 'Closing prayer': () => t('Closing prayer'), Benediction: () => t('Benediction'),
 };
-/** Chancel's own service item titles, stored in English by a library made in English, in the app's language. */
+/** Graceland's own service item titles, stored in English by a library made in English, in the app's language. */
 export const localTitle = (title: string): string => (Object.hasOwn(DEFAULT_TITLES, title) ? DEFAULT_TITLES[title]!() : title);
 
-/** What a section's name says it is, in any language Chancel knows. */
+/** What a section's name says it is, in any language Graceland knows. */
 export const headingKind = (label: string): SectionKind | null => parseHeading(label)?.kind ?? null;
 
 /** Parses pasted lyrics with headings such as "Verse 1", "[Chorus]", "Bridge:" or "1-р бадаг". Without headings, blank lines separate verses. */

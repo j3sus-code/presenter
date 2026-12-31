@@ -102,9 +102,9 @@ function TurnOn() {
     <div className="max-w-xl">
       <MonitorSmartphone size={28} className="mb-3 text-muted" aria-hidden />
       <p>{t('Change slides from a phone, show the preacher the words and the timer on a tablet, and put the words into a livestream.')}</p>
-      <p className="mt-2 text-muted">{t('Chancel then answers other devices on your network. Nothing goes over the internet.')}</p>
+      <p className="mt-2 text-muted">{t('Graceland then answers other devices on your network. Nothing goes over the internet.')}</p>
       <div className="my-4"><Scope value={own} onChange={(thisComputerOnly) => void network.set({ thisComputerOnly })} /></div>
-      {!own && <ul className="mb-4 list-disc space-y-1 pl-5 text-muted"><li>{t('Use the church\'s own Wi-Fi with a password, not an open guest network: others on it could read along.')}</li><li>{t('Windows may ask whether Chancel may use the network. Choose "Private networks" and allow it.')}</li></ul>}
+      {!own && <ul className="mb-4 list-disc space-y-1 pl-5 text-muted"><li>{t('Use the church\'s own Wi-Fi with a password, not an open guest network: others on it could read along.')}</li><li>{t('Windows may ask whether Graceland may use the network. Choose "Private networks" and allow it.')}</li></ul>}
       <Button size="md" variant="primary" onClick={() => void network.set({ enabled: true })} data-testid="network-on">{t('Turn on')}</Button>
     </div>
   );
@@ -119,7 +119,7 @@ function CannotConnect() {
         <li>{t('Connect the phone to the same Wi-Fi as this computer, and turn off its mobile data.')}</li>
         <li>{t('Do not use a "guest" network: it usually keeps devices apart from each other.')}</li>
         {navigator.userAgent.includes('Windows') && <>
-          <li>{t('Windows Firewall may be blocking Chancel. Press the Windows key, type "firewall" and open "Allow an app through Windows Firewall". Click "Change settings", tick Chancel and the "Private" box beside it, then click OK. Windows may ask for an administrator password.')}</li>
+          <li>{t('Windows Firewall may be blocking Graceland. Press the Windows key, type "firewall" and open "Allow an app through Windows Firewall". Click "Change settings", tick Graceland and the "Private" box beside it, then click OK. Windows may ask for an administrator password.')}</li>
           <li>{t('Still nothing? In Windows, open Settings > Network & internet > Wi-Fi, then the properties of the church Wi-Fi, and choose "Private network". Do this only on a network you trust.')}</li>
         </>}
       </ol>

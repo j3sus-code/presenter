@@ -90,7 +90,7 @@ export function BiblePage() {
     if (await attempt(api.bible.removeTranslation(tr.id), t('Removed "{name}".', { name: tr.name }))) setPlace({ translation: null });
   };
   if (translations.error) return <LoadError message={translations.error} onRetry={translations.reload} />;
-  if (translations.data && !tr) return <Empty title={t('No Bible is installed')} body={t('On the first start the included Bibles take a moment to appear. You can also import a translation from a Chancel JSON, OSIS or Zefania XML file.')}><Button variant="primary" onClick={commands.bibleImport.run}>{t('Import a translation…')}</Button></Empty>;
+  if (translations.data && !tr) return <Empty title={t('No Bible is installed')} body={t('On the first start the included Bibles take a moment to appear. You can also import a translation from a Graceland JSON, OSIS or Zefania XML file.')}><Button variant="primary" onClick={commands.bibleImport.run}>{t('Import a translation…')}</Button></Empty>;
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <header className="flex h-13 shrink-0 items-center gap-2 border-b border-line px-5">

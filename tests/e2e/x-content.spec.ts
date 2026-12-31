@@ -2,13 +2,13 @@
 import { expect, test } from './support/app';
 import { goTo, liveStatus, lookUp, newSong, openBible, planService, saved, tap, thumbs } from './support/ui';
 
-test('X7 the longest verse of the Bible fits on its slides, whole', async ({ chancel }) => {
-  const { op } = chancel;
+test('X7 the longest verse of the Bible fits on its slides, whole', async ({ Graceland }) => {
+  const { op } = Graceland;
   await openBible(op);
   await op.getByTestId('bible-translation').selectOption({ label: 'King James Version (1769) (KJV)' });
   await lookUp(op, 'Esther 8:9');
   await op.getByTestId('bible-present').click();
-  const out = await chancel.audience();
+  const out = await Graceland.audience();
   const count = await thumbs(op).count();
   expect(count).toBeGreaterThan(1);
   let words = '';
@@ -21,12 +21,12 @@ test('X7 the longest verse of the Bible fits on its slides, whole', async ({ cha
     words += ` ${await body.textContent()}`;
     if (i < count - 1) await tap(op, 'next');
   }
-  const source = await op.evaluate(() => window.chancel.bible.chapter('bible-kjv', 17, 8).then((v) => v.find((x) => x.verse === 9)!.text));
+  const source = await op.evaluate(() => window.Graceland.bible.chapter('bible-kjv', 17, 8).then((v) => v.find((x) => x.verse === 9)!.text));
   expect(words.trim().replace(/\s+/g, ' ')).toBe(`9 ${source}`);
 });
 
-test('X24 a song is found by a line of its lyrics when planning a service and in Open; a title still comes first', async ({ chancel }) => {
-  const { op } = chancel;
+test('X24 a song is found by a line of its lyrics when planning a service and in Open; a title still comes first', async ({ Graceland }) => {
+  const { op } = Graceland;
   await newSong(op, 'Ариун', 'Эзэн Бурхан минь ээ\nТаныг би магтъя');
   await newSong(op, 'Бурхан сайн', 'Өглөө бүр');
   await test.step('Add a song', async () => {
@@ -58,8 +58,8 @@ test('X24 a song is found by a line of its lyrics when planning a service and in
   });
 });
 
-test('X8 a song without lyrics cannot be presented, and warns inside a service', async ({ chancel }) => {
-  const { op } = chancel;
+test('X8 a song without lyrics cannot be presented, and warns inside a service', async ({ Graceland }) => {
+  const { op } = Graceland;
   await goTo(op, 'songs');
   await op.getByTestId('song-new').click();
   await op.getByTestId('song-save').click({ force: true }).catch(() => undefined);
@@ -79,8 +79,8 @@ test('X8 a song without lyrics cannot be presented, and warns inside a service',
   await expect(op.getByText('Empty: this song has no lyrics yet.')).toBeVisible();
 });
 
-test('X16 more verses than a song may hold: the refusal is written for a person', async ({ chancel }) => {
-  const { op } = chancel;
+test('X16 more verses than a song may hold: the refusal is written for a person', async ({ Graceland }) => {
+  const { op } = Graceland;
   await goTo(op, 'songs');
   await op.getByTestId('song-new').click();
   await op.getByTestId('song-title').fill('Psalm in pieces');
@@ -93,8 +93,8 @@ test('X16 more verses than a song may hold: the refusal is written for a person'
   expect(await refusal.first().textContent()).not.toMatch(/array|<=/);
 });
 
-test('X17 a service without current announcements starts without "could not be loaded"', async ({ chancel }) => {
-  const { op } = chancel;
+test('X17 a service without current announcements starts without "could not be loaded"', async ({ Graceland }) => {
+  const { op } = Graceland;
   await goTo(op, 'services');
   await op.getByTestId('service-new').click();
   await op.getByTestId('new-service-create').click();

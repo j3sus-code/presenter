@@ -19,7 +19,7 @@ The operator chooses after picking the file; the app says plainly which choices 
 ## PowerPoint as pictures
 
 The file is copied to a temporary folder and converted to PDF there, then handled as above.
-- **PowerPoint** (Windows) through its automation interface: opened read-only and without a window, macros disabled, closed again only if Chancel started it.
+- **PowerPoint** (Windows) through its automation interface: opened read-only and without a window, macros disabled, closed again only if Graceland started it.
 - **LibreOffice** with its own temporary profile: `soffice --headless --convert-to pdf`, found at its standard places only, never through PATH.
 - Arguments are passed as a list, never through a shell; two minutes at most, then stopped. Notes are read from the .pptx itself.
 

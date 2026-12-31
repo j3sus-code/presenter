@@ -27,7 +27,7 @@ async function joined(name: string, folder: string): Promise<Pc> {
 }
 const own = (title: string, patch: Partial<Song> = {}) => song({ title, category: 'Worship', ...patch });
 const words = (s: Song, text: string): Song => ({ ...s, sections: [section('v', text)] });
-const shared = (folder: string) => join(folder, 'Chancel shared library');
+const shared = (folder: string) => join(folder, 'Graceland shared library');
 const itemFile = (folder: string, area: SharedArea, id: string) => join(shared(folder), 'items', area, `${id}.json`);
 const status = (pc: Pc) => pc.app.core.sharing.status();
 /** Rounds until nothing moves any more, in any order. */
@@ -59,8 +59,8 @@ describe('joining', () => {
   }, 30_000);
   test('its own data folder and unreadable places are refused', async () => {
     const a = computer('A');
-    a.app.dialogs.folder = join(a.dir, 'media'); await expect(a.app.call('sharing.choose')).rejects.toThrow(/belongs to Chancel itself/);
-    a.app.dialogs.folder = join(a.dir, '..', 'no-such-place', 'Chancel shared library'); await expect(a.app.call('sharing.choose')).rejects.toThrow(/cannot be read/);
+    a.app.dialogs.folder = join(a.dir, 'media'); await expect(a.app.call('sharing.choose')).rejects.toThrow(/belongs to Graceland itself/);
+    a.app.dialogs.folder = join(a.dir, '..', 'no-such-place', 'Graceland shared library'); await expect(a.app.call('sharing.choose')).rejects.toThrow(/cannot be read/);
     await expect(a.app.call('sharing.join')).rejects.toThrow(/Choose the folder first/);
   });
   test('leaving keeps everything on both sides; joining again changes nothing', async () => {
@@ -338,9 +338,9 @@ describe('a folder that is not what it was', () => {
     const away = `${shared(drive)}.away`; renameSync(shared(drive), away);
     await a.sync(); expect(status(a)).toMatchObject({ state: 'unreachable' });
     mkdirSync(shared(drive)); await a.sync(); expect(status(a).state).toBe('unreachable');
-    writeFileSync(join(shared(drive), 'chancel-share.json'), JSON.stringify({ format: 'chancel-share', version: 1, id: 'other' }));
+    writeFileSync(join(shared(drive), 'Graceland-share.json'), JSON.stringify({ format: 'Graceland-share', version: 1, id: 'other' }));
     await a.sync(); expect(status(a)).toMatchObject({ state: 'unreachable', problems: [expect.stringMatching(/different shared library/)] });
-    writeFileSync(join(shared(drive), 'chancel-share.json'), '{"format":"chancel-sh'); await a.sync(); expect(status(a).state).toBe('unreachable');
+    writeFileSync(join(shared(drive), 'Graceland-share.json'), '{"format":"Graceland-sh'); await a.sync(); expect(status(a).state).toBe('unreachable');
     a.app.core.songs.save(own('Offline')); await a.sync(); expect(status(a).waiting).toBe(1);
     expect(a.titles()).toEqual(['Kept', 'Offline']);
     rmSync(shared(drive), { recursive: true }); renameSync(away, shared(drive));
@@ -354,7 +354,7 @@ describe('a folder that is not what it was', () => {
   }, 30_000);
   test('a newer format is left alone', async () => {
     const drive = root(); mkdirSync(shared(drive), { recursive: true });
-    writeFileSync(join(shared(drive), 'chancel-share.json'), JSON.stringify({ format: 'chancel-share', version: 2, id: 'x' }));
+    writeFileSync(join(shared(drive), 'Graceland-share.json'), JSON.stringify({ format: 'Graceland-share', version: 2, id: 'x' }));
     const a = computer('A'); a.app.dialogs.folder = drive;
     await expect(a.app.call('sharing.choose')).rejects.toThrow(/newer version/);
   });

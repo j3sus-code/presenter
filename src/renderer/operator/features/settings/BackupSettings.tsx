@@ -16,7 +16,7 @@ import { useSharing } from '@/stores/sharing';
 import { passGuard } from '@/stores/nav';
 import { IconButtonTrigger } from '../presentations/PresentationsPage';
 
-const warning = () => t('Everything in Chancel now is replaced by the backup. A backup of the current state is made first, so you can go back.');
+const warning = () => t('Everything in Graceland now is replaced by the backup. A backup of the current state is made first, so you can go back.');
 
 const sharingOn = (): boolean => (useSharing.getState().status?.state ?? 'off') !== 'off';
 

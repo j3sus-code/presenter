@@ -45,7 +45,7 @@ export function identify(head: Buffer): Family {
   if (head[0] === 0xff && (head[1]! & 0xf6) === 0xf0) return 'aac';
   if (head[0] === 0xff && (head[1]! & 0xe0) === 0xe0 && (head[1]! & 0x06) !== 0) return 'mp3';
   if (/<svg[\s>]/i.test(head.toString('utf8')) && /^[\uFEFF\s]*</.test(head.toString('utf8'))) return 'svg';
-  throw new UserError(t('This is not a picture, video or sound file that Chancel can use.'));
+  throw new UserError(t('This is not a picture, video or sound file that Graceland can use.'));
 }
 
 const SVG_FORBIDDEN = new Set(['script', 'foreignobject', 'iframe', 'object', 'embed', 'handler', 'listener']);

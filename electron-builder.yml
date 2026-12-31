@@ -1,6 +1,6 @@
-appId: app.chancel.desktop
-productName: Chancel
-copyright: Chancel contributors
+appId: app.graceland.desktop
+productName: Graceland
+copyright: Graceland contributors
 directories:
   output: release
   buildResources: resources
@@ -26,7 +26,7 @@ electronLanguages: [en-US]
 npmRebuild: false
 artifactName: ${productName}-${version}-${os}-${arch}.${ext}
 win:
-  # Installed beside Chancel.exe, next to Electron's own licence files.
+  # Installed beside Graceland.exe, next to Electron's own licence files.
   extraFiles: [{ from: LICENSE, to: LICENSE.txt }]
   icon: resources/icon.png
   target:
@@ -54,4 +54,4 @@ linux:
   icon: resources/icon.png
   category: AudioVideo
   target: [AppImage, deb]
-  maintainer: Chancel contributors
+  maintainer: Graceland contributors

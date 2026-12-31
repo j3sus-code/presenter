@@ -105,12 +105,12 @@ export class Sharing {
   async inspect(picked: string): Promise<SharingOffer> {
     this.offered = null;
     const own = relative(resolve(this.d.paths.root), resolve(picked));
-    if (!own || (!own.startsWith('..') && !/^[A-Za-z]:/.test(own) && own !== resolve(picked))) throw new UserError(t('This folder belongs to Chancel itself. Choose one that the other computers can reach as well.'));
+    if (!own || (!own.startsWith('..') && !/^[A-Za-z]:/.test(own) && own !== resolve(picked))) throw new UserError(t('This folder belongs to Graceland itself. Choose one that the other computers can reach as well.'));
     let folder = new ShareFolder(picked);
     let look = await folder.look();
     if (look.kind === 'none' && basename(picked) !== FOLDER_NAME) { folder = new ShareFolder(join(picked, FOLDER_NAME)); look = await folder.look(); if (look.kind === 'unreadable') look = { kind: 'none' }; }
     if (look.kind === 'unreadable') throw new UserError(t('This folder cannot be read. Check that it is connected.'));
-    if (look.kind === 'newer') throw new UserError(t('This shared library was made by a newer version of Chancel. Install the latest version on this computer.'));
+    if (look.kind === 'newer') throw new UserError(t('This shared library was made by a newer version of Graceland. Install the latest version on this computer.'));
     if (look.kind === 'none' && (await folder.hasRemains())) throw new UserError(t('This folder holds part of a shared library, but its main file is missing. It may still be arriving. Wait a little, or choose another folder.'));
     const there: SharingOffer['there'] = {};
     let computers: string[] = [];
@@ -258,7 +258,7 @@ export class Sharing {
     this.check();
     this.countWaiting();
     if (look.kind !== 'share' || look.id !== this.config.shareId) {
-      this.problems = look.kind === 'share' ? [t('The folder now holds a different shared library. Choose it again to join that one.')] : look.kind === 'newer' ? [t('This shared library was made by a newer version of Chancel. Install the latest version on this computer.')] : [];
+      this.problems = look.kind === 'share' ? [t('The folder now holds a different shared library. Choose it again to join that one.')] : look.kind === 'newer' ? [t('This shared library was made by a newer version of Graceland. Install the latest version on this computer.')] : [];
       this.set('unreachable');
       return;
     }
@@ -310,7 +310,7 @@ export class Sharing {
 
   private async plan(folder: ShareFolder, area: SharedArea): Promise<Step[]> {
     const { found, strange } = await folder.list(area);
-    for (const n of strange) this.problem(t('“{file}” in the shared folder is not a Chancel document and was skipped.', { file: n.slice(0, 100) }));
+    for (const n of strange) this.problem(t('“{file}” in the shared folder is not a Graceland document and was skipped.', { file: n.slice(0, 100) }));
     const there = new Map<string, Read>();
     const present = new Set(found.map((x) => `${area}:${x.id}`));
     for (const key of this.files.keys()) if (key.startsWith(`${area}:`) && !present.has(key)) this.files.delete(key);
@@ -322,7 +322,7 @@ export class Sharing {
         read = this.interpret(area, f.id, f.stamp, await folder.item(area, f.id));
         this.files.set(key, read);
       }
-      if (!read.there) this.problem(t('“{file}” in the shared folder is damaged, incomplete or from a newer version of Chancel, and was skipped.', { file: `${f.id}.json` }));
+      if (!read.there) this.problem(t('“{file}” in the shared folder is damaged, incomplete or from a newer version of Graceland, and was skipped.', { file: `${f.id}.json` }));
       there.set(f.id, read);
     }
     this.check();
@@ -402,7 +402,7 @@ export class Sharing {
       const known = before.get(key);
       const rounds = known?.state === state ? known.rounds + 1 : 1;
       this.stuck.set(key, { state, rounds });
-      if (rounds >= STUCK_ROUNDS) this.problem(t('“{name}” is still not the same on all computers. Chancel keeps trying. If this does not go away, open it here, change something and save it.', { name }));
+      if (rounds >= STUCK_ROUNDS) this.problem(t('“{name}” is still not the same on all computers. Graceland keeps trying. If this does not go away, open it here, change something and save it.', { name }));
     }
   }
 
@@ -585,7 +585,7 @@ export class Sharing {
 
   private load(): Config {
     try { return configSchema.parse(parseJson(readFileSync(this.d.paths.sharing, 'utf8'), 'sharing.json')); } catch {
-      return { computerId: randomUUID(), computerName: this.d.hostName.trim().slice(0, 60) || 'Chancel', folder: null, shareId: null, lastSync: null, restored: false };
+      return { computerId: randomUUID(), computerName: this.d.hostName.trim().slice(0, 60) || 'Graceland', folder: null, shareId: null, lastSync: null, restored: false };
     }
   }
   private save(patch: Partial<Config>): void {

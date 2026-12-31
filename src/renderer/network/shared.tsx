@@ -37,7 +37,7 @@ export function Pairing({ connection, title, churchName, code: given, removed }:
       <form onSubmit={(e) => void submit(e)}>
         <h1>{title}</h1>
         {removed && <p className="warn" role="status" data-testid="removed">{t('This device was disconnected on the computer. Type the code to connect again.')}</p>}
-        <p className="muted">{churchName ? `${churchName}. ` : ''}{t('Type the 6 digits shown in Chancel on the computer, under Settings > Phones and livestream.')}</p>
+        <p className="muted">{churchName ? `${churchName}. ` : ''}{t('Type the 6 digits shown in Graceland on the computer, under Settings > Phones and livestream.')}</p>
         <label htmlFor="code">{t('Code')}</label>
         <input id="code" data-testid="pair-code" className="code" value={code} inputMode="numeric" autoComplete="one-time-code" maxLength={6} aria-invalid={!!problem} aria-describedby="problem" onChange={(e) => { setCode(e.target.value.replace(/\D/g, '').slice(0, 6)); setProblem(null); }} />
         <p id="problem" role="alert" className="warn">{problem}</p>
@@ -58,6 +58,6 @@ export function Waiting() {
 
 /** Said once: over plain http a page cannot keep the screen awake itself. */
 export function useOnce(key: string): [boolean, () => void] {
-  const [seen, setSeen] = useState(() => { try { return localStorage.getItem(`chancel.${key}`) === '1'; } catch { return false; } });
-  return [!seen, () => { setSeen(true); try { localStorage.setItem(`chancel.${key}`, '1'); } catch { /* Shown again next time. */ } }];
+  const [seen, setSeen] = useState(() => { try { return localStorage.getItem(`Graceland.${key}`) === '1'; } catch { return false; } });
+  return [!seen, () => { setSeen(true); try { localStorage.setItem(`Graceland.${key}`, '1'); } catch { /* Shown again next time. */ } }];
 }

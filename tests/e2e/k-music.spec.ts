@@ -1,11 +1,11 @@
 import { readdirSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Page } from '@playwright/test';
-import { expect, test, type Chancel } from './support/app';
+import { expect, test, type Graceland } from './support/app';
 import { mp3, mp4, sha256 } from './support/media';
 import { closePanel, dialog, endLive, goTo, liveStatus, openTool, planService, presentSong, press, saved, tap, toast } from './support/ui';
 
-const state = (op: Page) => op.evaluate(() => window.chancel.music.state());
+const state = (op: Page) => op.evaluate(() => window.Graceland.music.state());
 const position = (op: Page) => state(op).then((s) => s.positionSec);
 /** The sound itself, not only what the app believes: the position goes on from here. */
 async function advances(op: Page): Promise<void> {
@@ -14,7 +14,7 @@ async function advances(op: Page): Promise<void> {
 }
 const status = (op: Page) => op.getByTestId('music-status');
 const nowPlaying = (op: Page, name: string) => expect(op.getByTestId('tool-music')).toContainText(name);
-const prepare = (op: Page, paths: string[]) => op.evaluate((all) => window.chancel.media.importPaths(all).then((r) => r.imported.map((m) => m.id)), paths);
+const prepare = (op: Page, paths: string[]) => op.evaluate((all) => window.Graceland.media.importPaths(all).then((r) => r.imported.map((m) => m.id)), paths);
 /** Ticks files in the picker, in this order, and starts them. */
 async function choose(op: Page, names: string[], button: RegExp): Promise<void> {
   for (const name of names) await op.getByTestId('music-pick').filter({ hasText: name }).click();
@@ -28,8 +28,8 @@ async function play(op: Page, names: string[]): Promise<void> {
   await expect(status(op)).toHaveText('Playing');
 }
 /** Records the loudness the hidden player really applies. */
-async function listen(chancel: Chancel): Promise<() => Promise<number>> {
-  const page = await chancel.window('player.html');
+async function listen(Graceland: Graceland): Promise<() => Promise<number>> {
+  const page = await Graceland.window('player.html');
   await page.evaluate(() => {
     const own = Object.getOwnPropertyDescriptor(HTMLMediaElement.prototype, 'volume')!;
     Object.defineProperty(HTMLMediaElement.prototype, 'volume', { ...own, set(v: number) { (window as unknown as { heard: number }).heard = v; own.set!.call(this, v); } });
@@ -38,9 +38,9 @@ async function listen(chancel: Chancel): Promise<() => Promise<number>> {
 }
 
 test.describe('K. Background music', () => {
-  test('K1 import and play; it goes on through slide changes, a closed audience window and a reload; next, previous, repeat, fade', async ({ chancel }) => {
-    const { op } = chancel;
-    await chancel.chooseFiles([mp3(chancel.files, 'Piano.mp3', 40), mp3(chancel.files, 'Organ.mp3', 4)]);
+  test('K1 import and play; it goes on through slide changes, a closed audience window and a reload; next, previous, repeat, fade', async ({ Graceland }) => {
+    const { op } = Graceland;
+    await Graceland.chooseFiles([mp3(Graceland.files, 'Piano.mp3', 40), mp3(Graceland.files, 'Organ.mp3', 4)]);
     await op.getByTestId('music-choose').click();
     await dialog(op).getByRole('button', { name: 'Import files…' }).click();
     await expect(op.getByTestId('music-pick')).toHaveCount(2, { timeout: 20_000 });
@@ -48,16 +48,16 @@ test.describe('K. Background music', () => {
     await nowPlaying(op, 'Piano');
     await expect(status(op)).toHaveText('Playing');
     await advances(op);
-    await expect.poll(() => chancel.app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().find((w) => w.webContents.getURL().endsWith('player.html'))?.webContents.isCurrentlyAudible()), { message: 'makes sound' }).toBe(true);
+    await expect.poll(() => Graceland.app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().find((w) => w.webContents.getURL().endsWith('player.html'))?.webContents.isCurrentlyAudible()), { message: 'makes sound' }).toBe(true);
 
     await test.step('slides change, the audience window is closed, the operator window loads again', async () => {
       await presentSong(op);
-      await chancel.audience();
+      await Graceland.audience();
       const before = await position(op);
       await tap(op, 'next');
       await tap(op, 'next');
       expect(await position(op)).toBeGreaterThanOrEqual(before);
-      await chancel.closeWindow('output.html');
+      await Graceland.closeWindow('output.html');
       await expect(liveStatus(op)).toContainText('Not showing');
       await advances(op);
       const at = await position(op);
@@ -96,7 +96,7 @@ test.describe('K. Background music', () => {
     });
     await test.step('fade out, then carry on from there', async () => {
       await op.getByTestId('music-toggle').click();
-      const heard = await listen(chancel);
+      const heard = await listen(Graceland);
       await advances(op);
       await op.getByTestId('music-fade').click();
       await expect(status(op)).toHaveText('Fading out');
@@ -111,15 +111,15 @@ test.describe('K. Background music', () => {
     });
   });
 
-  test('K2 a clip with sound lowers the music and plays itself; muted, covered or gone, the music returns', async ({ chancel }) => {
-    const { op } = chancel;
-    await prepare(op, [mp3(chancel.files, 'Piano.mp3', 60), mp4(chancel.files, 'clip.mp4', 20)]);
+  test('K2 a clip with sound lowers the music and plays itself; muted, covered or gone, the music returns', async ({ Graceland }) => {
+    const { op } = Graceland;
+    await prepare(op, [mp3(Graceland.files, 'Piano.mp3', 60), mp4(Graceland.files, 'clip.mp4', 20)]);
     await play(op, ['Piano']);
-    const heard = await listen(chancel);
+    const heard = await listen(Graceland);
     await goTo(op, 'media');
     await op.getByTestId('media-card').getByRole('button', { name: /^clip,/ }).click();
     await op.getByTestId('media-present').click();
-    const out = await chancel.audience();
+    const out = await Graceland.audience();
     const clip = out.slide.locator('video[data-role="content"]');
     const at = () => clip.evaluate((v) => (v as HTMLVideoElement).currentTime);
     await expect(status(op)).toHaveText('Quieter during a clip');
@@ -153,9 +153,9 @@ test.describe('K. Background music', () => {
     await expect.poll(heard).toBeCloseTo(0.6, 2);
   });
 
-  test('K3 one service item starts the music, a later one stops it, in either direction', async ({ chancel }) => {
-    const { op } = chancel;
-    await prepare(op, [mp3(chancel.files, 'Piano.mp3', 60)]);
+  test('K3 one service item starts the music, a later one stops it, in either direction', async ({ Graceland }) => {
+    const { op } = Graceland;
+    await prepare(op, [mp3(Graceland.files, 'Piano.mp3', 60)]);
     await planService(op, 'With music', 'An empty service');
     const moment = async (name: string, music?: 'play' | 'stop') => {
       await op.getByTestId('service-add-segment').click();
@@ -172,7 +172,7 @@ test.describe('K. Background music', () => {
     await saved(op);
     await op.getByTestId('service-start').click();
     await op.getByTestId('live-go').click();
-    const out = await chancel.audience();
+    const out = await Graceland.audience();
     await out.shows('Welcome');
     expect((await state(op)).tracks).toEqual([]);
     await tap(op, 'next');
@@ -201,11 +201,11 @@ test.describe('K. Background music', () => {
     await advances(op);
   });
 
-  test('K4 a file missing from disk is skipped and named; a file in the queue cannot be deleted until the music is closed', async ({ chancel }) => {
-    const { op } = chancel;
-    const files = [mp3(chancel.files, 'First.mp3', 30), mp3(chancel.files, 'Lost.mp3', 31), mp3(chancel.files, 'Third.mp3', 32)];
+  test('K4 a file missing from disk is skipped and named; a file in the queue cannot be deleted until the music is closed', async ({ Graceland }) => {
+    const { op } = Graceland;
+    const files = [mp3(Graceland.files, 'First.mp3', 30), mp3(Graceland.files, 'Lost.mp3', 31), mp3(Graceland.files, 'Third.mp3', 32)];
     await prepare(op, files);
-    const folder = join(chancel.dataDir, 'media');
+    const folder = join(Graceland.dataDir, 'media');
     /** The library's own copy of a file, found by its content. */
     const copyOf = (file: string) => join(folder, readdirSync(folder).find((name) => sha256(join(folder, name)) === sha256(file))!);
     await play(op, ['First', 'Lost', 'Third']);
@@ -228,7 +228,7 @@ test.describe('K. Background music', () => {
     await expect(card).toHaveCount(0);
     await test.step('nothing left to play is said, not hidden', async () => {
       // The picker no longer offers the file; a service plan could still ask for it.
-      await op.evaluate(() => window.chancel.media.list({}).then((all) => window.chancel.music.play({ mediaIds: all.filter((m) => m.name === 'Lost').map((m) => m.id), index: 0 })));
+      await op.evaluate(() => window.Graceland.media.list({}).then((all) => window.Graceland.music.play({ mediaIds: all.filter((m) => m.name === 'Lost').map((m) => m.id), index: 0 })));
       await expect(status(op)).toHaveText('“Lost” could not be played.');
       await expect(op.getByTestId('music-player')).toHaveAttribute('data-playing', 'false');
     });

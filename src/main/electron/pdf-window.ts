@@ -43,7 +43,7 @@ export class PdfWindow implements PdfHost {
   async run(job: Omit<PdfJob, 'job'>, onPage: (p: PdfPage) => Promise<void>, signal: AbortSignal): Promise<PdfDone> {
     signal.throwIfAborted();
     this.close();
-    const window = new BrowserWindow({ show: false, width: 400, height: 300, skipTaskbar: true, focusable: false, title: 'Chancel', webPreferences: { ...SECURE_PREFERENCES, preload: join(import.meta.dirname, '../preload/pdf.js'), backgroundThrottling: false } });
+    const window = new BrowserWindow({ show: false, width: 400, height: 300, skipTaskbar: true, focusable: false, title: 'Graceland', webPreferences: { ...SECURE_PREFERENCES, preload: join(import.meta.dirname, '../preload/pdf.js'), backgroundThrottling: false } });
     lockDown(window.webContents);
     let timer: NodeJS.Timeout | undefined;
     let stop = (): void => undefined;

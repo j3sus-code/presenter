@@ -2,10 +2,10 @@
 import { expect, test } from './support/app';
 import { confirmDialog, goTo, liveStatus, moreActions, newPresentation, newSong, openSong, presentSong, retype, saved, saveSong, tap, thumb, thumbs } from './support/ui';
 
-test('X2 deleting the song, then the presentation, that is on air leaves the audience alone', async ({ chancel }) => {
-  const { op } = chancel;
+test('X2 deleting the song, then the presentation, that is on air leaves the audience alone', async ({ Graceland }) => {
+  const { op } = Graceland;
   await presentSong(op);
-  const out = await chancel.audience();
+  const out = await Graceland.audience();
   await openSong(op, 'Amazing Grace');
   await moreActions(op, 'Amazing Grace', 'Delete song…');
   await op.getByTestId('confirm-ok').click();
@@ -33,12 +33,12 @@ test('X2 deleting the song, then the presentation, that is on air leaves the aud
   await expect(thumb(op, 1)).toHaveAttribute('data-live', 'true');
 });
 
-test('X3 adding slides before the one on air and deleting it: "Update live" never jumps to a stranger', async ({ chancel }) => {
-  const { op } = chancel;
+test('X3 adding slides before the one on air and deleting it: "Update live" never jumps to a stranger', async ({ Graceland }) => {
+  const { op } = Graceland;
   await newPresentation(op, 'Moving');
   for (const t of ['Second', 'Third']) { await op.getByTestId('slide-add').click(); await retype(op, 'empty', t); }
   await op.getByTestId('live-go').click();
-  const out = await chancel.audience();
+  const out = await Graceland.audience();
   await out.shows('Third');
   await op.getByTestId('mode-grid').click();
   await thumb(op, 0).click();
@@ -59,8 +59,8 @@ test('X3 adding slides before the one on air and deleting it: "Update live" neve
   });
 });
 
-test('X13 "Present now" on an edited announcement or song goes live without another question', async ({ chancel }) => {
-  const { op } = chancel;
+test('X13 "Present now" on an edited announcement or song goes live without another question', async ({ Graceland }) => {
+  const { op } = Graceland;
   // A race between saving and redrawing. Holding back the drawing by 40 ms, as a busy computer may, settles its order.
   await op.evaluate(() => {
     const post = MessagePort.prototype.postMessage;
@@ -79,7 +79,7 @@ test('X13 "Present now" on an edited announcement or song goes live without anot
   await op.getByTestId('announcement-body').fill('In the hall');
   await op.getByTestId('announcement-present').click();
   await goesLive();
-  await (await chancel.audience()).shows('In the hall');
+  await (await Graceland.audience()).shows('In the hall');
   for (let i = 0; i < 4; i++) {
     await openSong(op, 'Amazing Grace');
     await op.getByLabel('Lyrics of Verse 1').fill(`Corrected ${i}`);
@@ -89,11 +89,11 @@ test('X13 "Present now" on an edited announcement or song goes live without anot
 });
 
 const PATCHWORK = 'Verse 1\nOne one\n\nVerse 2\nTwo twoo\n\nVerse 3\nThree three';
-test('X14 a song corrected on air keeps its place even when words were added before it', async ({ chancel }) => {
-  const { op } = chancel;
+test('X14 a song corrected on air keeps its place even when words were added before it', async ({ Graceland }) => {
+  const { op } = Graceland;
   await newSong(op, 'Patchwork', PATCHWORK);
   await op.getByTestId('song-present').click();
-  const out = await chancel.audience();
+  const out = await Graceland.audience();
   await tap(op, 'next');
   await out.shows('Two twoo');
   await openSong(op, 'Patchwork');
@@ -104,8 +104,8 @@ test('X14 a song corrected on air keeps its place even when words were added bef
   await out.shows('Two two');
 });
 
-test('X15 the same correction inside a running service does keep its place', async ({ chancel }) => {
-  const { op } = chancel;
+test('X15 the same correction inside a running service does keep its place', async ({ Graceland }) => {
+  const { op } = Graceland;
   await newSong(op, 'Patchwork', PATCHWORK);
   await goTo(op, 'services');
   await op.getByTestId('service-new').click();
@@ -116,7 +116,7 @@ test('X15 the same correction inside a running service does keep its place', asy
   await saved(op);
   await op.getByTestId('service-start').click();
   await op.getByTestId('live-go').click();
-  const out = await chancel.audience();
+  const out = await Graceland.audience();
   await tap(op, 'next');
   await out.shows('Two twoo');
   await openSong(op, 'Patchwork');
@@ -128,10 +128,10 @@ test('X15 the same correction inside a running service does keep its place', asy
   await expect(liveStatus(op)).toContainText('Slide 3 of 4');
 });
 
-test('X23 "Update live" pressed right after the second correction sends the second correction', async ({ chancel }) => {
-  const { op } = chancel;
+test('X23 "Update live" pressed right after the second correction sends the second correction', async ({ Graceland }) => {
+  const { op } = Graceland;
   await presentSong(op);
-  const out = await chancel.audience();
+  const out = await Graceland.audience();
   await openSong(op, 'Amazing Grace');
   const words = op.getByLabel('Lyrics of Verse 1');
   await words.fill('First correction');

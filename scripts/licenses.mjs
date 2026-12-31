@@ -30,7 +30,7 @@ while (queue.length) {
 const byText = new Map();
 for (const [key, { license, text }] of [...found].sort(([a], [b]) => a.localeCompare(b))) byText.set(text, [...(byText.get(text) ?? []), `${key} (${license})`]);
 const line = '='.repeat(80);
-writeFileSync(join(root, 'resources/THIRD_PARTY_LICENSES.txt'), `Chancel includes the software and fonts below, each under its own licence.
+writeFileSync(join(root, 'resources/THIRD_PARTY_LICENSES.txt'), `Graceland includes the software and fonts below, each under its own licence.
 Electron and Chromium: see LICENSE.electron.txt and LICENSES.chromium.html where the app is installed.
 World English Bible: public domain. King James Version: public domain, except in the United Kingdom (Crown copyright).
 

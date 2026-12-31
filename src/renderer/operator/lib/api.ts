@@ -1,7 +1,7 @@
 import { t } from '@shared/i18n';
 import { toast } from 'sonner';
 
-export const api = window.chancel;
+export const api = window.Graceland;
 
 /** Electron prefixes errors from the main process; the operator only needs the sentence after it. */
 export function errorText(error: unknown): string {

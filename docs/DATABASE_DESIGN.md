@@ -1,6 +1,6 @@
 # Database
 
-SQLite file `chancel.db` in the data folder; WAL, `foreign_keys=ON`, `synchronous=NORMAL`, versioned by `PRAGMA user_version`. Migrations are ordered, forward-only and each run in a transaction; a copy of the file is kept before migrating an existing database.
+SQLite file `graceland.db` in the data folder; WAL, `foreign_keys=ON`, `synchronous=NORMAL`, versioned by `PRAGMA user_version`. Migrations are ordered, forward-only and each run in a transaction; a copy of the file is kept before migrating an existing database.
 
 | Table | Notes |
 |---|---|
@@ -17,11 +17,11 @@ All text search is Unicode-aware and case-insensitive (SQLite `LIKE` is ASCII-on
 
 ## Bible JSON format
 
-`{ "format":"chancel-bible", "version":1, "code", "name", "language", "copyright", "books":[{ "number", "name", "chapters":[["verse 1","verse 2",…],…] }] }`. An empty string means the translation omits that verse.
+`{ "format":"Graceland-bible", "version":1, "code", "name", "language", "copyright", "books":[{ "number", "name", "chapters":[["verse 1","verse 2",…],…] }] }`. An empty string means the translation omits that verse.
 
 ## Version 2 (0.2)
 
-`song_sections.translation` holds the second language. `bible_passages` stores where a reading ends when it runs into a later chapter; its unique key includes that. The file from before the change is kept as `chancel.db.v1.bak`.
+`song_sections.translation` holds the second language. `bible_passages` stores where a reading ends when it runs into a later chapter; its unique key includes that. The file from before the change is kept as `graceland.db.v1.bak`.
 
 ## Version 3 (0.3)
 

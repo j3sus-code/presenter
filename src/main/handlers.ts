@@ -32,8 +32,8 @@ export interface Shell {
 export type Handlers = { [C in Channel]: (...args: Args<C>) => Result<C> | Promise<Result<C>> };
 type Area = EventPayloads['data.changed']['areas'][number];
 
-const chancelFile = (): FileFilter => ({ name: t('Chancel file'), extensions: ['chancel'] });
-const backupFile = (): FileFilter => ({ name: t('Chancel backup'), extensions: ['chancel-backup'] });
+const GracelandFile = (): FileFilter => ({ name: t('Graceland file'), extensions: ['Graceland', 'Chancel'] });
+const backupFile = (): FileFilter => ({ name: t('Graceland backup'), extensions: ['graceland-backup', 'chancel-backup'] });
 const mediaFilters = (): FileFilter[] => [
   { name: t('Pictures, video and sound'), extensions: ['png', 'jpg', 'jpeg', 'webp', 'gif', 'svg', 'bmp', 'tif', 'tiff', 'mp4', 'm4v', 'webm', 'mov', 'mkv', 'avi', 'wmv', 'mpg', 'mpeg', 'mp3', 'wav', 'm4a', 'aac', 'ogg', 'oga', 'flac', 'wma', 'aif', 'aiff'] },
   { name: t('All files'), extensions: ['*'] },
@@ -58,12 +58,12 @@ async function headOf(path: string, bytes: number): Promise<Uint8Array> {
   try { return (await file.read(new Uint8Array(bytes), 0, bytes, 0)).buffer; } finally { await file.close(); }
 }
 
-const fileSafe = (name: string): string => name.replace(/[<>:"/\\|?*]+/g, ' ').replace(/\p{Cc}/gu, '').replace(/\s+/g, ' ').trim().replace(/\.+$/, '').slice(0, 100) || 'Chancel';
+const fileSafe = (name: string): string => name.replace(/[<>:"/\\|?*]+/g, ' ').replace(/\p{Cc}/gu, '').replace(/\s+/g, ' ').trim().replace(/\.+$/, '').slice(0, 100) || 'Graceland';
 
 export function createHandlers(core: AppCore, displays: DisplayManager, shell: Shell): Handlers {
   const { songs, bible, presentations, themes, media, announcements, services, settings, live, music, playlists, archive, backups, recents } = core;
 
-  const exportTo = async (title: string, name: string, write: (path: string) => Promise<void>, filter = chancelFile()) => {
+  const exportTo = async (title: string, name: string, write: (path: string) => Promise<void>, filter = GracelandFile()) => {
     const path = await shell.saveFile({ title, defaultName: `${fileSafe(name)}.${filter.extensions[0]}`, filters: [filter] });
     if (path) await write(path);
     return path ? { path } : null;
@@ -86,7 +86,7 @@ export function createHandlers(core: AppCore, displays: DisplayManager, shell: S
     if (!total.imported && total.warnings.length) throw new UserError(total.warnings.slice(0, 3).join(' '));
     return total;
   };
-  const importArchive = (title: string, type: ArchiveType) => importFiles({ title, filters: [chancelFile()] }, (f) => archive.import(f, type));
+  const importArchive = (title: string, type: ArchiveType) => importFiles({ title, filters: [GracelandFile()] }, (f) => archive.import(f, type));
 
   const importSongFile = async (path: string): Promise<ImportSummary> => {
     if (isSqlite(await headOf(path, 16))) {
@@ -142,7 +142,7 @@ export function createHandlers(core: AppCore, displays: DisplayManager, shell: S
     'songs.setFavorite': (id, favorite) => songs.setFavorite(id, favorite),
     'songs.toPlaylist': (id, arrangementId) => playlists.song(id, arrangementId),
     'songs.createPresentation': (id, options) => playlists.createFromSong(id, options),
-    'songs.import': () => importFiles({ title: t('Import songs'), multiple: true, filters: [{ name: t('Songs'), extensions: ['txt', 'xml', 'chancel', 'sqlite'] }] }, importSongFile),
+    'songs.import': () => importFiles({ title: t('Import songs'), multiple: true, filters: [{ name: t('Songs'), extensions: ['txt', 'xml', 'Graceland', 'sqlite'] }] }, importSongFile),
     'songs.export': (ids) => exportTo(t('Export songs'), ids.length === 1 ? songs.get(ids[0]!).title : t('Songs'), (p) => archive.exportSongs(ids, p)),
 
     'bible.translations': () => bible.translations(),
@@ -156,7 +156,7 @@ export function createHandlers(core: AppCore, displays: DisplayManager, shell: S
     'bible.setFavorite': (p, favorite) => bible.setFavorite(p, favorite),
     'bible.clearHistory': () => bible.clearHistory(),
     'bible.importTranslation': async () => {
-      const files = await shell.openFiles({ title: t('Import a Bible translation'), filters: [{ name: t('Bible (Chancel JSON, OSIS, Zefania)'), extensions: ['json', 'xml', 'osis'] }] });
+      const files = await shell.openFiles({ title: t('Import a Bible translation'), filters: [{ name: t('Bible (Graceland JSON, OSIS, Zefania)'), extensions: ['json', 'xml', 'osis'] }] });
       return files?.[0] ? bible.importTranslation(await parseBible(await readFile(files[0]), basename(files[0], extname(files[0])))) : null;
     },
     'bible.removeTranslation': (id) => {
@@ -272,7 +272,7 @@ export function createHandlers(core: AppCore, displays: DisplayManager, shell: S
     'music.stop': () => { music.stop(); return music.state; },
 
     'documents.open': async () => {
-      const files = await shell.openFiles({ title: t('Import a presentation'), filters: [{ name: t('Presentations'), extensions: ['chancel', 'pdf', 'pptx'] }] });
+      const files = await shell.openFiles({ title: t('Import a presentation'), filters: [{ name: t('Presentations'), extensions: ['Graceland', 'pdf', 'pptx'] }] });
       return files?.[0] ? core.documents.open(files[0]) : null;
     },
     'documents.import': (o) => core.documents.import(o),
@@ -308,7 +308,7 @@ export function createHandlers(core: AppCore, displays: DisplayManager, shell: S
       return { restored: true };
     },
     'backup.remove': (id) => backups.remove(id),
-    'backup.saveCopy': (id) => exportTo(t('Save a copy of the backup'), basename(backups.pathOf(id), '.chancel-backup'), (p) => backups.saveCopy(id, p), backupFile()),
+    'backup.saveCopy': (id) => exportTo(t('Save a copy of the backup'), basename(backups.pathOf(id), '.graceland-backup'), (p) => backups.saveCopy(id, p), backupFile()),
   };
 }
 

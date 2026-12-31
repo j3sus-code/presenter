@@ -85,7 +85,7 @@ export function compare(a: string, b: string): number {
 /** "a, b and c" */
 export const listOf = (parts: string[]): string => (language() === 'en' ? new Intl.ListFormat(locale()).format(parts) : parts.join(', '));
 
-/** Names Chancel gave by itself. They are stored in English and shown in the operator's language. */
+/** Names Graceland gave by itself. They are stored in English and shown in the operator's language. */
 const given: Record<string, () => string> = {
   'Opening': () => t('Opening'), 'Welcome': () => t('Welcome'), 'Opening prayer': () => t('Opening prayer'), 'Worship': () => t('Worship'), 'Scripture reading': () => t('Scripture reading'), 'Announcements': () => t('Announcements'),
   'Sermon': () => t('Sermon'), 'Closing prayer': () => t('Closing prayer'), 'Benediction': () => t('Benediction'), 'Sunday service': () => t('Sunday service'), 'New item': () => t('New item'), 'Sung order': () => t('Sung order'),
@@ -106,7 +106,7 @@ export function sectionLabel(kind: SongSection['kind'], n: number | null = null)
   }
 }
 const ENGLISH_LABEL = /^(verse|pre-chorus|chorus|bridge|outro|custom)(?: (\d{1,2}))?$/i;
-/** Section names made by Chancel follow the language. Whatever somebody typed stays as it is. */
+/** Section names made by Graceland follow the language. Whatever somebody typed stays as it is. */
 export function shownLabel(label: string): string {
   const m = ENGLISH_LABEL.exec(label);
   return m ? sectionLabel(m[1]!.toLowerCase() as SongSection['kind'], m[2] ? Number(m[2]) : null) : label;

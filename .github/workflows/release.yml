@@ -31,8 +31,8 @@ jobs:
       - name: Publish
         run: |
           gh run download "$RUN" -D parts
-          mkdir files && find parts -type f -name "Chancel-$VERSION-*" -exec cp {} files/ \;
+          mkdir files && find parts -type f -name "Graceland-$VERSION-*" -exec cp {} files/ \;
           ls -l files
           test "$(ls files | wc -l)" -eq 5
-          (cd files && sha256sum Chancel-* > SHA256SUMS.txt && cat SHA256SUMS.txt)
-          gh release create "v$VERSION" files/* --target "$(jq -r .headSha run.json)" --prerelease --title "Chancel $VERSION (pre-release)" --notes-file "docs/releases/$VERSION.md"
+          (cd files && sha256sum Graceland-* > SHA256SUMS.txt && cat SHA256SUMS.txt)
+          gh release create "v$VERSION" files/* --target "$(jq -r .headSha run.json)" --prerelease --title "Graceland $VERSION (pre-release)" --notes-file "docs/releases/$VERSION.md"

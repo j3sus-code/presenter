@@ -33,7 +33,7 @@ const MAX_MANIFEST = 128 * 1024 * 1024;
 
 const mediaEntrySchema = z.object({ id: z.string().min(1).max(64), entry: z.string().min(1).max(200), name: z.string().trim().min(1).max(200), originalName: z.string().max(260), category: z.enum(mediaCategories) });
 const manifestSchema = z.object({
-  format: z.literal('chancel'), version: z.number().int().min(1), type: z.enum(['presentation', 'songs', 'theme', 'service']), exportedAt: z.string().max(40),
+  format: z.union([z.literal('Graceland'), z.literal('Chancel')]), version: z.number().int().min(1), type: z.enum(['presentation', 'songs', 'theme', 'service']), exportedAt: z.string().max(40),
   presentations: z.array(presentationSchema).max(1000).default([]), songs: z.array(songSchema).max(10_000).default([]), themes: z.array(themeSchema).max(500).default([]),
   announcements: z.array(announcementSchema).max(1000).default([]), service: serviceSchema.nullable().default(null),
   translations: z.array(z.object({ id: z.string().max(64), code: z.string().max(20) })).max(200).default([]), media: z.array(mediaEntrySchema).max(5000).default([]),
@@ -55,7 +55,7 @@ export function mediaIdsIn(value: unknown, into = new Set<string>()): Set<string
 
 export interface ArchiveDeps { db: Database; paths: DataPaths; songs: Songs; presentations: Presentations; themes: Themes; services: Services; announcements: Announcements; bible: Bible; media: Media }
 
-/** Reads and writes .chancel files: a zip with manifest.json and the media it needs. */
+/** Reads and writes .Graceland files: a zip with manifest.json and the media it needs. */
 export class Archive {
   constructor(private readonly d: ArchiveDeps) {}
 
@@ -97,7 +97,7 @@ export class Archive {
       media.push({ id, entry, name: asset.name, originalName: asset.originalName, category: asset.category });
       files.push({ name: entry, file: file.path });
     }
-    const manifest: Manifest = { format: 'chancel', version: 1, type, exportedAt: nowIso(), ...c, translations, media };
+    const manifest: Manifest = { format: 'Graceland', version: 1, type, exportedAt: nowIso(), ...c, translations, media };
     await writeZip(target, [{ name: 'manifest.json', data: Buffer.from(JSON.stringify(manifest)) }, ...files]);
   }
 
@@ -107,13 +107,13 @@ export class Archive {
     const zip = await ZipReader.open(file);
     const temp = join(this.d.paths.temp, `import-${uid()}`);
     try {
-      if (zip.size('manifest.json') === null) throw new UserError(t('{file} is not a Chancel file.', { file: basename(file) }));
+      if (zip.size('manifest.json') === null) throw new UserError(t('{file} is not a Graceland file.', { file: basename(file) }));
       const raw = parseJson((await zip.read('manifest.json', MAX_MANIFEST)).toString('utf8'), basename(file));
-      const kind = z.object({ format: z.literal('chancel'), version: z.number(), type: z.string() }).safeParse(raw);
-      if (!kind.success) throw new UserError(t('{file} is not a Chancel file.', { file: basename(file) }));
-      if (kind.data.version > 1) throw new UserError(t('This file was made by a newer version of Chancel. Install the latest version to import it.'));
+      const kind = z.object({ format: z.union([z.literal('Graceland'), z.literal('Chancel')]), version: z.number(), type: z.string() }).safeParse(raw);
+      if (!kind.success) throw new UserError(t('{file} is not a Graceland file.', { file: basename(file) }));
+      if (kind.data.version > 1) throw new UserError(t('This file was made by a newer version of Graceland. Install the latest version to import it.'));
       const parsed = manifestSchema.safeParse(raw);
-      if (!parsed.success) throw new UserError(t('{file} is damaged: its contents do not follow the Chancel format.', { file: basename(file) }));
+      if (!parsed.success) throw new UserError(t('{file} is damaged: its contents do not follow the Graceland format.', { file: basename(file) }));
       const m = parsed.data;
       if (m.type !== expected) throw new UserError(wrongPlace(m.type));
       if (expected === 'service' && !m.service) throw new UserError(t('{file} is damaged: the service itself is missing.', { file: basename(file) }));

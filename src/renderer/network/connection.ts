@@ -1,5 +1,5 @@
 /**
- * The link between a phone page and Chancel. Updates come as server-sent events read with fetch(), because EventSource
+ * The link between a phone page and Graceland. Updates come as server-sent events read with fetch(), because EventSource
  * cannot send the token in a header. Nothing is ever kept for later: a command either goes out now or not at all.
  */
 import type { Hello, NetworkRole, NetworkView, PairReply, PairRequest, RemoteCommand } from '@shared/network';
@@ -25,8 +25,8 @@ const RETRY_MS = 1000;
 const COMMAND_MS = 2500;
 
 export const stored = {
-  get(key: string): string | null { try { return localStorage.getItem(`chancel.${key}`); } catch { return null; } },
-  set(key: string, value: string | null): void { try { if (value === null) localStorage.removeItem(`chancel.${key}`); else localStorage.setItem(`chancel.${key}`, value); } catch { /* Private browsing: this visit only. */ } },
+  get(key: string): string | null { try { return localStorage.getItem(`Graceland.${key}`); } catch { return null; } },
+  set(key: string, value: string | null): void { try { if (value === null) localStorage.removeItem(`Graceland.${key}`); else localStorage.setItem(`Graceland.${key}`, value); } catch { /* Private browsing: this visit only. */ } },
 };
 
 /** fetch that gives up, so a phone out of range does not wait for minutes. */

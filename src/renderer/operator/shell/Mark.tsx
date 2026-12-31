@@ -1,4 +1,4 @@
-/** The Chancel mark: a pointed arch standing on a screen's lower edge. */
+/** The Graceland mark: a pointed arch standing on a screen's lower edge. */
 export const Mark = ({ size = 18 }: { size?: number }) => (
   <svg width={size} height={size} viewBox="0 0 20 20" fill="none" aria-hidden>
     <path d="M3 17V10.5C3 6.4 5.9 3.1 10 1.5c4.1 1.6 7 4.9 7 9V17" stroke="var(--color-ink)" strokeWidth="1.8" />

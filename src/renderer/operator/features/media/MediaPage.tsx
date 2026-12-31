@@ -108,7 +108,7 @@ export function MediaPage() {
         <div className="min-w-0 flex-1 overflow-y-auto p-4">
           {tracks.length > 0 && <Button className="mb-3" onClick={() => void playMusic(tracks)} data-testid="collection-play-music"><Music4 size={15} aria-hidden />{tn(tracks.length, 'Play {n} track as background music', 'Play {n} tracks as background music')}</Button>}
           {list.error ? <LoadError message={list.error} onRetry={list.reload} /> : !list.data ? <Loading /> : !list.data.length ? (
-            filtered ? <Empty title={t('No files match')} body={t('Change the filter or search for something else.')} /> : <Empty title={t('Your library is empty')} body={t('Drop pictures, video or audio anywhere in this window. Chancel keeps its own copy, so slides keep working if you move the original.')}><Button variant="primary" onClick={() => void importMedia()}>{t('Import files…')}</Button></Empty>
+            filtered ? <Empty title={t('No files match')} body={t('Change the filter or search for something else.')} /> : <Empty title={t('Your library is empty')} body={t('Drop pictures, video or audio anywhere in this window. Graceland keeps its own copy, so slides keep working if you move the original.')}><Button variant="primary" onClick={() => void importMedia()}>{t('Import files…')}</Button></Empty>
           ) : (
             <ul aria-label={tn(list.data.length, '{n} file', '{n} files')} className="grid grid-cols-[repeat(auto-fill,minmax(160px,1fr))] gap-3">
               {list.data.map((a) => (

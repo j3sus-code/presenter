@@ -8,7 +8,7 @@ import { act, api } from './api';
 import { importDocs } from './importing';
 import { once } from './once';
 
-/** Picks a file. Chancel's own files come in at once; for PDF and PowerPoint the operator chooses how. */
+/** Picks a file. Graceland's own files come in at once; for PDF and PowerPoint the operator chooses how. */
 export async function importDocument(): Promise<void> {
   if (importing()) { toast.info(t('Another file is still being imported.')); return; }
   // Counting the pages of a large file takes a moment. The window gets the focus back when the file dialog closes.
@@ -20,7 +20,7 @@ export async function importDocument(): Promise<void> {
   clearTimeout(timer);
   toast.dismiss('document');
   if (!doc) return;
-  if (doc.type !== 'chancel') { openDialog({ type: 'document', doc }); return; }
+  if (doc.type !== 'Graceland') { openDialog({ type: 'document', doc }); return; }
   const r = await importDocs(() => api.documents.import({ ticket: doc.ticket, mode: 'editable', pages: null, steps: false }));
   if (r?.ids[0]) await openPresentation(r.ids[0]);
 }

@@ -34,7 +34,7 @@ describe('the IPC surface', () => {
     const a = openApp();
     await a.raw('songs.save', { ...song({ title: 'SECRET TITLE' }), sections: [{ text: 'SECRET LYRICS' }] });
     jest.spyOn(a.core.songs, 'list').mockImplementation(() => { throw new SyntaxError('Unexpected token S, "SECRET LYR"... is not valid JSON'); });
-    expect(await a.raw('songs.list', {})).toEqual({ ok: false, message: 'Something went wrong inside Chancel. The details are in the log file.' });
+    expect(await a.raw('songs.list', {})).toEqual({ ok: false, message: 'Something went wrong inside Graceland. The details are in the log file.' });
     const log = readFileSync(a.core.paths.log, 'utf8');
     expect(log).toContain('songs.list: SyntaxError');
     expect(log).not.toContain('SECRET');

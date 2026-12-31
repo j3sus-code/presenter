@@ -1,4 +1,4 @@
-Chancel includes the software and fonts below, each under its own licence.
+Graceland includes the software and fonts below, each under its own licence.
 Electron and Chromium: see LICENSE.electron.txt and LICENSES.chromium.html where the app is installed.
 World English Bible: public domain. King James Version: public domain, except in the United Kingdom (Crown copyright).
 

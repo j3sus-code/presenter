@@ -202,7 +202,7 @@ function Remote({ view, lost }: { view: RemoteView; lost: boolean }) {
 
 function App() {
   const s = useConnection(connection);
-  if (s.phase === 'pairing') return <Pairing connection={connection} title={t('Remote for Chancel')} churchName={s.churchName} code={s.code} removed={s.removed} />;
+  if (s.phase === 'pairing') return <Pairing connection={connection} title={t('Remote for Graceland')} churchName={s.churchName} code={s.code} removed={s.removed} />;
   return s.view ? <Remote view={s.view} lost={s.phase !== 'connected'} /> : <Waiting />;
 }
 createRoot(document.getElementById('root')!).render(<StrictMode><App /></StrictMode>);

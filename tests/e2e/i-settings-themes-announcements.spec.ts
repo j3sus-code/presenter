@@ -21,8 +21,8 @@ async function announce(op: Page, title: string, o: { from?: string; until?: str
   await expect(op.getByTestId('announcement-save')).toHaveText('Saved');
 }
 
-test('I1 a new key works at once and after a restart; a reserved key is refused; a taken key moves only when confirmed', async ({ chancel }) => {
-  let { op } = chancel;
+test('I1 a new key works at once and after a restart; a reserved key is refused; a taken key moves only when confirmed', async ({ Graceland }) => {
+  let { op } = Graceland;
   await shortcuts(op);
   await record(op, 'Next slide', 'n');
   await expect(op.getByTestId('shortcut-next').getByText('N', { exact: true })).toBeVisible();
@@ -46,7 +46,7 @@ test('I1 a new key works at once and after a restart; a reserved key is refused;
 
   const works = async () => {
     await presentSong(op);
-    const out = await chancel.audience();
+    const out = await Graceland.audience();
     await press(op, 'n');
     await expect(liveStatus(op)).toContainText('Slide 2 of 8');
     await press(op, 'ArrowRight');
@@ -55,8 +55,8 @@ test('I1 a new key works at once and after a restart; a reserved key is refused;
     await expect(out.root).toHaveAttribute('data-screen', 'clear');
   };
   await works();
-  await chancel.restart();
-  op = chancel.op;
+  await Graceland.restart();
+  op = Graceland.op;
   await works();
   await test.step('reset brings the original keys back', async () => {
     await shortcuts(op);
@@ -67,8 +67,8 @@ test('I1 a new key works at once and after a restart; a reserved key is refused;
   });
 });
 
-test('I2 duplicate a built-in theme, edit it, use it for a song and as the default; one click to live can be switched on', async ({ chancel }) => {
-  const { op } = chancel;
+test('I2 duplicate a built-in theme, edit it, use it for a song and as the default; one click to live can be switched on', async ({ Graceland }) => {
+  const { op } = Graceland;
   await goTo(op, 'templates');
   await op.getByRole('button', { name: 'Duplicate Still Waters to edit' }).click();
   await op.getByLabel('Theme name').fill('Deep Red');
@@ -87,7 +87,7 @@ test('I2 duplicate a built-in theme, edit it, use it for a song and as the defau
   await op.getByLabel('Song slides').getByLabel('Theme').selectOption({ label: 'Deep Red' });
   await saveSong(op);
   await op.getByTestId('song-present').click();
-  const out = await chancel.audience();
+  const out = await Graceland.audience();
   await out.shows('Amazing grace!');
   const background = out.page.locator('[data-layer="background"]:not([data-phase="out"]) > div');
   await expect(background).toHaveCSS('background-color', 'rgb(184, 69, 60)');
@@ -106,8 +106,8 @@ test('I2 duplicate a built-in theme, edit it, use it for a song and as the defau
   });
 });
 
-test('I3 scheduled and expired announcements stay out of the loop; the active ones follow each other and start again', async ({ chancel }) => {
-  const { op } = chancel;
+test('I3 scheduled and expired announcements stay out of the loop; the active ones follow each other and start again', async ({ Graceland }) => {
+  const { op } = Graceland;
   await goTo(op, 'announcements');
   await announce(op, 'Picnic', { seconds: 1 });
   await announce(op, 'Bake sale', { seconds: 1, until: localDay(3) });
@@ -132,7 +132,7 @@ test('I3 scheduled and expired announcements stay out of the loop; the active on
   });
   await expect(op.getByTestId('announcements-present-all')).toHaveText('Present all active (2)');
   await op.getByTestId('announcements-present-all').click();
-  const out = await chancel.audience();
+  const out = await Graceland.audience();
   await expect(liveStatus(op)).toContainText('of 2');
   // Watched on the audience window without touching anything, for more than one round.
   const seen: string[] = [];

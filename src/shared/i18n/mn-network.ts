@@ -1,8 +1,8 @@
 /** Texts of the phone pages (remote, speaker view). Kept apart because this file is sent to the phones. Owned by the GUI builder. */
 export const mnNetwork: Record<string, string> = {
   // Connecting
-  'Remote for Chancel': 'Chancel удирдлага', 'Speaker view': 'Номлогчийн дэлгэц', 'Code': 'Код', 'Name of this device': 'Энэ төхөөрөмжийн нэр', 'Connect': 'Холбох', 'Connecting…': 'Холбож байна…', 'Connected': 'Холбогдсон', 'No connection': 'Холболтгүй', 'Trying again…': 'Дахин холбож байна…',
-  'Type the 6 digits shown in Chancel on the computer, under Settings > Phones and livestream.': 'Компьютер дээрх Chancel программын Тохиргоо > Утас ба шууд дамжуулалт хэсэгт байгаа 6 оронтой тоог бичнэ үү.',
+  'Remote for Graceland': 'Graceland удирдлага', 'Speaker view': 'Номлогчийн дэлгэц', 'Code': 'Код', 'Name of this device': 'Энэ төхөөрөмжийн нэр', 'Connect': 'Холбох', 'Connecting…': 'Холбож байна…', 'Connected': 'Холбогдсон', 'No connection': 'Холболтгүй', 'Trying again…': 'Дахин холбож байна…',
+  'Type the 6 digits shown in Graceland on the computer, under Settings > Phones and livestream.': 'Компьютер дээрх Graceland программын Тохиргоо > Утас ба шууд дамжуулалт хэсэгт байгаа 6 оронтой тоог бичнэ үү.',
   'That code is not right. Look at the number on the computer again.': 'Код буруу байна. Компьютер дээрх тоог дахин харна уу.', 'Too many wrong codes. Wait one minute, then try again.': 'Буруу код хэт олон удаа орууллаа. Нэг минут хүлээгээд дахин оролдоно уу.',
   'Too many devices are connected. Remove one on the computer first.': 'Хэт олон төхөөрөмж холбогдсон байна. Эхлээд компьютер дээрээс нэгийг нь хасна уу.', 'The computer does not answer. Check that this device is on the same Wi-Fi.': 'Компьютер хариу өгөхгүй байна. Энэ төхөөрөмж ижил Wi-Fi сүлжээнд байгаа эсэхийг шалгана уу.',
   'Android phone': 'Android утас', 'Android tablet': 'Android таблет', 'Browser': 'Хөтөч',

@@ -16,11 +16,11 @@ async function importFiles(op: Page, files: string[], count: number) {
 }
 
 test.describe('E. Media', () => {
-  test('E1 import a picture, a video and a sound; preview; the originals are untouched and no longer needed; the video plays on the audience window', async ({ chancel }) => {
-    const { op } = chancel;
-    const files = [png(chancel.files, 'cross.png'), mp4(chancel.files, 'clip.mp4'), mp3(chancel.files, 'tone.mp3')];
+  test('E1 import a picture, a video and a sound; preview; the originals are untouched and no longer needed; the video plays on the audience window', async ({ Graceland }) => {
+    const { op } = Graceland;
+    const files = [png(Graceland.files, 'cross.png'), mp4(Graceland.files, 'clip.mp4'), mp3(Graceland.files, 'tone.mp3')];
     const before = files.map(sha256);
-    await chancel.chooseFiles(files);
+    await Graceland.chooseFiles(files);
     await importFiles(op, files, 3);
     expect(files.map(sha256)).toEqual(before);
     // The library keeps its own copy.
@@ -30,12 +30,12 @@ test.describe('E. Media', () => {
       await card(op, 'clip').getByRole('button', { name: 'clip, Video' }).dblclick();
       const video = op.getByTestId('media-preview').locator('video');
       await expect.poll(() => video.evaluate((v) => (v as HTMLVideoElement).currentTime)).toBeGreaterThan(0.3);
-      expect(chancel.audienceOpen()).toBe(false);
+      expect(Graceland.audienceOpen()).toBe(false);
       await op.keyboard.press('Escape');
     });
     await pick(op, 'clip');
     await op.getByTestId('media-present').click();
-    const out = await chancel.audience();
+    const out = await Graceland.audience();
     await expect(clip(out)).toBeVisible();
     await expect.poll(() => clip(out).evaluate((v) => (v as HTMLVideoElement).videoWidth)).toBe(160);
     const first = await at(out);
@@ -73,9 +73,9 @@ test.describe('E. Media', () => {
     });
   });
 
-  test('E2 bad files are refused with a reason and leave nothing behind; a good file in the same batch still arrives', async ({ chancel }) => {
-    const { op } = chancel;
-    const { files: dir } = chancel;
+  test('E2 bad files are refused with a reason and leave nothing behind; a good file in the same batch still arrives', async ({ Graceland }) => {
+    const { op } = Graceland;
+    const { files: dir } = Graceland;
     const whole = mp4(dir, 'whole.mp4', 1);
     const files = [
       text(dir, 'letter.png', 'Dear church, this is only text.'),
@@ -86,7 +86,7 @@ test.describe('E. Media', () => {
       text(dir, 'fine.svg', '<svg xmlns="http://www.w3.org/2000/svg" width="40" height="20"><rect width="40" height="20" fill="#f00"/></svg>'),
     ];
     const before = [...files, whole].map(sha256);
-    await chancel.chooseFiles(files);
+    await Graceland.chooseFiles(files);
     await goTo(op, 'media');
     await op.getByTestId('media-import').click();
     const report = confirmDialog(op);
@@ -102,10 +102,10 @@ test.describe('E. Media', () => {
     expect([...files, whole].map(sha256)).toEqual(before);
   });
 
-  test('E3 media in a presentation: insert, use as background, delete warns where it is used, and what is live cannot be deleted', async ({ chancel }) => {
-    const { op } = chancel;
-    const files = [mp4(chancel.files, 'loop.mp4', 2), png(chancel.files, 'cross.png')];
-    await chancel.chooseFiles(files);
+  test('E3 media in a presentation: insert, use as background, delete warns where it is used, and what is live cannot be deleted', async ({ Graceland }) => {
+    const { op } = Graceland;
+    const files = [mp4(Graceland.files, 'loop.mp4', 2), png(Graceland.files, 'cross.png')];
+    await Graceland.chooseFiles(files);
     await importFiles(op, files, 2);
     await newPresentation(op, 'Welcome');
     await op.getByTestId('tool-insertVideo').click();
@@ -117,7 +117,7 @@ test.describe('E. Media', () => {
     await expect(op.getByLabel('Background type')).toHaveValue('image');
     await saved(op);
     await op.getByTestId('live-go').click();
-    const out = await chancel.audience();
+    const out = await Graceland.audience();
     await expect.poll(() => out.page.locator('[data-layer="background"] img').evaluate((i) => (i as HTMLImageElement).naturalWidth)).toBe(320);
     await expect.poll(() => at(out)).toBeGreaterThan(0.2);
 

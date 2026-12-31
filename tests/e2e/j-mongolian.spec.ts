@@ -3,7 +3,7 @@ import { expect, test } from './support/app';
 import { addSong, endLive, goTo, liveStatus, openSong, openTool, planService, press, saved, startCountdown, tap, thumbs, useLanguage, type PageName } from './support/ui';
 
 /** Latin words the interface may show in Mongolian: names, formats, key names and what the operator typed. */
-const NAMES = /(Holy, Holy, Holy|Amazing Grace|It Is Well with My Soul)|\b(Chancel|English|KJV|WEB|CCLI|King James( Version)?|World English Bible|Public [Dd]omain|Ctrl|Shift|Alt|Esc|Enter|Space|Page (Up|Down)|PDF|PowerPoint|LibreOffice|Wi-Fi|OBS|Google Drive|OneDrive|Dropbox|OpenLyrics|OpenLP|OpenSong|OSIS|Zefania|XML|JSON|MP3|MP4|WebM|FFmpeg|HDMI|TV|USB|Extend|John|bpm|alt\+T|Private networks|Windows|Mac|Cmd)\b/g;
+const NAMES = /(Holy, Holy, Holy|Amazing Grace|It Is Well with My Soul)|\b(Graceland|English|KJV|WEB|CCLI|King James( Version)?|World English Bible|Public [Dd]omain|Ctrl|Shift|Alt|Esc|Enter|Space|Page (Up|Down)|PDF|PowerPoint|LibreOffice|Wi-Fi|OBS|Google Drive|OneDrive|Dropbox|OpenLyrics|OpenLP|OpenSong|OSIS|Zefania|XML|JSON|MP3|MP4|WebM|FFmpeg|HDMI|TV|USB|Extend|John|bpm|alt\+T|Private networks|Windows|Mac|Cmd)\b/g;
 
 /** Everything the page says or would read out that still holds an English word. */
 const leftInEnglish = (op: Page) => op.evaluate((names) => {
@@ -21,8 +21,8 @@ const leftInEnglish = (op: Page) => op.evaluate((names) => {
 }, NAMES.source);
 
 test.describe('J. Mongolian', () => {
-  test('J1 switching the language keeps an unsaved song, turns every page Mongolian and is remembered', async ({ chancel }) => {
-    let { op } = chancel;
+  test('J1 switching the language keeps an unsaved song, turns every page Mongolian and is remembered', async ({ Graceland }) => {
+    let { op } = Graceland;
     await openSong(op, 'Amazing Grace');
     await op.getByLabel('Lyrics of Verse 1').fill('Half finished line');
     await useLanguage(op, 'mn');
@@ -38,14 +38,14 @@ test.describe('J. Mongolian', () => {
       for (const [id, text] of [['live-prev', 'Өмнөх'], ['live-next', 'Дараах'], ['live-black', 'Хар'], ['live-clear', 'Арилгах'], ['live-logo', 'Лого'], ['live-restore', 'Сэргээх'], ['live-end', 'Дуусгах'], ['tool-message', 'Мэдэгдэл'], ['tool-countdown', 'Тоолуур'], ['tool-sermon', 'Номлолын цаг'], ['music-choose', 'Дэвсгэр хөгжим']] as const) await expect(op.getByTestId(id), id).toHaveText(text);
     });
 
-    await chancel.restart();
-    op = chancel.op;
+    await Graceland.restart();
+    op = Graceland.op;
     await expect(op.locator('html')).toHaveAttribute('lang', 'mn');
     await expect(liveStatus(op)).toContainText('Гараагүй');
     await test.step('no page or panel has English left in it', async () => {
       const left: Record<string, string[]> = {};
       // A monitor is called what its maker called it.
-      const monitors = await op.evaluate(async () => (await window.chancel.live.displays()).map((d) => d.label));
+      const monitors = await op.evaluate(async () => (await window.Graceland.live.displays()).map((d) => d.label));
       const look = async (where: string) => { const found = (await leftInEnglish(op)).filter((x) => !monitors.some((m) => m.includes(x) || x.includes(m))); if (found.length) left[where] = found; };
       for (const page of ['home', 'presentations', 'songs', 'bible', 'media', 'templates', 'announcements'] as PageName[]) { await goTo(op, page); await expect(op.locator('main h1, main h2').first()).toBeVisible(); await look(page); }
       await openSong(op, 'Amazing Grace');
@@ -57,8 +57,8 @@ test.describe('J. Mongolian', () => {
     });
   });
 
-  test('J4 the plan of a service made in English has no English left in it, for the ear as well', async ({ chancel }) => {
-    const { op } = chancel;
+  test('J4 the plan of a service made in English has no English left in it, for the ear as well', async ({ Graceland }) => {
+    const { op } = Graceland;
     await useLanguage(op, 'mn');
     await planService(op, 'Өглөөний цуглаан', 'Ням гаргийн цуглаан');
     await addSong(op, 'Holy, Holy, Holy');
@@ -67,8 +67,8 @@ test.describe('J. Mongolian', () => {
     expect(await leftInEnglish(op)).toEqual([]);
   });
 
-  test('J2 a service made in English runs in Mongolian: titles, section names and the countdown reach the audience in Mongolian; headings in both languages are understood', async ({ chancel }) => {
-    const { op } = chancel;
+  test('J2 a service made in English runs in Mongolian: titles, section names and the countdown reach the audience in Mongolian; headings in both languages are understood', async ({ Graceland }) => {
+    const { op } = Graceland;
     await planService(op, 'Morning', 'Sunday service');
     await useLanguage(op, 'mn');
     await goTo(op, 'settings');
@@ -94,7 +94,7 @@ test.describe('J. Mongolian', () => {
     await saved(op);
 
     await startCountdown(op, { length: '5:00' });
-    const out = await chancel.audience();
+    const out = await Graceland.audience();
     await expect(out.countdown).toContainText('Цуглаан эхлэх хүртэл');
 
     await op.getByTestId('service-start').click();
@@ -127,9 +127,9 @@ test.describe('J. Mongolian', () => {
     // What such a computer answers. app.getLocale() stays "en-US" there: Chromium has no Mongolian, as "electron --lang=mn" shows.
     test.use({ launch: { runFirst: `const { app } = require('electron'); app.getPreferredSystemLanguages = () => ['mn-MN', 'en-US']; app.getSystemLocale = () => 'mn-MN';` } });
     // Set before the fixture starts the app: a packaged app takes no code to run first.
-    test.skip(!!process.env.CHANCEL_EXE, 'The answers of a Mongolian computer can only be put into the unpacked app.');
-    test('J3 the very first start is in Mongolian, seeded plan included', async ({ chancel }) => {
-      const { op } = chancel;
+    test.skip(!!process.env.GRACELAND_EXE, 'The answers of a Mongolian computer can only be put into the unpacked app.');
+    test('J3 the very first start is in Mongolian, seeded plan included', async ({ Graceland }) => {
+      const { op } = Graceland;
       await expect(op.locator('html')).toHaveAttribute('lang', 'mn');
       await planService(op, 'Анхны', 'Ням гаргийн цуглаан');
       await expect(op.getByTestId('service-item').first()).toContainText('Нээлт');

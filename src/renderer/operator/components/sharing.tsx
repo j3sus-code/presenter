@@ -65,7 +65,7 @@ export function DeletionQuestion() {
   if (s?.state !== 'asking' || later || showing || busy || !s.deletions.length) return null;
   const putAside = () => useSharing.setState({ later: true });
   return (
-    <AlertFrame open onCancel={putAside} title={t('Delete these here as well?')} body={<><p>{t('They were deleted from the shared library on another computer. That is unusually many, so Chancel asks first.')}</p><DeletionList deletions={s.deletions} /><p>{t('"Keep them" puts them back for everyone. If you delete, a backup is made first.')}</p></>}>
+    <AlertFrame open onCancel={putAside} title={t('Delete these here as well?')} body={<><p>{t('They were deleted from the shared library on another computer. That is unusually many, so Graceland asks first.')}</p><DeletionList deletions={s.deletions} /><p>{t('"Keep them" puts them back for everyone. If you delete, a backup is made first.')}</p></>}>
       <Button size="md" variant="ghost" onClick={putAside} data-testid="sharing-later">{t('Decide later')}</Button>
       <Button size="md" variant="danger" onClick={() => void sharing.answer('delete')} data-testid="sharing-delete">{t('Delete here too')}</Button>
       <Button size="md" variant="primary" autoFocus onClick={() => void sharing.answer('keep')} data-testid="sharing-keep">{t('Keep them')}</Button>

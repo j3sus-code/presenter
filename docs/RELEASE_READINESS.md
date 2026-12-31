@@ -77,7 +77,7 @@ A second physical display · a frozen (not crashed) audience window · sessions 
 
 - The installer is unsigned: Windows will warn. Needs a code-signing certificate.
 - The bundled FFmpeg is GPL-3.0; meet its terms or use an LGPL build.
-- "Chancel" has had no trademark search.
+- "Graceland" has had no trademark search.
 - Electron marks `node:sqlite` as experimental; re-run the integration tests with every Electron upgrade.
 
 ## 0.1.1 (30 December 2026)

@@ -19,14 +19,14 @@ function setVolume(to: number, ms: number): void {
 }
 // Rejected when another command interrupts it; a file that cannot be played raises "error" as well.
 const play = () => { void audio.play().catch(() => undefined); };
-const report = (r: PlayerReport) => window.chancelPlayer.report(r);
+const report = (r: PlayerReport) => window.GracelandPlayer.report(r);
 const progress = () => { if (audio.src) report({ load, type: 'progress', positionSec: audio.currentTime, durationSec: Number.isFinite(audio.duration) ? audio.duration : 0 }); };
 
 for (const name of ['timeupdate', 'seeked', 'loadedmetadata'] as const) audio.addEventListener(name, progress);
 audio.addEventListener('ended', () => report({ load, type: 'ended' }));
 audio.addEventListener('error', () => { if (audio.hasAttribute('src')) report({ load, type: 'error' }); });
 
-window.chancelPlayer.onCommand((c) => {
+window.GracelandPlayer.onCommand((c) => {
   switch (c.type) {
     case 'load':
       load = c.load;
@@ -42,4 +42,4 @@ window.chancelPlayer.onCommand((c) => {
     case 'unload': clearInterval(ramp); audio.pause(); audio.removeAttribute('src'); audio.load(); break;
   }
 });
-window.chancelPlayer.ready();
+window.GracelandPlayer.ready();

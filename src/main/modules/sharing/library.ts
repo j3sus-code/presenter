@@ -19,7 +19,7 @@ export const mediaDataSchema = z.object({
 });
 export type MediaData = z.infer<typeof mediaDataSchema>;
 export interface LocalDeps { db: Database; songs: Songs; presentations: Presentations; services: Services; announcements: Announcements; themes: Themes; media: Media; bible: Bible }
-export interface Local { hash: string; name: string; /** Came with Chancel, never edited. */ sample: boolean }
+export interface Local { hash: string; name: string; /** Came with Graceland, never edited. */ sample: boolean }
 
 const SCHEMAS = { songs: songSchema, presentations: presentationSchema, services: serviceSchema, announcements: announcementSchema, themes: themeSchema, media: mediaDataSchema } as const;
 const TABLES = { songs: 'songs', presentations: 'presentations', services: 'services', announcements: 'announcements', themes: 'themes' } as const;

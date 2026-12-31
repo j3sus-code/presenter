@@ -114,13 +114,13 @@ export class Network {
   private start(port: number, thisComputerOnly: boolean): void {
     try { this.files = this.d.files(); } catch (e) {
       this.d.onError(e);
-      this.problem = t('The pages for phones are missing from this version. Install Chancel again.');
+      this.problem = t('The pages for phones are missing from this version. Install Graceland again.');
       return;
     }
     this.access.renewCode();
     this.hosts = ownHosts(networkInterfaces());
     const deps: RequestDeps = {
-      access: this.access, port: () => port, hosts: () => this.hosts, files: this.files, hello: () => ({ app: 'chancel', language: language(), churchName: this.d.settings().churchName }),
+      access: this.access, port: () => port, hosts: () => this.hosts, files: this.files, hello: () => ({ app: 'Graceland', language: language(), churchName: this.d.settings().churchName }),
       command: (c) => this.command(c), paired: () => { this.changed(); },
     };
     const server = createServer({ maxHeaderSize: 8192, headersTimeout: 5000, requestTimeout: 8000, keepAliveTimeout: 5000, connectionsCheckingInterval: 2000 }, (req, res) => { this.receive(deps, req, res).catch(() => { req.socket.destroy(); }); });

@@ -59,7 +59,7 @@ export const commands = {
   newSong: cmd(() => t('New song'), () => go('songs', 'new')),
   open: cmd(() => t('Open…'), () => openDialog({ type: 'open' }), { keys: ['Ctrl+O'] }),
   save: cmd(() => t('Save'), save, { keys: ['Ctrl+S'], enabled: () => !!activeGuard() || (store()?.use.getState().status ?? 'saved') !== 'saved' }),
-  importPresentation: cmd(() => t('Presentation (.chancel, PDF, PowerPoint)…'), importDocument),
+  importPresentation: cmd(() => t('Presentation (.Graceland, PDF, PowerPoint)…'), importDocument),
   importSongs: cmd(() => t('Songs (text, OpenLyrics, OpenLP)…'), () => opened('songs', importDocs(api.songs.import))),
   importService: cmd(() => t('Service…'), () => opened('services', importDocs(api.services.import))),
   importTheme: cmd(() => t('Theme…'), async () => { if (await importDocs(api.themes.import)) await go('templates'); }),
@@ -67,7 +67,7 @@ export const commands = {
   exportService: cmd(() => t('Service…'), async () => { if (await serviceDoc.flush()) await exported(api.services.export(serviceDoc.get()!.id)); }, { enabled: () => !!serviceDoc.get() && onPage('services') }),
   exportSong: cmd(() => t('Song…'), () => exported(api.songs.export([useNav.getState().ids.songs!])), { enabled: () => onPage('songs') && !!useNav.getState().ids.songs && useNav.getState().ids.songs !== 'new' }),
   exportTheme: cmd(() => t('Theme…'), () => exported(api.themes.export(useNav.getState().ids.templates!)), { enabled: () => onPage('templates') && !!useNav.getState().ids.templates }),
-  quit: cmd(() => (useData.getState().info?.platform === 'darwin' ? t('Quit Chancel') : t('Exit')), () => api.app.quit(), { keys: ['Ctrl+Q'] }),
+  quit: cmd(() => (useData.getState().info?.platform === 'darwin' ? t('Quit Graceland') : t('Exit')), () => api.app.quit(), { keys: ['Ctrl+Q'] }),
 
   undo: cmd(() => t('Undo'), () => store()?.undo(), { keys: ['Ctrl+Z'], enabled: () => !!store()?.use.getState().past.length }),
   redo: cmd(() => t('Redo'), () => store()?.redo(), { keys: ['Ctrl+Y', 'Ctrl+Shift+Z'], enabled: () => !!store()?.use.getState().future.length }),
@@ -155,7 +155,7 @@ export const commands = {
 
   guide: cmd(() => t('User guide'), () => attempt(api.app.openUserGuide()), { keys: ['F1'] }),
   shortcuts: cmd(() => t('Keyboard shortcuts'), () => openDialog({ type: 'shortcuts' }), { keys: ['Ctrl+Slash'] }),
-  about: cmd(() => t('About Chancel'), () => go('settings', 'about')),
+  about: cmd(() => t('About Graceland'), () => go('settings', 'about')),
 } satisfies Record<string, Command>;
 export type CommandId = keyof typeof commands;
 

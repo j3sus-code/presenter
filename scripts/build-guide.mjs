@@ -25,7 +25,7 @@ h1{font-size:26px;line-height:1.25;margin:0 0 1rem}h2{font-size:18px;margin:2rem
 table{border-collapse:collapse;width:100%}th,td{text-align:left;vertical-align:top;padding:.45rem .75rem .45rem 0;border-bottom:1px solid #343a40}th{color:#a2a8ae;font-weight:500}
 code{background:#23272b;padding:.1em .35em;border-radius:4px}li{margin:.25rem 0}
 `;
-for (const [lang, dir, file, title] of [['en', 'docs', 'user-guide.html', 'Chancel guide'], ['mn', 'docs/mn', 'user-guide.mn.html', 'Chancel-ийн заавар']]) {
+for (const [lang, dir, file, title] of [['en', 'docs', 'user-guide.html', 'Graceland guide'], ['mn', 'docs/mn', 'user-guide.mn.html', 'Graceland-ийн заавар']]) {
   const body = ['OPERATOR_GUIDE', 'USER_GUIDE', 'KEYBOARD_SHORTCUTS'].map((f) => `<section>${html(readFileSync(join(root, dir, `${f}.md`), 'utf8'))}</section>`).join('\n');
   writeFileSync(join(root, 'resources/guide', file), `<!doctype html>
 <html lang="${lang}"><head><meta charset="utf-8"><title>${title}</title>

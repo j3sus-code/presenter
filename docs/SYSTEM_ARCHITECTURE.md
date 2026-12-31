@@ -1,6 +1,6 @@
 # System architecture
 
-Chancel is a single-process-tree Electron app. No server, no account, no network needed.
+Graceland is a single-process-tree Electron app. No server, no account, no network needed.
 
 ```
 Operator window (React)  --invoke-->  Main process  --frames-->  Audience window (React)

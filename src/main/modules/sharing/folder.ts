@@ -8,9 +8,9 @@ import { z } from 'zod';
 import { sharedAreas, type SharedArea } from '../../../shared/sharing';
 import { codeOf } from '../../core/errors';
 
-export const FOLDER_NAME = 'Chancel shared library';
+export const FOLDER_NAME = 'Graceland shared library';
 export const FORMAT_VERSION = 1;
-const MARKER = 'chancel-share.json';
+const MARKER = 'Graceland-share.json';
 const MAX_ITEM = 32 * 1024 * 1024;
 const MAX_FILES = 50_000;
 
@@ -18,7 +18,7 @@ const MAX_FILES = 50_000;
 export const safeId = (id: string): boolean => /^[A-Za-z0-9_-]{1,64}$/.test(id) && !/^(con|prn|aux|nul|com\d|lpt\d)$/i.test(id);
 const shareId = z.string().refine(safeId);
 const hash = z.string().regex(/^[0-9a-f]{64}$/);
-const markerSchema = z.object({ format: z.literal('chancel-share'), version: z.number().int().min(1), id: shareId });
+const markerSchema = z.object({ format: z.union([z.literal('Graceland-share'), z.literal('Chancel-share')]), version: z.number().int().min(1), id: shareId });
 const itemSchema = z.object({ area: z.enum(sharedAreas), id: shareId, updatedAt: z.string().max(40), by: z.string().max(64), deleted: z.boolean(), data: z.unknown(), seen: z.array(hash).max(1000).default([]) });
 export type Item = z.infer<typeof itemSchema>;
 const computerSchema = z.object({ name: z.string().trim().min(1).max(60), lastSeen: z.string().max(40), version: z.string().max(40) });
@@ -49,7 +49,7 @@ export class ShareFolder {
   async create(): Promise<Look> {
     // Not recursive: a drive that has just gone must not be made up again as an empty folder.
     await mkdir(this.root).catch((e: unknown) => { if (codeOf(e) !== 'EEXIST') throw e; });
-    try { await writeFile(join(this.root, MARKER), JSON.stringify({ format: 'chancel-share', version: FORMAT_VERSION, id: randomUUID() }), { flag: 'wx', flush: true }); } catch (e) { if (codeOf(e) !== 'EEXIST') throw e; }
+    try { await writeFile(join(this.root, MARKER), JSON.stringify({ format: 'Graceland-share', version: FORMAT_VERSION, id: randomUUID() }), { flag: 'wx', flush: true }); } catch (e) { if (codeOf(e) !== 'EEXIST') throw e; }
     return this.look();
   }
 

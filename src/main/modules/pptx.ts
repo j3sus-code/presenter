@@ -38,7 +38,7 @@ export interface PptxOptions {
 }
 export interface DeckInfo { slides: { hidden: boolean; title: string; notes: string }[] }
 
-/** What Chancel leaves out, for the report after an import. */
+/** What Graceland leaves out, for the report after an import. */
 const LEFT_OUT = {
   slide: (n: number) => tn(n, '{n} slide that could not be read', '{n} slides that could not be read'),
   animation: (n: number) => tn(n, '{n} animation', '{n} animations'),

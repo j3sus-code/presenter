@@ -12,7 +12,7 @@ afterEach(() => setLanguage('en'));
 const audio = async (a: ReturnType<typeof openApp>, name = 'Pad.mp3') => (await a.core.media.import([{ path: makeAudio(join(tempDir(), name)) }])).imported[0]!;
 
 test('a library made by 0.1 opens with everything in it, and a copy is kept', () => {
-  const dir = tempDir(); const file = join(dir, 'chancel.db');
+  const dir = tempDir(); const file = join(dir, 'graceland.db');
   const old = new DatabaseSync(file);
   old.exec(MIGRATIONS[0]!);
   old.exec(`PRAGMA user_version = 1;
@@ -42,7 +42,7 @@ test('a library made by 0.1 opens with everything in it, and a copy is kept', ()
 });
 
 test('a library made by 0.2 opens unchanged', () => {
-  const dir = tempDir(); const file = join(dir, 'chancel.db');
+  const dir = tempDir(); const file = join(dir, 'graceland.db');
   const old = new DatabaseSync(file); for (const m of MIGRATIONS.slice(0, 2)) old.exec(m);
   old.exec(`PRAGMA user_version = 2; INSERT INTO songs VALUES ('s', 'Дуу', '', '', '', '', NULL, '', 1, NULL, 'дуу', 'дуу уг', '2025', '2025'); INSERT INTO song_sections VALUES ('s', 'v', 0, 'verse', 'Verse 1', 'үг', 'word');`); old.close();
   const c = openCore(dir, { ffmpeg: false });
@@ -154,7 +154,7 @@ test('a service file carries readings with an end, translations and background m
   ]));
   expect(a.core.media.usage(pad.id)).toEqual(['Sunday (service)']);
   expect(a.core.playlists.service(original.id).warnings).toEqual(['Reading: a piece of its background music has been deleted.', 'Prayer: a piece of its background music has been deleted.']);
-  const file = join(tempDir(), 's.chancel'); a.dialogs.save = file; await a.call('services.export', original.id);
+  const file = join(tempDir(), 's.Graceland'); a.dialogs.save = file; await a.call('services.export', original.id);
   b.dialogs.open = [file];
   const r = (await b.call('services.import'))!;
   expect(r.warnings).toEqual(['One media file is missing from the import and was left out.']);

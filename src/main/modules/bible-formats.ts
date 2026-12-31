@@ -12,12 +12,12 @@ const YIELD_EVERY = 20_000;
 
 type Books = Map<number, { name: string; verses: Map<number, Map<number, string>> }>;
 
-/** Chancel JSON, OSIS XML or Zefania XML. Pauses regularly so a live service is never held up. */
+/** Graceland JSON, OSIS XML or Zefania XML. Pauses regularly so a live service is never held up. */
 export async function parseBible(buf: Buffer, fallbackName: string): Promise<BibleFile> {
   const text = decodeText(buf);
   if (/^\s*\{/.test(text)) {
     const parsed = bibleFileSchema.safeParse(parseJson(text, t('This Bible file')));
-    if (!parsed.success) throw new UserError(t('This JSON file is not in Chancel’s Bible format.'));
+    if (!parsed.success) throw new UserError(t('This JSON file is not in Graceland’s Bible format.'));
     return parsed.data;
   }
   const head = text.slice(0, 4000);
@@ -25,11 +25,11 @@ export async function parseBible(buf: Buffer, fallbackName: string): Promise<Bib
   const meta = { code: '', name: '', language: '', copyright: '' };
   if (/<(\w+:)?osis[\s>]/i.test(head)) await readOsis(text, books, meta);
   else if (/<XMLBIBLE[\s>]/i.test(head)) await readZefania(text, books, meta);
-  else throw new UserError(t('This file is not a Bible that Chancel can read. Use Chancel JSON, OSIS XML or Zefania XML.'));
+  else throw new UserError(t('This file is not a Bible that Graceland can read. Use Graceland JSON, OSIS XML or Zefania XML.'));
   if (!books.size) throw new UserError(t('No verses were found in that file.'));
   const name = (meta.name || fallbackName).trim().slice(0, 200) || t('Imported Bible');
   const result = bibleFileSchema.safeParse({
-    format: 'chancel-bible', version: 1, name, code: (meta.code || name.split(/\s+/).map((w) => w[0]).join('')).trim().slice(0, 20) || 'BIBLE', language: meta.language.trim().slice(0, 40), copyright: meta.copyright.trim().slice(0, 2000),
+    format: 'Graceland-bible', version: 1, name, code: (meta.code || name.split(/\s+/).map((w) => w[0]).join('')).trim().slice(0, 20) || 'BIBLE', language: meta.language.trim().slice(0, 40), copyright: meta.copyright.trim().slice(0, 2000),
     books: [...books].sort(([a], [b]) => a - b).map(([number, b]) => ({
       number, name: b.name,
       chapters: dense(b.verses).map((c) => dense(c ?? new Map<number, string>()).map((v) => (v ?? '').replace(/\s+/g, ' ').trim())),

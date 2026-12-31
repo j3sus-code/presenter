@@ -146,7 +146,7 @@ export function createCore(o: CoreOptions) {
     onStatus: (s) => emit('network.status', s), onError: (e) => log.error('The web server failed', e),
   });
   const sharing = new Sharing({
-    db, paths, log, backups, live, music, songs, presentations, services, announcements, themes, media, bible, version: o.version ?? '', hostName: o.hostName ?? 'Chancel', automatic: o.automaticSync,
+    db, paths, log, backups, live, music, songs, presentations, services, announcements, themes, media, bible, version: o.version ?? '', hostName: o.hostName ?? 'Graceland', automatic: o.automaticSync,
     // Not through emit(): what came from the folder need not be sent back at once.
     onStatus: (s) => emit('sharing.status', s), onChanged: (areas) => o.emit?.('data.changed', { areas }),
   });

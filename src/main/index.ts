@@ -24,12 +24,18 @@ const mac = process.platform === 'darwin';
 const resources = app.isPackaged ? process.resourcesPath : join(app.getAppPath(), 'resources');
 const icon = join(resources, 'icon.png');
 
-app.setName('Chancel');
-if (process.env.CHANCEL_DATA_DIR) {
-  const dir = resolve(process.env.CHANCEL_DATA_DIR);
+app.setName('Graceland');
+if (process.env.GRACELAND_DATA_DIR) {
+  const dir = resolve(process.env.GRACELAND_DATA_DIR);
   mkdirSync(dir, { recursive: true });
-  // Also separates the single-instance lock, so each data folder has its own.
   app.setPath('userData', dir);
+} else {
+  // Migrate data from the old "Chancel" directory if it exists and the new one does not.
+  const oldDir = join(app.getPath('userData'), '..', 'Chancel');
+  const newDir = app.getPath('userData');
+  if (existsSync(oldDir) && !existsSync(join(newDir, 'graceland.db'))) {
+    try { renameSync(oldDir, newDir); } catch { /* new dir may already exist; user restores from backup */ }
+  }
 }
 // Clips must start with sound when the operator goes live, without a click in the audience window.
 app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required');
@@ -65,9 +71,9 @@ function openCore(): AppCore {
   try { return make(); } catch (e) {
     if (e instanceof UserError) throw e;
     // A damaged library must not lock a church out on Sunday; the file itself is always kept.
-    const file = join(dataDir, 'chancel.db');
+    const file = join(dataDir, 'graceland.db');
     const choice = dialog.showMessageBoxSync({
-      type: 'error', title: 'Chancel', message: t('The library could not be opened.'), detail: `${toUserMessage(e)}\n\n${t('You can start with an empty library and then restore a backup. The damaged file is kept in the data folder.')}`,
+      type: 'error', title: 'Graceland', message: t('The library could not be opened.'), detail: `${toUserMessage(e)}\n\n${t('You can start with an empty library and then restore a backup. The damaged file is kept in the data folder.')}`,
       buttons: [t('Quit'), t('Start with an empty library')], defaultId: 0, cancelId: 0, noLink: true,
     });
     if (choice !== 1) { app.exit(1); throw e; }
@@ -80,7 +86,7 @@ function openCore(): AppCore {
 function start(): void {
   secureSession();
   const c = (core = openCore());
-  c.log.info(`Chancel ${app.getVersion()} started on ${process.platform}`);
+  c.log.info(`Graceland ${app.getVersion()} started on ${process.platform}`);
   handleSchemes({ renderer: join(import.meta.dirname, '../renderer'), guide: join(resources, 'guide') }, c.media, (e) => c.log.error('media protocol', e));
 
   const output = new OutputWindow({
@@ -130,7 +136,7 @@ function start(): void {
 
 function createOperatorWindow(c: AppCore): BrowserWindow {
   const w = new BrowserWindow({
-    width: 1440, height: 900, minWidth: 1100, minHeight: 700, show: false, title: 'Chancel', backgroundColor: '#111315', ...(existsSync(icon) && { icon }),
+    width: 1440, height: 900, minWidth: 1100, minHeight: 700, show: false, title: 'Graceland', backgroundColor: '#111315', ...(existsSync(icon) && { icon }),
     ...(mac ? { titleBarStyle: 'hiddenInset' as const } : { titleBarStyle: 'hidden' as const, titleBarOverlay: { color: '#191c1f', symbolColor: '#eceae4', height: 40 } }),
     webPreferences: { ...SECURE_PREFERENCES, preload: join(import.meta.dirname, '../preload/operator.js') },
   });
@@ -140,7 +146,7 @@ function createOperatorWindow(c: AppCore): BrowserWindow {
     if (quitting || !c.live.state.live) return;
     e.preventDefault();
     void dialog.showMessageBox(w, {
-      type: 'warning', title: 'Chancel', message: t('A presentation is live.'), detail: t('Closing Chancel will end it and the audience screen will go dark.'),
+      type: 'warning', title: 'Graceland', message: t('A presentation is live.'), detail: t('Closing Graceland will end it and the audience screen will go dark.'),
       buttons: [t('Keep presenting'), t('End and close')], defaultId: 0, cancelId: 0, noLink: true,
     }).then(({ response }) => { if (response === 1) { quitting = true; app.quit(); } });
   });
@@ -189,7 +195,7 @@ function createShell(list: () => ReturnType<DisplayManager['list']>): Shell {
       const page = [`user-guide.${language()}.html`, 'user-guide.html'].find((name) => existsSync(join(resources, 'guide', name)));
       if (!page) throw new UserError(t('The user guide is not included in this version.'));
       if (guide && !guide.isDestroyed()) { guide.focus(); return; }
-      guide = new BrowserWindow({ width: 980, height: 820, title: t('Chancel user guide'), backgroundColor: '#ffffff', autoHideMenuBar: true, webPreferences: SECURE_PREFERENCES });
+      guide = new BrowserWindow({ width: 980, height: 820, title: t('Graceland user guide'), backgroundColor: '#ffffff', autoHideMenuBar: true, webPreferences: SECURE_PREFERENCES });
       guide.removeMenu();
       lockDown(guide.webContents);
       guide.on('closed', () => { guide = null; });
@@ -212,6 +218,6 @@ function setMenu(): void {
 }
 
 function fatal(e: unknown): void {
-  dialog.showErrorBox(t('Chancel could not start'), toUserMessage(e));
+  dialog.showErrorBox(t('Graceland could not start'), toUserMessage(e));
   app.exit(1);
 }

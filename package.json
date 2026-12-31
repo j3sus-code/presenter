@@ -1,9 +1,9 @@
 {
-  "name": "chancel",
-  "productName": "Chancel",
+  "name": "graceland",
+  "productName": "Graceland",
   "version": "0.3.1",
   "description": "Offline-first church presentation and worship management for the desktop",
-  "author": "Chancel contributors",
+  "author": "Graceland contributors",
   "license": "MIT",
   "private": true,
   "main": "out/main/index.js",

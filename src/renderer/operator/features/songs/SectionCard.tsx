@@ -16,7 +16,7 @@ export function nextLabel(kind: SongSection['kind'], sections: SongSection[]): s
   const n = sections.filter((s) => s.kind === kind).length + 1;
   return sectionLabel(kind, kind === 'verse' || n > 1 ? n : null);
 }
-/** A name Chancel gave follows the kind; a name somebody typed stays. */
+/** A name Graceland gave follows the kind; a name somebody typed stays. */
 function renamed(s: SongSection, kind: SongSection['kind']): string {
   const n = /\d+/.exec(s.label)?.[0];
   const own = sectionLabel(s.kind, n ? Number(n) : null);

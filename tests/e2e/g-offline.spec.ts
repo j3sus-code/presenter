@@ -5,8 +5,8 @@ test.use({ launch: { offline: true } });
 
 interface Net { sockets: string[]; requests: string[] }
 
-test('G1 songs, Bible, presenting, saving and reopening with no network, and nothing even tries to use it', async ({ chancel }) => {
-  const watch = () => chancel.app.evaluate(({ session }) => {
+test('G1 songs, Bible, presenting, saving and reopening with no network, and nothing even tries to use it', async ({ Graceland }) => {
+  const watch = () => Graceland.app.evaluate(({ session }) => {
     session.defaultSession.enableNetworkEmulation({ offline: true });
     const log: Net = { sockets: [], requests: [] };
     (globalThis as unknown as { net: Net }).net = log;
@@ -19,30 +19,30 @@ test('G1 songs, Bible, presenting, saving and reopening with no network, and not
     session.defaultSession.webRequest.onErrorOccurred(note);
     session.defaultSession.webRequest.onCompleted(note);
   });
-  const attempts = () => chancel.app.evaluate(() => (globalThis as unknown as { net: Net }).net);
+  const attempts = () => Graceland.app.evaluate(() => (globalThis as unknown as { net: Net }).net);
   await watch();
-  let { op } = chancel;
+  let { op } = Graceland;
   await newSong(op, 'No signal', 'Even here\nYou are near');
   await openBible(op);
   await lookUp(op, 'Psalm 121');
   await op.getByTestId('bible-present').click();
-  const out = await chancel.audience();
+  const out = await Graceland.audience();
   await out.shows('I will lift up');
   await press(op, 'ArrowRight');
   await expect(liveStatus(op)).toContainText('Slide 2 of');
   for (const page of ['home', 'services', 'presentations', 'songs', 'media', 'templates', 'announcements', 'settings'] as const) await goTo(op, page);
   expect(await attempts()).toEqual({ sockets: [], requests: [] });
 
-  await chancel.restart();
+  await Graceland.restart();
   await watch();
-  op = chancel.op;
+  op = Graceland.op;
   await openSong(op, 'No signal');
   await op.getByTestId('song-present').click();
-  await (await chancel.audience()).shows('Even here\nYou are near');
+  await (await Graceland.audience()).shows('Even here\nYou are near');
   expect(await attempts()).toEqual({ sockets: [], requests: [] });
 
   await test.step('the watchers do notice an attempt, and the app stops it', async () => {
-    await chancel.app.evaluate(async () => {
+    await Graceland.app.evaluate(async () => {
       const socket = process.getBuiltinModule('node:net').connect(9, '127.0.0.1');
       await new Promise<void>((done) => { socket.once('error', () => done()); socket.once('connect', () => { socket.destroy(); done(); }); });
     });
@@ -52,11 +52,11 @@ test('G1 songs, Bible, presenting, saving and reopening with no network, and not
 
 test.describe('with the network available', () => {
   test.use({ launch: { offline: false } });
-  test('G2 http, https and WebSocket are refused in both windows and in the session itself', async ({ chancel }) => {
-    const { op } = chancel;
+  test('G2 http, https and WebSocket are refused in both windows and in the session itself', async ({ Graceland }) => {
+    const { op } = Graceland;
     await op.getByTestId('output-status').click();
     await op.getByTestId('output-toggle').click();
-    const out = await chancel.audience();
+    const out = await Graceland.audience();
     for (const page of [op, out.page]) {
       const results = await page.evaluate(async () => {
         const load = (url: string) => new Promise<string>((done) => { const i = new Image(); i.onload = () => done('loaded'); i.onerror = () => done('refused'); i.src = url; });
@@ -67,7 +67,7 @@ test.describe('with the network available', () => {
       expect(results).toEqual(Array(6).fill('refused'));
     }
     // Without the page's content policy in the way: a window that belongs to no page of the app.
-    const code = await chancel.app.evaluate(async ({ BrowserWindow }) => {
+    const code = await Graceland.app.evaluate(async ({ BrowserWindow }) => {
       const w = new BrowserWindow({ show: false });
       const result = await w.loadURL('https://example.com/').then(() => 'loaded', (e: { code?: string }) => e.code ?? 'failed');
       w.destroy();

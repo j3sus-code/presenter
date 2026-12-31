@@ -178,7 +178,7 @@ export class Media {
     if (known && existsSync(join(this.paths.media, known.file_name))) return this.find(known.id)!;
 
     const plan = await this.plan(source, family, head, info.size);
-    if (as && plan.convert) throw new UserError(t('This is not a picture, video or sound file that Chancel can use.'));
+    if (as && plan.convert) throw new UserError(t('This is not a picture, video or sound file that Graceland can use.'));
     const key = uid();
     const fileName = `${key}.${plan.format.ext}`;
     // Everything is made in the temporary folder, which is emptied at each start, and moved over together with the entry.
@@ -224,7 +224,7 @@ export class Media {
     if (IMAGE_FAMILIES.includes(family)) return this.planImage(source, family, head, size, input);
     const direct = family === 'mp4' ? FORMATS.mp4 : family === 'webm' ? FORMATS.webm : family === 'mp3' ? FORMATS.mp3 : family === 'wav' ? FORMATS.wav : family === 'ogg' ? FORMATS.ogg : family === 'flac' ? FORMATS.flac : family === 'aac' ? FORMATS.aac : null;
     if (!this.ffmpeg.available) {
-      if (!direct) throw new UserError(t('This file type needs the bundled converter, which is missing. Reinstall Chancel to repair it.'));
+      if (!direct) throw new UserError(t('This file type needs the bundled converter, which is missing. Reinstall Graceland to repair it.'));
       return { type: direct.mime.startsWith('video') ? 'video' : 'audio', format: direct, convert: null, width: null, height: null, durationSec: null, thumbFilter: null };
     }
     const p = await this.ffmpeg.probe(source);

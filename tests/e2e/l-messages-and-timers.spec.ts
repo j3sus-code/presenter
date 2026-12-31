@@ -5,15 +5,15 @@ import { expect, test } from './support/app';
 import { mp3, png } from './support/media';
 import { clockIn, closePanel, endLive, goTo, liveStatus, openSong, openTool, pastGuard, planService, presentSong, press, showMessage, startCountdown, startSermonTimer, tap, thumbs, tool } from './support/ui';
 
-const live = (op: Page) => op.evaluate(() => window.chancel.live.state());
+const live = (op: Page) => op.evaluate(() => window.Graceland.live.state());
 const CAR = 'Car 1234, please move';
 const two = (n: number) => String(n).padStart(2, '0');
 
 test.describe('L. Messages and timers', () => {
-  test('L1 a message over a song: stays through slides, black hides it, logo and clear do not, goes by itself; ready-made texts; moving text', async ({ chancel }) => {
-    const { op } = chancel;
+  test('L1 a message over a song: stays through slides, black hides it, logo and clear do not, goes by itself; ready-made texts; moving text', async ({ Graceland }) => {
+    const { op } = Graceland;
     await presentSong(op);
-    const out = await chancel.audience();
+    const out = await Graceland.audience();
     await out.shows('Amazing grace!');
     await showMessage(op, CAR, '10 s');
     const shownAt = Date.now();
@@ -53,7 +53,7 @@ test.describe('L. Messages and timers', () => {
       await op.getByTestId('live-clear').click();
       await expect(out.root).toHaveAttribute('data-screen', 'clear');
       await expect(out.message).toBeVisible();
-      await op.evaluate(async (path) => { const r = await window.chancel.media.importPaths([path]); await window.chancel.settings.update({ logoMediaId: r.imported[0]!.id }); }, png(chancel.files, 'logo.png', 'blue'));
+      await op.evaluate(async (path) => { const r = await window.Graceland.media.importPaths([path]); await window.Graceland.settings.update({ logoMediaId: r.imported[0]!.id }); }, png(Graceland.files, 'logo.png', 'blue'));
       await op.getByTestId('live-logo').click();
       await expect(out.page.getByTestId('logo')).toHaveAttribute('data-on', 'true');
       await expect(out.message).toBeVisible();
@@ -78,10 +78,10 @@ test.describe('L. Messages and timers', () => {
     });
   });
 
-  test('L2 typing a message never reaches the live keys, and Enter twice shows one message', async ({ chancel }) => {
-    const { op } = chancel;
+  test('L2 typing a message never reaches the live keys, and Enter twice shows one message', async ({ Graceland }) => {
+    const { op } = Graceland;
     await presentSong(op);
-    const out = await chancel.audience();
+    const out = await Graceland.audience();
     await tap(op, 'next');
     await op.keyboard.press('Control+Shift+M');
     await expect(op.getByTestId('message-text')).toBeFocused();
@@ -105,8 +105,8 @@ test.describe('L. Messages and timers', () => {
     });
   });
 
-  test('L7 pressing Enter twice in a panel does what the panel says and nothing else: nothing goes live and the song stays on its slide', async ({ chancel }) => {
-    const { op } = chancel;
+  test('L7 pressing Enter twice in a panel does what the panel says and nothing else: nothing goes live and the song stays on its slide', async ({ Graceland }) => {
+    const { op } = Graceland;
     const twice = async (text: string) => {
       await tool(op, 'message').click();
       await op.getByTestId('message-text').fill(text);
@@ -138,10 +138,10 @@ test.describe('L. Messages and timers', () => {
     }
   });
 
-  test('L8 an open panel does not stop the clicker or Black; typing in it does, a question does, and Enter never sends', async ({ chancel }) => {
-    const { op } = chancel;
+  test('L8 an open panel does not stop the clicker or Black; typing in it does, a question does, and Enter never sends', async ({ Graceland }) => {
+    const { op } = Graceland;
     await presentSong(op);
-    const out = await chancel.audience();
+    const out = await Graceland.audience();
     let at = 1;
     for (const name of ['message', 'countdown', 'sermon'] as const) {
       await tool(op, name).click();
@@ -182,8 +182,8 @@ test.describe('L. Messages and timers', () => {
     await expect(liveStatus(op)).toContainText(`Slide ${at + 1} of 8`);
   });
 
-  test('L9 the button of a message stays in charge after Enter, however long the second Enter takes; so it does after Take down', async ({ chancel }) => {
-    const { op } = chancel;
+  test('L9 the button of a message stays in charge after Enter, however long the second Enter takes; so it does after Take down', async ({ Graceland }) => {
+    const { op } = Graceland;
     await presentSong(op);
     const { index } = await live(op);
     for (const gap of [80, 300, 800]) {
@@ -207,11 +207,11 @@ test.describe('L. Messages and timers', () => {
     expect((await live(op)).index, 'after Take down').toBe(index);
   });
 
-  test('L3 a countdown before the service: opens the window, message over it, minutes, pause, closing words; going live ends it', async ({ chancel }) => {
-    const { op } = chancel;
-    expect(chancel.audienceOpen()).toBe(false);
+  test('L3 a countdown before the service: opens the window, message over it, minutes, pause, closing words; going live ends it', async ({ Graceland }) => {
+    const { op } = Graceland;
+    expect(Graceland.audienceOpen()).toBe(false);
     await showMessage(op, 'Doors open', 'Until taken down');
-    const out = await chancel.audience();
+    const out = await Graceland.audience();
     await expect(out.message).toBeVisible();
     await expect(out.root).toHaveAttribute('data-live', 'false');
     await startCountdown(op, { length: '4:30', label: 'We begin in', done: 'Welcome, everyone' });
@@ -257,11 +257,11 @@ test.describe('L. Messages and timers', () => {
     await expect(out.message).toBeVisible();
   });
 
-  test('L4 a corner countdown over the slides goes away at zero; one until a time of day, also from the service plan', async ({ chancel }) => {
-    const { op } = chancel;
+  test('L4 a corner countdown over the slides goes away at zero; one until a time of day, also from the service plan', async ({ Graceland }) => {
+    const { op } = Graceland;
     // Long enough for a slow computer to open the audience window and put the song on air.
     await startCountdown(op, { length: '0:15', label: 'Break', corner: true });
-    const out = await chancel.audience();
+    const out = await Graceland.audience();
     await presentSong(op);
     await out.shows('Amazing grace!');
     await expect(out.countdown).toHaveAttribute('data-mode', 'corner');
@@ -304,10 +304,10 @@ test.describe('L. Messages and timers', () => {
     });
   });
 
-  test('L5 the sermon timer warns, counts over time, survives a reload, and the audience window never hears of it', async ({ chancel }) => {
-    const { op } = chancel;
+  test('L5 the sermon timer warns, counts over time, survives a reload, and the audience window never hears of it', async ({ Graceland }) => {
+    const { op } = Graceland;
     await presentSong(op);
-    const out = await chancel.audience();
+    const out = await Graceland.audience();
     const seen = await out.record();
     await startSermonTimer(op, '1:03', 1);
     const face = tool(op, 'sermon');
@@ -334,20 +334,20 @@ test.describe('L. Messages and timers', () => {
     expect(await out.page.content()).not.toMatch(/Sermon|Nearly over|Over time/);
   });
 
-  test('L6 a crash while live: resuming brings back message, countdown and sermon timer; End clears the first two, not the timer or the music', async ({ chancel }) => {
-    let { op } = chancel;
-    await op.evaluate((path) => window.chancel.media.importPaths([path]), mp3(chancel.files, 'Piano.mp3', 60));
+  test('L6 a crash while live: resuming brings back message, countdown and sermon timer; End clears the first two, not the timer or the music', async ({ Graceland }) => {
+    let { op } = Graceland;
+    await op.evaluate((path) => window.Graceland.media.importPaths([path]), mp3(Graceland.files, 'Piano.mp3', 60));
     await presentSong(op);
     await tap(op, 'next');
     await showMessage(op, CAR, 'Until taken down');
     await startCountdown(op, { length: '9:00', label: 'Break', corner: true });
     await startSermonTimer(op, '30:00', 5);
-    await expect.poll(() => { try { return (JSON.parse(readFileSync(join(chancel.dataDir, 'live-session.json'), 'utf8')) as { stageTimer: unknown }).stageTimer; } catch { return null; } }).toBeTruthy();
-    await chancel.restart('kill');
-    op = chancel.op;
-    expect(chancel.audienceOpen()).toBe(false);
+    await expect.poll(() => { try { return (JSON.parse(readFileSync(join(Graceland.dataDir, 'live-session.json'), 'utf8')) as { stageTimer: unknown }).stageTimer; } catch { return null; } }).toBeTruthy();
+    await Graceland.restart('kill');
+    op = Graceland.op;
+    expect(Graceland.audienceOpen()).toBe(false);
     await op.getByTestId('session-resume').click();
-    const out = await chancel.audience();
+    const out = await Graceland.audience();
     await out.shows('I once was lost');
     await expect(out.message).toHaveText(CAR);
     await expect(out.countdown).toContainText(/Break08:[345]\d/);
@@ -360,7 +360,7 @@ test.describe('L. Messages and timers', () => {
     await expect(out.message).toHaveCount(0);
     await expect(out.countdown).toHaveCount(0);
     await expect(out.root).toHaveAttribute('data-live', 'false');
-    expect(chancel.audienceOpen()).toBe(true);
+    expect(Graceland.audienceOpen()).toBe(true);
     await expect(tool(op, 'sermon')).toContainText(/Sermon29:/);
     await expect(op.getByTestId('music-status')).toHaveText('Playing');
     await goTo(op, 'songs');

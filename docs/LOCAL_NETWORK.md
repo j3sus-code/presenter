@@ -21,4 +21,4 @@ NDI is not built in: its SDK has licence terms that do not fit an open-source ap
 - Pages are the app's own bundled files from a fixed list, with a strict CSP. Bodies ≤ 4 KB; ≤ 20 devices.
 - The connection is plain HTTP, because a church computer has no certificate for its address. Someone already on the same Wi-Fi could read the traffic. The app says so: use the church's own protected Wi-Fi, not an open guest network.
 - Live updates use server-sent events with a heartbeat; a phone that loses the connection says so within 5 s, greys its buttons and reconnects by itself. A command is never queued for later.
-- Windows asks once whether to allow Chancel on the network; the app explains this beforehand.
+- Windows asks once whether to allow Graceland on the network; the app explains this beforehand.

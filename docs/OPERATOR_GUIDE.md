@@ -3,7 +3,7 @@
 ## Before people arrive
 
 1. Connect the projector or screen and set the computer to **extend** its display, not mirror it.
-2. Start Chancel. Click the audience display status at the bottom right, choose the display, and use **Identify** if you are unsure which is which.
+2. Start Graceland. Click the audience display status at the bottom right, choose the display, and use **Identify** if you are unsure which is which.
 3. Open **Service Planner**, open today's service and check for warnings about missing items.
 4. Choose **Start service**. This loads the slides. Nothing is on screen yet.
 5. Go live, step through every slide once, and play every video with the sound on.
@@ -44,10 +44,10 @@ These are in the strip above the live buttons, on every page.
 
 ## If something goes wrong
 
-| What happened | What Chancel does | What you do |
+| What happened | What Graceland does | What you do |
 |---|---|---|
 | Projector cable pulled out | Keeps your place and never moves the output over your controls | Plug it back in |
 | Audience window crashes | Restarts it on the same slide | Nothing |
 | Audience window was closed | Says so in the bottom bar | Open it again from the display status |
-| Chancel or the computer stops | Offers to resume when you start it again | Choose resume |
+| Graceland or the computer stops | Offers to resume when you start it again | Choose resume |
 | A video will not play | Import converts most formats beforehand, and names any file it cannot use | Test videos before the service |

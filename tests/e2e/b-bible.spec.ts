@@ -2,8 +2,8 @@ import { expect, test } from './support/app';
 import { goTo, liveStatus, lookUp, openBible, press, retype, saved, thumb, thumbs } from './support/ui';
 
 test.describe('B. Bible', () => {
-  test('B1 translation, book, chapter and verses by mouse; slides name the translation; both translations present', async ({ chancel }) => {
-    const { op } = chancel;
+  test('B1 translation, book, chapter and verses by mouse; slides name the translation; both translations present', async ({ Graceland }) => {
+    const { op } = Graceland;
     await openBible(op);
     await op.getByTestId('bible-translation').selectOption({ label: 'King James Version (1769) (KJV)' });
     await op.getByTestId('bible-book').filter({ hasText: /^Psalms$/ }).click();
@@ -16,7 +16,7 @@ test.describe('B. Bible', () => {
     await verse(6).click({ modifiers: ['Control'] });
     await expect(op.getByRole('heading', { name: 'Psalm 23:1–3, 6' })).toBeVisible();
     await op.getByTestId('bible-present').click();
-    const out = await chancel.audience();
+    const out = await Graceland.audience();
     await out.shows('1 The LORD is my shepherd; I shall not want.');
     await out.shows('Psalm 23:1–2 (KJV)');
     await press(op, 'ArrowRight');
@@ -33,8 +33,8 @@ test.describe('B. Bible', () => {
     });
   });
 
-  test('B2 quick reference: ranges, abbreviations, numbered books, and references that do not exist', async ({ chancel }) => {
-    const { op } = chancel;
+  test('B2 quick reference: ranges, abbreviations, numbered books, and references that do not exist', async ({ Graceland }) => {
+    const { op } = Graceland;
     await op.keyboard.press('Control+G');
     await expect(op.getByTestId('bible-reference')).toBeFocused();
     await openBible(op);
@@ -54,8 +54,8 @@ test.describe('B. Bible', () => {
     }
   });
 
-  test('B3 a verse number that does not exist is refused, not silently ignored', async ({ chancel }) => {
-    const { op } = chancel;
+  test('B3 a verse number that does not exist is refused, not silently ignored', async ({ Graceland }) => {
+    const { op } = Graceland;
     await openBible(op);
     await lookUp(op, 'John 3:99');
     await expect(op.locator('[data-testid="bible-chapter"][aria-current]')).toHaveText('3');
@@ -65,8 +65,8 @@ test.describe('B. Bible', () => {
     await expect(op.getByRole('alert')).toHaveText('John 3 has 36 verses');
   });
 
-  test('B4 search words, make a presentation, edit it, present the edit', async ({ chancel }) => {
-    const { op } = chancel;
+  test('B4 search words, make a presentation, edit it, present the edit', async ({ Graceland }) => {
+    const { op } = Graceland;
     await openBible(op);
     await op.getByTestId('bible-tab-search').click();
     await op.getByTestId('bible-search').fill('valley of the shadow of death');
@@ -80,7 +80,7 @@ test.describe('B. Bible', () => {
     await retype(op, reference!.replace('Text: ', ''), 'Psalm of David');
     await saved(op);
     await op.getByTestId('live-go').click();
-    const out = await chancel.audience();
+    const out = await Graceland.audience();
     await out.shows('Psalm of David');
     await out.shows(/valley of the shadow of death/);
     await expect(liveStatus(op)).toContainText('On air');

@@ -37,7 +37,7 @@ export class Ffmpeg {
 
   /** Arguments are always an array, never a shell string. */
   async run(args: string[], timeoutMs: number, allowFailure = false): Promise<{ code: number; log: string }> {
-    if (!this.path) throw new UserError(t('This file type needs the bundled converter, which is missing. Reinstall Chancel to repair it.'));
+    if (!this.path) throw new UserError(t('This file type needs the bundled converter, which is missing. Reinstall Graceland to repair it.'));
     const child = spawn(this.path, ['-hide_banner', '-nostdin', '-y', '-protocol_whitelist', 'file,pipe', ...args], { windowsHide: true, stdio: ['ignore', 'ignore', 'pipe'] });
     this.running.add(child);
     // Conversions may run during a service, so they yield to the live output.

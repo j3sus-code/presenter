@@ -7,8 +7,8 @@ The database file itself is never placed in the folder: SQLite over network or s
 ## Folder
 
 ```
-Chancel shared library/
-  chancel-share.json              { format, version, id }
+Graceland shared library/
+  Graceland-share.json              { format, version, id }
   items/<area>/<id>.json          { area, id, updatedAt, by, deleted, data }
   media/<sha256>.<ext>            + items/media/<id>.json
   computers/<id>.json             { name, lastSeen, version }
@@ -42,4 +42,4 @@ Chancel shared library/
 - Each item file also lists the versions it replaces (`seen`), so two computers writing at the same moment cannot lose an edit unnoticed.
 - All media are shared, used or not. The sample service template is not.
 - **Restoring a backup turns sharing off**, because the next sync would otherwise undo the restore. Join again afterwards.
-- Known limits: the same file imported separately on two computers appears twice after joining. If two people rename the same media file, the folder's name wins and the other is reported. Use the same version of Chancel on all computers: an older one drops fields it does not know when it saves.
+- Known limits: the same file imported separately on two computers appears twice after joining. If two people rename the same media file, the folder's name wins and the other is reported. Use the same version of Graceland on all computers: an older one drops fields it does not know when it saves.

@@ -1,5 +1,5 @@
 /**
- * Converts source datasets into Chancel's own Bible JSON format (docs/DATABASE_DESIGN.md).
+ * Converts source datasets into Graceland's own Bible JSON format (docs/DATABASE_DESIGN.md).
  * Usage: node scripts/build-bibles.mjs <dir with world-english-bible json> <es-kjv verses-1769.js>
  * Run only when refreshing the bundled translations; the output is committed.
  */
@@ -24,7 +24,7 @@ function emit(file, meta, byBook) {
     });
     return { number: i + 1, name, chapters: filled };
   });
-  writeFileSync(join(import.meta.dirname, '..', 'resources', 'bibles', file), JSON.stringify({ format: 'chancel-bible', version: 1, ...meta, books }));
+  writeFileSync(join(import.meta.dirname, '..', 'resources', 'bibles', file), JSON.stringify({ format: 'Graceland-bible', version: 1, ...meta, books }));
   console.log(`${meta.code}: ${books.length} books, ${books.reduce((n, b) => n + b.chapters.length, 0)} chapters, ${count} verses`);
 }
 

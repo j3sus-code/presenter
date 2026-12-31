@@ -19,7 +19,7 @@ function systemMessage(code: string | null): string | null {
   }
 }
 
-/** Names of the fields people can get wrong; the others are only ever filled in by Chancel itself. */
+/** Names of the fields people can get wrong; the others are only ever filled in by Graceland itself. */
 const FIELDS: Record<string, () => string> = {
   title: () => t('title'), name: () => t('name'), text: () => t('text'), translation: () => t('translation'), author: () => t('author'), copyright: () => t('copyright'), tempo: () => t('tempo'), key: () => t('key'),
   category: () => t('category'), notes: () => t('notes'), label: () => t('label'), body: () => t('body'), sections: () => t('sections'), arrangements: () => t('arrangements'), slides: () => t('slides'),
@@ -55,7 +55,7 @@ export function readableZodError(e: ZodError): string {
 export function toUserMessage(e: unknown): string {
   if (e instanceof UserError) return e.message;
   if (e instanceof ZodError) return t('That could not be saved. {reason}', { reason: readableZodError(e) });
-  return systemMessage(codeOf(e)) ?? t('Something went wrong inside Chancel. The details are in the log file.');
+  return systemMessage(codeOf(e)) ?? t('Something went wrong inside Graceland. The details are in the log file.');
 }
 
 /** Log line for an error. Messages can quote document text or file names, so only system errors keep theirs, with quoted parts removed. */

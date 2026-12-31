@@ -30,7 +30,7 @@ export class PlayerWindow implements PlayerHost {
   open(): void {
     if (this.window && !this.window.isDestroyed()) return;
     const w = new BrowserWindow({
-      show: false, width: 200, height: 100, skipTaskbar: true, focusable: false, title: 'Chancel',
+      show: false, width: 200, height: 100, skipTaskbar: true, focusable: false, title: 'Graceland',
       webPreferences: { ...SECURE_PREFERENCES, preload: join(import.meta.dirname, '../preload/player.js'), backgroundThrottling: false },
     });
     this.window = w;
