@@ -52,6 +52,14 @@ Run `npm install` on the target platform first: the FFmpeg binary is platform-sp
 
 In the app: Settings > Backup and restore. See the [user guide](docs/USER_GUIDE.md#backup-and-restore).
 
+An encrypted backup is stored in `backups/chancel-backup.enc`. To decrypt it:
+
+```
+openssl enc -d -aes-256-cbc -pbkdf2 -in backups/chancel-backup.enc -out chancel-backup.chancel-backup -pass pass:YOUR_KEY
+```
+
+Then restore the decrypted `.chancel-backup` file from Settings > Backup and restore > Restore.
+
 ## Documentation
 
 [Operator guide](docs/OPERATOR_GUIDE.md) · [User guide](docs/USER_GUIDE.md) · [Keyboard shortcuts](docs/KEYBOARD_SHORTCUTS.md) · [Architecture](docs/SYSTEM_ARCHITECTURE.md) · [Presentation engine](docs/PRESENTATION_ENGINE.md) · [Database](docs/DATABASE_DESIGN.md) · [Design system](docs/DESIGN_SYSTEM.md)
