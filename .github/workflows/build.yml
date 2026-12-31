@@ -48,6 +48,29 @@ jobs:
             sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
             xvfb-run -a "${try[@]}"
           else "${try[@]}"; fi
+      # The app was called Chancel until 0.3.1: the installer must replace it and go on with its library.
+      - name: Install over Chancel 0.3.1
+        if: runner.os == 'Windows'
+        shell: pwsh
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $programs = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\*'
+          function Get-Installed { @(Get-ItemProperty $programs -ErrorAction SilentlyContinue | Where-Object { $_.PSObject.Properties['DisplayName'] -and $_.DisplayName -match 'Chancel|Graceland' }) }
+          function Open-Once($exe) { $p = Start-Process $exe -PassThru; Start-Sleep 20; if ($p.HasExited) { throw "$exe closed by itself" }; $null = $p.CloseMainWindow(); if (-not $p.WaitForExit(20000)) { taskkill /PID $p.Id /T /F } }
+          function Find-Exe($name) { (Get-ChildItem "$env:LOCALAPPDATA\Programs" -Recurse -Filter "$name.exe" -ErrorAction SilentlyContinue | Select-Object -First 1).FullName }
+          gh release download v0.3.1 -p '*win-x64.exe' -D old
+          Start-Process (Get-Item old\*.exe).FullName -ArgumentList '/S' -Wait
+          Open-Once (Find-Exe 'Chancel')
+          node -e "const {DatabaseSync}=require('node:sqlite');new DatabaseSync(process.env.APPDATA+'/Chancel/chancel.db').exec(\"UPDATE songs SET title='Kept from Chancel' WHERE id=(SELECT id FROM songs LIMIT 1)\")"
+          Start-Process (Get-Item release\Graceland-*-win-x64.exe).FullName -ArgumentList '/S' -Wait
+          $now = Get-Installed; $now | Format-List DisplayName, DisplayVersion
+          if ($now.Count -ne 1 -or $now[0].DisplayName -notmatch 'Graceland') { throw 'Graceland did not replace Chancel' }
+          if (Find-Exe 'Chancel') { throw 'Chancel is still installed' }
+          Open-Once (Find-Exe 'Graceland')
+          if (-not (Select-String -Path "$env:APPDATA\Chancel\logs\chancel.log" -Pattern 'Graceland .* started' -Quiet)) { throw 'The old library was not opened' }
+          if (Test-Path "$env:APPDATA\Graceland\chancel.db") { throw 'A second library was made' }
+          node -e "const {DatabaseSync}=require('node:sqlite');const n=new DatabaseSync(process.env.APPDATA+'/Chancel/chancel.db').prepare(\"SELECT count(*) n FROM songs WHERE title='Kept from Chancel'\").get().n;console.log('songs kept:',n);process.exit(n===1?0:1)"
       - uses: actions/upload-artifact@v5
         if: ${{ !cancelled() }}
         with:
