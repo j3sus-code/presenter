@@ -62,7 +62,7 @@ jobs:
           gh release download v0.3.1 -p '*win-x64.exe' -D old
           Start-Process (Get-Item old\*.exe).FullName -ArgumentList '/S' -Wait
           Open-Once (Find-Exe 'Chancel')
-          node -e "const {DatabaseSync}=require('node:sqlite');new DatabaseSync(process.env.APPDATA+'/Chancel/chancel.db').exec(\"UPDATE songs SET title='Kept from Chancel' WHERE id=(SELECT id FROM songs LIMIT 1)\")"
+          node scripts/upgrade-check.mjs mark; if ($LASTEXITCODE) { throw 'The old library could not be marked' }
           Start-Process (Get-Item release\Graceland-*-win-x64.exe).FullName -ArgumentList '/S' -Wait
           $now = Get-Installed; $now | Format-List DisplayName, DisplayVersion
           if ($now.Count -ne 1 -or $now[0].DisplayName -notmatch 'Graceland') { throw 'Graceland did not replace Chancel' }
@@ -70,7 +70,7 @@ jobs:
           Open-Once (Find-Exe 'Graceland')
           if (-not (Select-String -Path "$env:APPDATA\Chancel\logs\chancel.log" -Pattern 'Graceland .* started' -Quiet)) { throw 'The old library was not opened' }
           if (Test-Path "$env:APPDATA\Graceland\chancel.db") { throw 'A second library was made' }
-          node -e "const {DatabaseSync}=require('node:sqlite');const n=new DatabaseSync(process.env.APPDATA+'/Chancel/chancel.db').prepare(\"SELECT count(*) n FROM songs WHERE title='Kept from Chancel'\").get().n;console.log('songs kept:',n);process.exit(n===1?0:1)"
+          node scripts/upgrade-check.mjs check; if ($LASTEXITCODE) { throw 'The song from the old library is gone' }
       - uses: actions/upload-artifact@v5
         if: ${{ !cancelled() }}
         with:
